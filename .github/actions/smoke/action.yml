@@ -1,5 +1,5 @@
 name: smoke
-description: Check that the `atry` on PATH and its seven skill bundles work together.
+description: Check that the `atry` on PATH and its eight skill bundles work together.
 
 inputs:
   version:
@@ -28,8 +28,8 @@ runs:
         const { readFileSync } = require("node:fs");
         const read = (name) => JSON.parse(readFileSync(`${process.env.RUNNER_TEMP}/${name}`, "utf8"));
         const install = read("install.json");
-        if (install.bundles.length !== 7) {
-          console.error(`installed ${install.bundles.length} bundles, expected 7`);
+        if (install.bundles.length !== 8) {
+          console.error(`installed ${install.bundles.length} bundles, expected 8`);
           process.exit(1);
         }
         const status = read("status.json");
@@ -37,6 +37,6 @@ runs:
           console.error("skills status is not ok");
           process.exit(1);
         }
-        console.log("the CLI and the seven skills work together");
+        console.log("the CLI and the eight skills work together");
         '
         rm -f "${RUNNER_TEMP}/install.json" "${RUNNER_TEMP}/status.json"

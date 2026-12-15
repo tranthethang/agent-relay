@@ -20,6 +20,7 @@ const WRITING_SKILLS = [
   "atry-self-review",
   "atry-cross-review",
   "atry-lite",
+  "atry-drift",
 ];
 
 const SKILL_PARTS: Record<string, string[]> = {
@@ -30,6 +31,7 @@ const SKILL_PARTS: Record<string, string[]> = {
   "atry-cross-review": ["core", "review-headings", "parallel", "notes"],
   "atry-distill": ["core", "manifest", "notes"],
   "atry-lite": ["core", "review-headings", "notes"],
+  "atry-drift": ["core", "notes"],
 };
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));

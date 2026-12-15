@@ -29,6 +29,7 @@ const skillNames = [
   "atry-brainstorm",
   "atry-cross-review",
   "atry-distill",
+  "atry-drift",
   "atry-implement",
   "atry-lite",
   "atry-plan",

@@ -476,6 +476,23 @@
           }
         }
       ]
+    },
+    {
+      "name": "drift-preflight-only",
+      "skill": "atry-drift",
+      "summary": "A drift audit runs preflight only and stays read-only with no run mutations.",
+      "steps": [
+        {
+          "argv": ["preflight", "--requires", ">=0.10.7"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "ok": true,
+            "installed": "0.10.7",
+            "required": ">=0.10.7"
+          }
+        }
+      ]
     }
   ]
 }

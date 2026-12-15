@@ -62,6 +62,7 @@ Skill directories, upgrades, stale bundles, and dev builds are in
 | `atry-cross-review` | Second review, ideally in a different tool                                 |
 | `atry-distill`      | Write `90-distill/manifest.json` at any run state                          |
 | `atry-lite`         | Fast-track a 1–3 file, single-task fix; use `atry-plan` for larger changes |
+| `atry-drift`        | Audit `specs/`, `docs/`, or `README.md` against source code (read-only)    |
 
 A run lives at `.agent-relay/{YMD}-{id}-{slug}/`. Commit that directory or
 ignore it. This repo does not choose. The layout is in

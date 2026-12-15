@@ -43,6 +43,7 @@ test("sync:check passes on a clean tree", () => {
     "atry-self-review",
     "atry-cross-review",
     "atry-lite",
+    "atry-drift",
   ];
   for (const skill of skills) {
     expect(

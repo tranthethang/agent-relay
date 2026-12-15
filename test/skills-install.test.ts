@@ -29,6 +29,7 @@ test("npx skills add copies skills for five agents into a temporary HOME", async
       "atry-brainstorm",
       "atry-cross-review",
       "atry-distill",
+      "atry-drift",
       "atry-implement",
       "atry-lite",
       "atry-plan",
@@ -51,7 +52,7 @@ test("npx skills add copies skills for five agents into a temporary HOME", async
   }
 }, 120_000);
 
-test("the npm package lists skills and the seven bundles are in the repo", async () => {
+test("the npm package lists skills and the eight bundles are in the repo", async () => {
   const pkg = JSON.parse(await readFile(join(repo, "package.json"), "utf8")) as {
     files?: string[];
   };
@@ -61,6 +62,7 @@ test("the npm package lists skills and the seven bundles are in the repo", async
       "atry-brainstorm",
       "atry-cross-review",
       "atry-distill",
+      "atry-drift",
       "atry-implement",
       "atry-lite",
       "atry-plan",

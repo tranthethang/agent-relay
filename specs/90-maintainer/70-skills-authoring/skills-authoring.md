@@ -108,16 +108,17 @@ nearest integer. The total row is the sum of the stage rows.
 The table below is a snapshot. The command is the source. Run the command
 after you edit a skill, and replace the rows with its output.
 
-| stage        | references                                                                                                                                                | chars | tokens |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----: | -----: |
-| brainstorm   | references/writing.md, references/file-conventions.md, references/lenses.md                                                                               | 11345 |   2836 |
-| plan         | references/writing.md, references/file-conventions.md, references/example-overview.md                                                                     | 13236 |   3309 |
-| implement    | references/writing.md, references/file-conventions.md, references/example-implement.md                                                                    | 15841 |   3960 |
-| self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       | 20154 |   5039 |
-| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md | 20249 |   5062 |
-| distill      | references/file-conventions.md                                                                                                                            |  5399 |   1350 |
-| lite         | references/writing.md, references/file-conventions.md                                                                                                     | 11901 |   2975 |
-| total        |                                                                                                                                                           | 98125 |  24531 |
+| stage        | references                                                                                                                                                |  chars | tokens |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -----: | -----: |
+| brainstorm   | references/writing.md, references/file-conventions.md, references/lenses.md                                                                               |  11345 |   2836 |
+| plan         | references/writing.md, references/file-conventions.md, references/example-overview.md                                                                     |  13236 |   3309 |
+| implement    | references/writing.md, references/file-conventions.md, references/example-implement.md                                                                    |  15841 |   3960 |
+| self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       |  20154 |   5039 |
+| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md |  20249 |   5062 |
+| distill      | references/file-conventions.md                                                                                                                            |   5399 |   1350 |
+| drift        | references/writing.md, references/file-conventions.md                                                                                                     |  10184 |   2546 |
+| lite         | references/writing.md, references/file-conventions.md                                                                                                     |  11901 |   2975 |
+| total        |                                                                                                                                                           | 108309 |  27077 |
 
 `test/skill-tokens.test.ts` reads `maxTokens` from `evals/scenarios.json`. It
 fails when a stage reaches `maxTokens` minus 50. It also fails when the total

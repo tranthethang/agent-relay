@@ -66,6 +66,7 @@ test("skill-tokens outputs table for repo skills", () => {
   expect(result.stdout).toContain("| cross-review |");
   expect(result.stdout).toContain("| distill |");
   expect(result.stdout).toContain("| lite |");
+  expect(result.stdout).toContain("| drift |");
   expect(result.stdout).toContain("| total |");
 });
 
