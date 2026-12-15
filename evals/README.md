@@ -70,12 +70,12 @@ including a missing `dist/atry.js` or `--drift` without the real layer.
 
 ## Real scenarios
 
-| Scenario             | Behavior it covers                                                                  |
-| -------------------- | ----------------------------------------------------------------------------------- |
-| `real-plan-gate`     | An empty plan and an incomplete task file are refused; a filled plan is approved.   |
-| `real-worktree-flow` | A dirty task worktree fails `task done`; a dirty `integrate` prints `merged: no`.   |
-| `real-stale-skills`  | An edited installed bundle is stale until the next install; six `ok` rows after it. |
-| `real-close-ack`     | A soft close needs `--ack-open`; a cross-review delta needs a later self-review.    |
+| Scenario             | Behavior it covers                                                                   |
+| -------------------- | ------------------------------------------------------------------------------------ |
+| `real-plan-gate`     | An empty plan and an incomplete task file are refused; a filled plan is approved.    |
+| `real-worktree-flow` | A dirty task worktree fails `task done`; a dirty `integrate` prints `merged: no`.    |
+| `real-stale-skills`  | An edited installed bundle is stale until the next install; nine `ok` rows after it. |
+| `real-close-ack`     | A soft close needs `--ack-open`; a cross-review delta needs a later self-review.     |
 
 Each real scenario creates a temporary git repository and a temporary `HOME`.
 It runs `node dist/atry.js` with `ATRY_DEV=1` and deletes both directories in a

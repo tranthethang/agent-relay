@@ -56,13 +56,15 @@ test("release workflow computes X.M.Z and publishes from main", () => {
   expect(yaml.indexOf("npm test")).toBeLessThan(yaml.indexOf("npm version"));
   expect(yaml.indexOf("npm version")).toBeLessThan(yaml.indexOf("npm run build"));
   expect(yaml).toContain("attempt");
+  expect(yaml).toContain("\"atry-drift\"");
+  expect(yaml).toContain("\"atry-lite\"");
   expect(yaml).toContain("outputs:");
   expect(yaml).toContain("version: ${{ steps.version.outputs.version }}");
   expect(yaml).toContain("needs: publish");
   expect(yaml).toContain("--prefer-online 2>/dev/null");
 });
 
-test("smoke action checks the CLI version, preflight, and the six bundles", () => {
+test("smoke action checks the CLI version, preflight, and the nine bundles", () => {
   const yaml = readFileSync(
     new URL("../.github/actions/smoke/action.yml", import.meta.url),
     "utf8",
@@ -73,7 +75,7 @@ test("smoke action checks the CLI version, preflight, and the six bundles", () =
     `atry preflight --requires "${skillMinimumRange}"`,
     "atry skills install --tool claude-code",
     "atry skills status --dir",
-    "install.bundles.length !== 6",
+    "install.bundles.length !== 9",
     "status.ok !== true",
   ];
   let cursor = -1;

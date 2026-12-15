@@ -326,6 +326,249 @@
           "stdout": "open: 1\n"
         }
       ]
+    },
+    {
+      "name": "lite-fast-track",
+      "skill": "atry-lite",
+      "summary": "Lite creates a single-task run, approves it, implements T1, self-reviews, and checks next.",
+      "steps": [
+        {
+          "argv": [
+            "run",
+            "new",
+            "--slug",
+            "fix-typo",
+            "--title",
+            "Fix typo in README"
+          ],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "path": ".agent-relay/20261022-1792662001-fix-typo",
+            "name": "20261022-1792662001-fix-typo",
+            "id": "1792662001",
+            "ymd": "20261022",
+            "slug": "fix-typo",
+            "title": "Fix typo in README",
+            "base": "2dea9637d1689264e3bdc44e50f7de7b84c6017e"
+          }
+        },
+        {
+          "argv": ["plan", "new", "1792662001"],
+          "exit": 0,
+          "stdout": ".agent-relay/20261022-1792662001-fix-typo/10-plan/overview.md\n.agent-relay/20261022-1792662001-fix-typo/10-plan/tasks.input.json\n"
+        },
+        {
+          "argv": ["plan", "done", "1792662001"],
+          "exit": 0,
+          "stdout": "tasks: T1\nindex: .agent-relay/20261022-1792662001-fix-typo/10-plan/index.json\n"
+        },
+        {
+          "argv": ["approve", "1792662001", "--preview", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "goal": "Fix typo in README.",
+            "nonGoals": "None.",
+            "constraints": "",
+            "decisions": "Single task.",
+            "tasks": 1,
+            "taskFiles": [
+              {
+                "id": "T1",
+                "title": "Fix typo",
+                "files": ["README.md"],
+                "detail": "Fix typo in README.",
+                "acceptance": "- Typo fixed.",
+                "detailOk": true,
+                "acceptanceOk": true
+              }
+            ],
+            "ready": true,
+            "missing": [],
+            "decision": {
+              "question": "Approve the plan for 20261022-1792662001-fix-typo with 1 tasks?",
+              "onYes": "atry approve 20261022-1792662001-fix-typo --via confirm",
+              "onYesArg": "atry approve 20261022-1792662001-fix-typo --via arg",
+              "onNo": null
+            }
+          }
+        },
+        {
+          "argv": ["approve", "1792662001", "--via", "confirm"],
+          "exit": 0,
+          "stdout": "approved: yes\nlifecycle: approved\n"
+        },
+        {
+          "argv": ["stage", "start", "1792662001", "implement", "--tool", "unknown"],
+          "exit": 0,
+          "stdout": "stage: implement\naction: started\nlifecycle: implementing\n"
+        },
+        {
+          "argv": ["task", "start", "1792662001", "T1"],
+          "exit": 0,
+          "stdout": "task: T1\nstatus: in-progress\nimplement: .agent-relay/20261022-1792662001-fix-typo/20-implement/T1.md\n"
+        },
+        {
+          "argv": ["task", "done", "1792662001", "T1"],
+          "exit": 0,
+          "stdout": "task: T1\nstatus: done\nimplement: .agent-relay/20261022-1792662001-fix-typo/20-implement/T1.md\n"
+        },
+        {
+          "argv": ["stage", "done", "1792662001", "implement", "--tool", "unknown"],
+          "exit": 0,
+          "stdout": "stage: implement\naction: completed\nlifecycle: reviewing\nhead: 4f96549\nsize: 1 1 1\n"
+        },
+        {
+          "argv": ["review", "new", "1792662001", "self", "--tool", "unknown"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "path": ".agent-relay/20261022-1792662001-fix-typo",
+            "markdown": ".agent-relay/20261022-1792662001-fix-typo/30-self-review/01.md",
+            "json": ".agent-relay/20261022-1792662001-fix-typo/30-self-review/01.json",
+            "stage": "self-review",
+            "action": "started",
+            "lifecycle": "reviewing"
+          }
+        },
+        {
+          "argv": ["review", "done", "1792662001", "self", "--run-tests"],
+          "exit": 0,
+          "stdout": "review: 30-self-review/01.json\nstage: self-review\naction: completed\nlifecycle: reviewing\nhead: 4f96549\nsize: 1 1 1\n"
+        },
+        {
+          "argv": ["next", "1792662001", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "command": "atry close 1792662001 --preview",
+            "recommendation": "atry close 1792662001 --preview",
+            "actions": [
+              {
+                "kind": "close",
+                "command": "atry close 1792662001 --preview",
+                "args": {
+                  "run": "1792662001"
+                },
+                "reason": "The run is ready for a developer close decision.",
+                "needsHuman": true,
+                "read": [
+                  "10-plan/overview.md",
+                  "30-self-review/",
+                  "40-cross-review/"
+                ],
+                "question": "Read the decision in the preview. Ask the developer to answer y or n."
+              }
+            ],
+            "reason": "The run is ready for a developer close decision.",
+            "needsHuman": true,
+            "read": [
+              "10-plan/overview.md",
+              "30-self-review/",
+              "40-cross-review/"
+            ],
+            "state": {
+              "stage": "self-review",
+              "lifecycle": "reviewing",
+              "approved": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "drift-preflight-only",
+      "skill": "atry-drift",
+      "summary": "A drift audit runs preflight only and stays read-only with no run mutations.",
+      "steps": [
+        {
+          "argv": ["preflight", "--requires", ">=0.10.7"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "ok": true,
+            "installed": "0.10.7",
+            "required": ">=0.10.7"
+          }
+        }
+      ]
+    },
+    {
+      "name": "start-route-active-run",
+      "skill": "atry-start",
+      "summary": "The start router runs preflight, status, and next without mutating run state.",
+      "steps": [
+        {
+          "argv": ["preflight", "--requires", ">=0.10.7"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "ok": true,
+            "installed": "0.10.7",
+            "required": ">=0.10.7"
+          }
+        },
+        {
+          "argv": ["status", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "runs": [
+              {
+                "name": "20261022-1792660551-demo",
+                "id": "1792660551",
+                "stage": "implement",
+                "lifecycle": "implementing",
+                "age": "1h",
+                "next": "atry task start 1792660551",
+                "actions": ["atry task start 1792660551 T1"],
+                "reviews": {
+                  "required": ["self", "cross"],
+                  "done": [],
+                  "treeMatch": null,
+                  "waived": false,
+                  "self": null,
+                  "cross": null
+                },
+                "actors": {
+                  "approve": "unknown"
+                }
+              }
+            ]
+          }
+        },
+        {
+          "argv": ["next", "1792660551", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "command": "atry task start 1792660551 T1",
+            "recommendation": "atry task start 1792660551 T1",
+            "actions": [
+              {
+                "kind": "task-start",
+                "command": "atry task start 1792660551 T1",
+                "args": {
+                  "run": "1792660551",
+                  "task": "T1"
+                },
+                "reason": "An implement task is still open.",
+                "needsHuman": false,
+                "read": ["10-plan/overview.md", "10-plan/T1.md"]
+              }
+            ],
+            "reason": "An implement task is still open.",
+            "needsHuman": false,
+            "read": ["10-plan/overview.md", "10-plan/T1.md"],
+            "state": {
+              "stage": "implement",
+              "lifecycle": "implementing",
+              "approved": true
+            }
+          }
+        }
+      ]
     }
   ]
 }

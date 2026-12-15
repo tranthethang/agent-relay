@@ -213,10 +213,20 @@ const requiredKeys: Record<string, string[]> = {
   "run new": ["path", "name", "id", "base"],
 };
 
-function checkJson(verb: string, value: Record<string, unknown>): string[] {
+function requiredFor(verb: string, argv: readonly string[]): string[] {
+  if (verb === "approve" && argv.includes("--preview")) return ["ready", "decision"];
+  if (verb === "close" && !argv.includes("--preview")) return ["lifecycle"];
+  return requiredKeys[verb] ?? [];
+}
+
+function checkJson(
+  verb: string,
+  argv: readonly string[],
+  value: Record<string, unknown>,
+): string[] {
   const failures: string[] = [];
   if (value.schema !== 1) failures.push(`schema must be 1, found ${JSON.stringify(value.schema)}`);
-  for (const key of requiredKeys[verb] ?? []) {
+  for (const key of requiredFor(verb, argv)) {
     if (!(key in value)) failures.push(`${verb} JSON is missing "${key}"`);
   }
   if (verb === "next" && Array.isArray(value.actions)) {
@@ -328,7 +338,7 @@ function runScenario(
         );
       }
       if (isObject(step.stdout)) {
-        for (const item of checkJson(verb, step.stdout)) {
+        for (const item of checkJson(verb, step.argv, step.stdout)) {
           failures.push(`step ${index + 1}: ${item}`);
         }
       }

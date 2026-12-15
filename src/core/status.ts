@@ -52,6 +52,7 @@ export type StatusDetail = {
   actors: RunActors;
   drift: number;
   findings: { open: number; highOpen: number };
+  unverified: number;
   warnings?: string[];
 };
 
@@ -188,6 +189,7 @@ export async function statusDetail(runDir: string, nowMs: number): Promise<Statu
     actors: runActors(loaded.events),
     drift: driftCount(loaded.events),
     findings: await latestFindingCounts(runDir, loaded.events),
+    unverified: await latestUnverifiedCount(runDir, loaded.events),
   };
   if (run.from !== undefined) detail.from = run.from;
   if (warnings.length > 0) detail.warnings = warnings;
@@ -232,6 +234,32 @@ async function latestFindingCounts(
     counts.highOpen += added.highOpen;
   }
   return counts;
+}
+
+async function latestUnverifiedCount(
+  runDir: string,
+  events: readonly EventLine[],
+): Promise<number> {
+  let latestEvent: (EventLine & { ref: string }) | undefined;
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const event = events[index];
+    if (
+      event?.action === "completed"
+      && (event.stage === "self-review" || event.stage === "cross-review")
+      && event.ref !== undefined
+    ) {
+      latestEvent = { ...event, ref: event.ref };
+      break;
+    }
+  }
+  if (latestEvent === undefined) return 0;
+  try {
+    const review = await readReviewAt(runDir, latestEvent.stage, latestEvent.ref);
+    return review.unverified.filter((item) => item.status === "open").length;
+  } catch (error) {
+    if (error instanceof RelayError) return 0;
+    throw error;
+  }
 }
 
 async function safeReviewIntegrity(
@@ -319,6 +347,7 @@ export function statusDetailText(result: StatusDetail): string {
     `drift: ${result.drift}`,
     `findings: ${result.findings.open} open, ${result.findings.highOpen} high open`,
   ];
+  if (result.unverified > 0) lines.push(`unverified: ${result.unverified} open`);
   return `${lines.join("\n")}\n`;
 }
 

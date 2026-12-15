@@ -87,3 +87,20 @@ test("both review skills read the checklist and write the Acceptance section", (
     /Use a different tool than implement and self-review when you can\.\nWhy: A model from a different vendor reduces the blind spots/,
   );
 });
+
+test("both review bundles document triage statuses and unverified assumption audit", () => {
+  for (const skill of ["atry-self-review", "atry-cross-review"]) {
+    const conduct = conductText(skill);
+    expect(conduct).toContain("`settled`");
+    expect(conduct).toContain("`escalated`");
+    expect(conduct).toContain("repo-verifiable evidence");
+    expect(conduct).toContain("Do not reopen a `settled` finding");
+    const checklist = readFileSync(
+      new URL(`../skills/${skill}/references/review-checklist.md`, import.meta.url),
+      "utf8",
+    );
+    expect(checklist).toContain("[UNVERIFIED]");
+    expect(checklist).toContain("[ACK]");
+    expect(checklist).toContain("`unverified`");
+  }
+});

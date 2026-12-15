@@ -33,6 +33,7 @@ test("atry review new writes the next pair and a full JSON scaffold", async () =
       tool: "cursor",
       model: "composer",
       findings: [],
+      unverified: [],
       open: [],
     });
     const second = await runCli(["review", "new", run, "self", "--tool", "codex"], dir);

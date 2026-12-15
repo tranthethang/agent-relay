@@ -71,7 +71,7 @@ only when you dogfood a build from this repo.
 `atry stats` reads `events.jsonl` across runs. `atry stats <run>` reads one run.
 A row reports stage time, review rounds, waivers, failed tests, drift, and findings.
 The text row ends with `findings=<total> high-open=<n> fixed=<n>`. The JSON row ends with
-`findings: { high, medium, low, open, fixed, rejected, highOpen }`, summed over every review of the run.
+`findings: { high, medium, low, open, fixed, rejected, settled, escalated, highOpen }`, summed over every review of the run.
 A review with no `findings` counts as zero.
 Stage time is a number of milliseconds. The command does not write an event.
 `--since <ISO date>` keeps a run with at least one event at or after the date.
@@ -86,7 +86,7 @@ from the running CLI.
 A missing policy file passes and reports `default`.
 
 `atry status <run>` ends with `findings: <open> open, <highOpen> high open`, counted from
-the latest completed review of each kind. A started review without `review done` does not count. The JSON detail adds `findings: { open, highOpen }`.
+the latest completed review of each kind, followed by `unverified: <n> open` when the latest completed review has open `unverified` entries. A started review without `review done` does not count. The JSON detail adds `findings: { open, highOpen }` and `unverified`.
 
 ### Next and previews
 
@@ -158,7 +158,8 @@ and skips the required-review and tree checks. It does not skip the
 open-question check, the cross-delta rule, or the warning gate.
 `close` refuses with exit 4 while the latest review of a required kind has an open `high`
 finding. The preview lists `open high finding: <kind> <id>` and recommends `n`.
-No ack flag and no waiver passes that gate. `--abandon` does.
+No ack flag and no waiver passes that gate (`settled`, `escalated` with a question card, `fixed`, or `rejected` with repo-verifiable evidence clear it). `--abandon` does.
+Open `unverified` assumptions on the latest completed review report `open unverified assumptions` in the preview, fail strict close (`review.unverified`, exit 4) unless waived, and require `--ack-warnings` in soft close with `--via`.
 `atry close --abandon <reason>` stops a run from any open state.
 
 ### Distill and verify

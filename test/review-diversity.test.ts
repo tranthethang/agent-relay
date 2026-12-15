@@ -26,6 +26,7 @@ test("an unknown vendor is not a vendor match and still checks the model line", 
     tool: "codex" as const,
     model: "custom-1",
     findings: [],
+    unverified: [],
     open: [],
   };
   expect(diversityWarnings(review, { model: "custom-2" }, undefined)).toEqual([

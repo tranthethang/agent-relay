@@ -27,6 +27,8 @@ export type FindingCounts = {
   open: number;
   fixed: number;
   rejected: number;
+  settled: number;
+  escalated: number;
   // Not in the plan's key list; the text row needs it.
   highOpen: number;
 };
@@ -115,6 +117,8 @@ async function findingCounts(runDir: string): Promise<FindingCounts> {
     open: 0,
     fixed: 0,
     rejected: 0,
+    settled: 0,
+    escalated: 0,
     highOpen: 0,
   };
   for (const kind of reviewKinds) {

@@ -418,5 +418,38 @@ test("statusDetail counts an unreadable latest review as zero findings", async (
     await writeFile(join(runDir, "30-self-review", "01.json"), "not json\n");
     const detail = await statusDetail(runDir, now);
     expect(detail.findings).toEqual({ open: 0, highOpen: 0 });
+    expect(detail.unverified).toBe(0);
+    expect(statusDetailText(detail)).not.toContain("unverified:");
+  });
+});
+
+test("statusDetail reports open unverified count when non-zero", async () => {
+  await withTempDir(async (root) => {
+    const relay = await seedRelay(root);
+    const runDir = await seedRun(relay, runName, runCache(plannedState), [
+      createdEvent,
+      completedEvent("self-review", "30-self-review/01.json"),
+    ]);
+    await mkdir(join(runDir, "30-self-review"), { recursive: true });
+    await writeFile(
+      join(runDir, "30-self-review", "01.json"),
+      `${
+        JSON.stringify({
+          schema: 1,
+          kind: "self",
+          tool: "cursor",
+          model: "claude-opus-4",
+          findings: [],
+          unverified: [
+            { id: "U1", claim: "Claim 1", status: "open", evidence: "Pending check" },
+            { id: "U2", claim: "Claim 2", status: "acked", evidence: "Check in staging" },
+          ],
+          open: [],
+        })
+      }\n`,
+    );
+    const detail = await statusDetail(runDir, now);
+    expect(detail.unverified).toBe(1);
+    expect(statusDetailText(detail)).toContain("\nunverified: 1 open\n");
   });
 });

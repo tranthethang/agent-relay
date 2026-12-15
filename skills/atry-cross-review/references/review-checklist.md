@@ -14,3 +14,5 @@ Shared checklist for `atry-self-review` and `atry-cross-review`. Check each item
 6. Spec and doc drift: specs and the README match the code.
 7. Scope: edits stay inside task `files`, or the extra path has a reason.
    Why: An unplanned edit escapes the review that the plan set up for it.
+8. Assumptions: check `[UNVERIFIED]` and `[ACK]` tags in `20-implement/T<n>.md`, verify or plan them, and record each item in the review JSON `unverified` array.
+   Why: Unchecked external assumptions cause silent failures after close.

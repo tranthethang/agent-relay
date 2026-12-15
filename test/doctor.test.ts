@@ -204,7 +204,7 @@ test("doctorReport fails a closed check and passes a healthy checkout", async ()
       "path-version",
     ]);
     expect(doctorText(healthy)).toContain("node: ok v22.0.0");
-    expect(doctorText(healthy)).toContain("skills: ok bundled: 6");
+    expect(doctorText(healthy)).toContain("skills: ok bundled: 9");
     expect(doctorText(healthy)).toContain(
       `path-version: ok path ${skillMinimumVersion}, running ${skillMinimumVersion}`,
     );
@@ -296,7 +296,7 @@ test("atry doctor exits 0 on a healthy checkout", async () => {
 
     const result = await runDoctor(dir, env);
     expect(result.code, result.stderr).toBe(0);
-    expect(result.stdout).toContain("installed-skills: ok 6 ok");
+    expect(result.stdout).toContain("installed-skills: ok 9 ok");
     expect(result.stdout).toContain("policy: ok default");
     expect(result.stdout).toContain("path: ok atry");
     expect(result.stdout).toContain(

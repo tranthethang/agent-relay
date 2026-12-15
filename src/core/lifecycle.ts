@@ -304,11 +304,14 @@ async function closeReasons(
   for (const finding of await openHighFindings(runDir, integrity.required, events)) {
     reasons.push(`open high finding: ${finding.kind} ${finding.id}`);
   }
+  const latest = await latestReview(runDir, events);
+  if (latest !== null && latest.unverifiedOpen > 0) {
+    reasons.push("open unverified assumptions");
+  }
   if (mode === "preview") {
     if (crossDeltaNeedsSelfReview(events)) {
       reasons.push("cross-review changes have no later self-review");
     }
-    const latest = await latestReview(runDir, events);
     if (latest !== null && latest.open > 0) reasons.push("open items");
   }
   const completed = [...events].reverse().find((event) =>
@@ -611,6 +614,14 @@ async function assertReviewIntegrity(
   }
   if (integrity.delta !== undefined && !ackFixes) {
     throw new RelayError("gate", "latest review has unacknowledged fixes", "review.delta");
+  }
+  const latest = await latestReview(runDir, events);
+  if (latest !== null && latest.unverifiedOpen > 0) {
+    throw new RelayError(
+      "gate",
+      "latest review has open unverified assumptions",
+      "review.unverified",
+    );
   }
 }
 
@@ -927,13 +938,17 @@ async function reviewFromRef(
   newest: EventLine,
   ref: string,
   events: readonly EventLine[],
-): Promise<{ path: string; open: number }> {
+): Promise<{ path: string; open: number; unverifiedOpen: number }> {
   const dir = reviewDirs.find((review) => review.stage === newest.stage)?.dir;
   if (dir === undefined || !new RegExp(String.raw`^${dir}/\d+\.json$`).test(ref)) {
     throw new RelayError("validation", "invalid review ref", ref);
   }
-  const openItems = await readReview(runDir, ref);
-  return { path: ref, open: unresolvedOpenCount(ref, openItems, events) };
+  const review = await readReviewDocument(runDir, ref);
+  return {
+    path: ref,
+    open: unresolvedOpenCount(ref, review.open, events),
+    unverifiedOpen: openUnverifiedCount(review),
+  };
 }
 
 function completedIndex(events: readonly EventLine[], stage: EventLine["stage"]): number {
@@ -971,23 +986,21 @@ async function reviewHits(
 async function latestReview(
   runDir: string,
   events: readonly EventLine[],
-): Promise<{ path: string; open: number } | null> {
+): Promise<{ path: string; open: number; unverifiedOpen: number } | null> {
   const newest = newestCompletedReview(events);
   if (newest?.ref !== undefined) return reviewFromRef(runDir, newest, newest.ref, events);
   const latest = (await reviewHits(runDir, events)).at(-1);
   if (latest === undefined) return null;
-  const openItems = await readReview(runDir, latest.rel);
+  const review = await readReviewDocument(runDir, latest.rel);
   return {
     path: latest.rel,
-    open: unresolvedOpenCount(latest.rel, openItems, events),
+    open: unresolvedOpenCount(latest.rel, review.open, events),
+    unverifiedOpen: openUnverifiedCount(review),
   };
 }
 
-async function readReview(
-  runDir: string,
-  rel: string,
-): Promise<Awaited<ReturnType<typeof parseReviewJson>>["open"]> {
-  return (await readReviewDocument(runDir, rel)).open;
+function openUnverifiedCount(review: Awaited<ReturnType<typeof parseReviewJson>>): number {
+  return review.unverified.filter((item) => item.status === "open").length;
 }
 
 function unresolvedOpenCount(

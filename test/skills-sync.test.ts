@@ -42,6 +42,8 @@ test("sync:check passes on a clean tree", () => {
     "atry-implement",
     "atry-self-review",
     "atry-cross-review",
+    "atry-lite",
+    "atry-drift",
   ];
   for (const skill of skills) {
     expect(
@@ -154,13 +156,22 @@ test("sync:check fails when the review checklist copies differ", () => {
   }
 });
 
-test("the review checklist has seven one-line items", () => {
+test("the review checklist has eight one-line items", () => {
   const checklist = readFileSync(
     new URL("../skills/atry-self-review/references/review-checklist.md", import.meta.url),
     "utf8",
   );
   const items = checklist.split("\n").filter((line) => /^\d+\. /.test(line));
-  expect(items.map((line) => line.split(".")[0])).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+  expect(items.map((line) => line.split(".")[0])).toEqual([
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+  ]);
   for (const line of checklist.split("\n")) {
     if (line === "" || line.startsWith("#") || /^\d+\. /.test(line)) continue;
     if (line.startsWith("Shared checklist")) continue;

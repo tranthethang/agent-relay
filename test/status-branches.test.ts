@@ -70,6 +70,7 @@ function detailWith(overrides: Partial<StatusDetail>): StatusDetail {
     actors: {},
     drift: 0,
     findings: { open: 0, highOpen: 0 },
+    unverified: 0,
     ...overrides,
   };
 }

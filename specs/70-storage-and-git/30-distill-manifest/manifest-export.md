@@ -106,6 +106,10 @@ atry distill verify <run>
 
 `atEvent.count` is the number of lines in `events.jsonl`. `atEvent.sha256` is the SHA-256 of the last raw line. It is the value the next event stores as `prev`. An empty log hashes the empty string.
 
+### Reviews
+
+`reviews` is an optional array of review summaries sorted by `path` (`30-self-review/*.json`, `40-cross-review/*.json`). Each entry includes `path`, `kind`, `tool`, `model`, `findings` (including `settled` and `escalated` statuses), and `unverified` (defaulted to `[]` for legacy review files that omit it). Older manifests without `reviews` still verify.
+
 ### File labels
 
 Each file record has `kind`. It has `stage` and `task` when they apply. The first matching row wins. A path that matches no row gets `kind: "other"`.

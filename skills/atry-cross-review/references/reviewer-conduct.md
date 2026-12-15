@@ -31,7 +31,9 @@ Status:
 
 - `fixed`: you changed the code.
 - `open`: you did not fix it.
-- `rejected`: a claim from an earlier review is wrong. Put the reason in `evidence`.
+- `rejected`: a claim from an earlier review is wrong, backed by repo-verifiable evidence (`file:line` or plan decision). Put that evidence in `evidence`.
+- `settled`: a finding is resolved by code or plan evidence. Do not reopen a `settled` finding unless code at that scope changed.
+- `escalated`: a finding depends on off-repo rationale or a user decision. Add at least one question card in `open` on the same review file.
 
 A style note is not a finding. A genuine tradeoff is a question card, not a finding.
 
