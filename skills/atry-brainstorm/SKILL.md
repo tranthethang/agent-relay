@@ -53,6 +53,12 @@ Start from the user goal. Then read the files that the goal names.
 Read `AGENTS.md` before other project rules.
 When the user names a run, use the context from Preflight.
 
+## Critique
+
+Read `references/lenses.md` and run the five critique lenses directly in chat by default.
+When the host exposes a subagent tool and the user explicitly requests deep review, launch one read-only subagent with `references/lenses.md` and fresh context.
+Keep the subagent read-only. Do not require subagents for brainstorm.
+
 ## Open items
 
 Write each open question as a question card. The rules are in `references/writing.md`.

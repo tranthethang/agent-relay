@@ -66,3 +66,10 @@ Rules:
 - A choice card uses `q`, `a`, and `b`. Put each option summary in `a` and `b`, including ` Recommended.` when the markdown shows it.
 - A need card uses `q` and `need`.
 - Keep `schema` as `1`.
+
+## Critique posture
+
+- Lead with concrete risks or gaps before naming merits.
+- Do not use flattery or promotional buzzwords such as `seamless`, `robust`, `brilliant`, or `great`.
+- Challenge unverified framing instead of repeating it.
+- Ground every agreement or approval in observed evidence.

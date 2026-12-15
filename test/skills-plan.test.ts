@@ -39,5 +39,12 @@ test("plan reads brainstorm notes and lifts decisions", () => {
   expect(text).toContain("copy settled brainstorm choices into `## Decisions`");
   expect(text).toContain("resolve every `open.json` entry in overview prose before `plan done`");
   expect(text).toContain("Refuse `plan done` when an open card lacks a matching overview decision");
+  expect(text).toContain(
+    "compare `notes.md` against `10-plan/overview.md` before running `atry plan done`",
+  );
+  expect(text).toContain("list each contradiction with quotes from both files");
+  expect(text).toContain(
+    "Wait for the user to resolve every contradiction before finalizing `plan done`",
+  );
   expect(text).toContain("This skill does not add a CLI gate for those rules.");
 });

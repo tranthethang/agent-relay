@@ -23,7 +23,18 @@ CLI does not know.
 
 Shared writing rules live in `specs/80-skills-integration/00-skill-bridge/writing.md`. The same command copies
 them to `references/writing.md` for brainstorm, plan, implement, self-review,
-and cross-review.
+and cross-review. That file includes `## Critique posture` (anti-sycophancy rules:
+lead with concrete risks or gaps, avoid promotional buzzwords, challenge unverified
+framing, and ground agreement in observed evidence).
+
+`skills/atry-brainstorm/references/lenses.md` defines five critique lenses
+(YAGNI and simplicity, migration and backward compatibility, failure modes and
+edge cases, security and trust boundaries, and long-term maintenance).
+`atry-brainstorm` runs those lenses in chat by default and allows an optional
+read-only fresh-context subagent pass when requested and supported by the host.
+In `atry-plan`, when `--from <brainstorm>` is set, the agent reconciles
+`notes.md` against `10-plan/overview.md` and pauses for user resolution on any
+contradiction before running `atry plan done`.
 
 `references/file-conventions.md` is generated from `specs/70-storage-and-git/00-directory-conventions/`. Edit
 the parts, then run:
@@ -97,15 +108,15 @@ nearest integer. The total row is the sum of the stage rows.
 The table below is a snapshot. The command is the source. Run the command
 after you edit a skill, and replace the rows with its output.
 
-| stage        | references                                                                                                                                                | chars | tokens |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----: | -----: |
-| brainstorm   | references/writing.md, references/file-conventions.md                                                                                                     |  9698 |   2425 |
-| plan         | references/writing.md, references/file-conventions.md, references/example-overview.md                                                                     | 12626 |   3157 |
-| implement    | references/writing.md, references/file-conventions.md, references/example-implement.md                                                                    | 15545 |   3886 |
-| self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       | 19858 |   4965 |
-| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md | 19953 |   4988 |
-| distill      | references/file-conventions.md                                                                                                                            |  5399 |   1350 |
-| total        |                                                                                                                                                           | 83079 |  20771 |
+| stage | references | chars | tokens |
+| --- | --- | ---: | ---: |
+| brainstorm | references/writing.md, references/file-conventions.md, references/lenses.md | 11330 | 2833 |
+| plan | references/writing.md, references/file-conventions.md, references/example-overview.md | 13244 | 3311 |
+| implement | references/writing.md, references/file-conventions.md, references/example-implement.md | 15841 | 3960 |
+| self-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md | 20154 | 5039 |
+| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md | 20249 | 5062 |
+| distill | references/file-conventions.md | 5399 | 1350 |
+| total |  | 86217 | 21555 |
 
 `test/skill-tokens.test.ts` reads `maxTokens` from `evals/scenarios.json`. It
 fails when a stage reaches `maxTokens` minus 50. It also fails when the total

@@ -54,3 +54,15 @@ test("each Why line in a SKILL.md has 25 words or fewer", () => {
     }
   }
 });
+
+test("writing rules include Critique posture anti-sycophancy rules", () => {
+  expect(partial).toContain("## Critique posture");
+  const posture = partial.slice(partial.indexOf("## Critique posture"));
+  expect(posture).toContain("Lead with concrete risks or gaps");
+  expect(posture).toContain("`seamless`");
+  expect(posture).toContain("`robust`");
+  expect(posture).toContain("`brilliant`");
+  expect(posture).toContain("`great`");
+  expect(posture).toContain("Challenge unverified framing");
+  expect(posture).toContain("observed evidence");
+});

@@ -165,3 +165,11 @@ tasks. A closed run carries no actions.
 | `none`                              | empty for a closed run; the plan index for `atry list`       |
 
 `command` and `recommendation` stay in the payload. `schema` stays `1`.
+
+## Skill Critique and Reconcile
+
+These skill-level rules do not alter the `atry` CLI payload or JSON schemas:
+
+- **Critique posture (`writing.md`)**: Shared writing rules require agents across `atry-brainstorm`, `atry-plan`, `atry-implement`, `atry-self-review`, and `atry-cross-review` to lead with concrete risks or gaps, avoid promotional buzzwords (`seamless`, `robust`, `brilliant`, `great`), challenge unverified framing, and ground agreement in observed evidence.
+- **Brainstorm lenses (`atry-brainstorm`)**: `skills/atry-brainstorm/references/lenses.md` defines five critique lenses (YAGNI and simplicity, migration and backward compatibility, failure modes and edge cases, security and trust boundaries, long-term maintenance). `atry-brainstorm` runs them in chat by default and allows an optional read-only fresh-context subagent pass when the host exposes a subagent tool and the user explicitly requests deep review.
+- **Brainstorm-to-plan reconcile (`atry-plan`)**: When `--from <brainstorm>` is used, `atry-plan` compares `notes.md` against `10-plan/overview.md` before `atry plan done`. If `10-plan/overview.md` contradicts a settled choice in `notes.md`, the agent lists each contradiction with quotes from both files and waits for the user to resolve it before finalizing `plan done`.
