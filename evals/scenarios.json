@@ -333,16 +333,6 @@
       "summary": "Lite creates a single-task run, approves it, implements T1, self-reviews, and checks next.",
       "steps": [
         {
-          "argv": ["preflight", "--requires", ">=0.10.7"],
-          "exit": 0,
-          "stdout": {
-            "schema": 1,
-            "ok": true,
-            "installed": "0.10.7",
-            "required": ">=0.10.7"
-          }
-        },
-        {
           "argv": [
             "run",
             "new",
@@ -374,14 +364,45 @@
           "stdout": "tasks: T1\nindex: .agent-relay/20261022-1792662001-fix-typo/10-plan/index.json\n"
         },
         {
-          "argv": ["approve", "1792662001", "--preview"],
+          "argv": ["approve", "1792662001", "--preview", "--json"],
           "exit": 0,
-          "stdout": "run: 1792662001\ntasks: T1\nApprove 1792662001? [y/n]\n"
+          "stdout": {
+            "schema": 1,
+            "goal": "Fix typo in README.",
+            "nonGoals": "None.",
+            "constraints": "",
+            "decisions": "Single task.",
+            "tasks": 1,
+            "taskFiles": [
+              {
+                "id": "T1",
+                "title": "Fix typo",
+                "files": ["README.md"],
+                "detail": "Fix typo in README.",
+                "acceptance": "- Typo fixed.",
+                "detailOk": true,
+                "acceptanceOk": true
+              }
+            ],
+            "ready": true,
+            "missing": [],
+            "decision": {
+              "question": "Approve the plan for 20261022-1792662001-fix-typo with 1 tasks?",
+              "onYes": "atry approve 20261022-1792662001-fix-typo --via confirm",
+              "onYesArg": "atry approve 20261022-1792662001-fix-typo --via arg",
+              "onNo": null
+            }
+          }
         },
         {
           "argv": ["approve", "1792662001", "--via", "confirm"],
           "exit": 0,
-          "stdout": "approved: true\nlifecycle: approved\n"
+          "stdout": "approved: yes\nlifecycle: approved\n"
+        },
+        {
+          "argv": ["stage", "start", "1792662001", "implement", "--tool", "unknown"],
+          "exit": 0,
+          "stdout": "stage: implement\naction: started\nlifecycle: implementing\n"
         },
         {
           "argv": ["task", "start", "1792662001", "T1"],
@@ -396,7 +417,7 @@
         {
           "argv": ["stage", "done", "1792662001", "implement", "--tool", "unknown"],
           "exit": 0,
-          "stdout": "stage: implement\naction: completed\nlifecycle: implementing\n"
+          "stdout": "stage: implement\naction: completed\nlifecycle: reviewing\nhead: 4f96549\nsize: 1 1 1\n"
         },
         {
           "argv": ["review", "new", "1792662001", "self", "--tool", "unknown"],
@@ -414,7 +435,7 @@
         {
           "argv": ["review", "done", "1792662001", "self", "--run-tests"],
           "exit": 0,
-          "stdout": "review: 30-self-review/01.md\nstage: self-review\naction: completed\nlifecycle: reviewing\nhead: 4f96549\nsize: 1 12 2\n"
+          "stdout": "review: 30-self-review/01.json\nstage: self-review\naction: completed\nlifecycle: reviewing\nhead: 4f96549\nsize: 1 1 1\n"
         },
         {
           "argv": ["next", "1792662001", "--json"],
@@ -430,14 +451,23 @@
                 "args": {
                   "run": "1792662001"
                 },
-                "reason": "Self review is complete within smallChange.",
+                "reason": "The run is ready for a developer close decision.",
                 "needsHuman": true,
-                "read": ["30-self-review/01.md"]
+                "read": [
+                  "10-plan/overview.md",
+                  "30-self-review/",
+                  "40-cross-review/"
+                ],
+                "question": "Read the decision in the preview. Ask the developer to answer y or n."
               }
             ],
-            "reason": "Self review is complete within smallChange.",
+            "reason": "The run is ready for a developer close decision.",
             "needsHuman": true,
-            "read": ["30-self-review/01.md"],
+            "read": [
+              "10-plan/overview.md",
+              "30-self-review/",
+              "40-cross-review/"
+            ],
             "state": {
               "stage": "self-review",
               "lifecycle": "reviewing",

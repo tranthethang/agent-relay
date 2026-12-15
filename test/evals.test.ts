@@ -72,6 +72,25 @@ test("a JSON response without schema 1 fails the scenario", async () => {
   });
 });
 
+test("an approve preview JSON response without decision fails the scenario", async () => {
+  await withTempDir(async (dir) => {
+    const collection = readCollection();
+    const scenario = collection.scenarios.find((item) => item.name === "lite-fast-track");
+    const step = scenario?.steps.find((item) =>
+      item.argv[0] === "approve" && item.argv.includes("--preview")
+    ) as
+      | { stdout?: { decision?: unknown } }
+      | undefined;
+    if (step?.stdout === undefined) throw new Error("lite-fast-track approve preview missing");
+    delete step.stdout.decision;
+    const path = join(dir, "scenarios.json");
+    writeFileSync(path, `${JSON.stringify(collection)}\n`);
+    const result = runEvals(["--scenario", "lite-fast-track", "--scenarios", path]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("approve JSON is missing \"decision\"");
+  });
+});
+
 test("the collection keeps every scenario offline and inside one skill", () => {
   const collection = readCollection();
   expect(collection.schema).toBe(1);

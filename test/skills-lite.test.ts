@@ -10,11 +10,16 @@ test("lite includes synced preflight and required version", () => {
   expect(assertNoShellSnippet(text)).toBeUndefined();
 });
 
-test("lite enforces single-task scope, approve gate, and adaptive review", () => {
+test("lite enforces single-task scope, approve gate, acceptance format, and adaptive review", () => {
   expect(text).toContain("atry-plan");
   expect(text).toContain("T1");
+  expect(text).toContain("more than one goal");
+  expect(text).toContain("`title`, `deps: []`, and `files`");
   expect(text).toContain("atry approve <run> --preview --json");
+  expect(text).toContain("When the field is `null`, stop.");
   expect(text).toContain("Do not edit product files before `atry approve`.");
+  expect(text).toContain("- T1: met");
+  expect(text).toContain("Fix confirmed bugs before `review done`.");
   expect(text).toContain("atry next <run> --json");
   expect(text).toContain("atry-cross-review");
 });

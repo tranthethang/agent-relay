@@ -95,6 +95,7 @@ jobs:
             "atry-cross-review",
             "atry-distill",
             "atry-implement",
+            "atry-lite",
             "atry-plan",
             "atry-self-review",
           ];
@@ -103,7 +104,7 @@ jobs:
             console.error(`tarball lacks: ${missing.join(", ")}`);
             process.exit(1);
           }
-          console.log("tarball holds the six skills");
+          console.log("tarball holds the seven skills");
           '
           rm -f pack.json
 

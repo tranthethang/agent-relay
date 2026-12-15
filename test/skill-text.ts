@@ -30,6 +30,7 @@ const skillNames = [
   "atry-cross-review",
   "atry-distill",
   "atry-implement",
+  "atry-lite",
   "atry-plan",
   "atry-self-review",
 ] as const;

@@ -36,28 +36,29 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 
 1. Inspect the target files in read-only mode.
 2. List concrete risks, gaps, or missing tests before you edit.
-3. Stop when the change needs more than three files, two goals, or an architecture change.
+3. When the change needs more than three files, more than one goal, or an architecture change, stop.
    Why: A larger change needs a multi-task plan and independent review.
-4. Hand off to `atry-plan` when the change exceeds a single task.
+4. When the change exceeds one task, hand off to `atry-plan`.
 
 ## Step 2: Plan and approve
 
 1. Run `atry run new --slug <slug> --title <title>`.
 2. Run `atry stage start <run> plan --tool <tool>`.
-   Add `--model <model>` when you know the model.
+   When you know the model, add `--model <model>`.
 3. Run `atry plan new <run>`.
 4. Fill `10-plan/overview.md` with Goal, Non-goals, and Decisions.
-5. Fill `10-plan/tasks.input.json` with one task `T1` and its `files` list.
+5. Fill `10-plan/tasks.input.json` with one task object: `title`, `deps: []`, and `files`.
 6. Run `atry plan done <run>`.
 7. Fill `## Detail` and `## Acceptance` in `10-plan/T1.md`.
 8. Run `atry approve <run> --preview --json` and show `decision.question`.
 9. Wait for the user to reply `y` or `n`. A `yes` token in the skill call counts as `y`.
-10. On `y`, run `decision.onYes`, or `decision.onYesArg` for a `yes` token.
+10. On `y`, run `decision.onYes`, or `decision.onYesArg` for a `yes` token. When the field is `null`, stop.
 11. On `n`, stop and record no event.
 
 ## Step 3: Implement
 
 1. Run `atry stage start <run> implement --tool <tool>`.
+   When you know the model, add `--model <model>`.
 2. Run `atry task start <run> T1`.
 3. Edit only the files listed in `T1`.
 4. Fill `20-implement/T1.md` with the files, assumptions, and risks.
@@ -68,15 +69,20 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 ## Step 4: Review and close
 
 1. Run `atry review new <run> self --tool <tool>`.
+   When you know the model, add `--model <model>`.
 2. Diff from `run.base` to HEAD and check `T1` acceptance.
-3. Fill the printed review markdown and JSON files.
-4. Run `atry review done <run> self --run-tests`.
-5. Run `atry next <run> --json`.
-6. When `next` recommends `review new <run> cross`, hand off to `atry-cross-review`.
+3. Fix confirmed bugs before `review done`.
+   Why: `review done` records the tree, so a later fix needs another review before close.
+4. Write `- T1: met` or `- T1: unmet F<k>` under `## Acceptance` in the review markdown.
+5. Record any findings or open questions in both the review markdown and JSON files.
+6. Run `atry review done <run> self --run-tests`.
+7. Run `atry next <run> --json`.
+8. When `next` recommends `review new <run> cross`, hand off to `atry-cross-review`.
    Why: A diff above the `smallChange` policy limit requires an independent cross-review.
-7. When `next` recommends `close`, run `atry close <run> --preview --json` and ask `y` or `n`.
-8. On `y`, run `decision.onYes`, or `decision.onYesArg` for a `yes` token.
-9. On `n`, stop and record no event.
+9. When `next` recommends `close`, run `atry close <run> --preview --json` and show `decision.question`.
+10. Ask for `y` or `n`. A `yes` token in the skill call counts as `y`.
+11. On `y`, run `decision.onYes`, or `decision.onYesArg` for a `yes` token. When the field is `null`, stop.
+12. On `n`, stop and record no event.
 
 ## Rules
 
