@@ -37,7 +37,9 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 Count the goals and the tasks before you create a run.
 Stop when the draft has more than one goal.
 Why: Two goals in one run mix two reviews, so one goal can block the close of the other.
-Read `strict.plan` from the policy at the run base.
+Read `strict.plan` from `.agent-relay.json` at `HEAD` before `run new`.
+Why: `run new` sets the run base to `HEAD`, so `HEAD` holds the policy that `plan done` reads.
+When `.agent-relay.json` is missing at `HEAD`, use the default `false`.
 When it is `true`, stop when the draft has more than eight tasks and ask the user to split the work or pick one plan.
 When it is `false`, `plan done` and `plan amend` allow more than eight tasks and print a warning.
 Show that warning and ask the user whether to keep the larger plan before you finalize it.
