@@ -31,9 +31,22 @@ test("start inspects status and next and routes across all bundled skills", () =
   expect(text).toContain("integrate");
   expect(text).toContain("review done");
   expect(text).toContain("decide");
-  for (const name of skillNames) {
+  for (const name of skillNames.filter((skill) => skill !== "atry-start")) {
     expect(text).toContain(`\`${name}\``);
   }
+  expect(text).not.toMatch(/\|\s*`atry-start`\s*\|/);
+});
+
+test("start routes close and decide to the review skills", () => {
+  const close = /^5\. When `atry next` recommends `close`.*?(?=^6\. )/ms.exec(text)?.[0] ?? "";
+  expect(close).not.toContain("atry-lite");
+  expect(close).toContain("latest completed review");
+  expect(close).toContain("`atry-self-review`");
+  expect(close).toContain("`atry-cross-review`");
+  expect(text).toContain("the action has `args.review`, route by that review kind");
+  expect(text).toContain(
+    "When `args.review` is absent, recommend the skill of the latest review that has open items.",
+  );
 });
 
 test("start stays concise and within the skill token budget", () => {
