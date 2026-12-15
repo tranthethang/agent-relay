@@ -74,7 +74,7 @@ including a missing `dist/atry.js` or `--drift` without the real layer.
 | -------------------- | ------------------------------------------------------------------------------------- |
 | `real-plan-gate`     | An empty plan and an incomplete task file are refused; a filled plan is approved.     |
 | `real-worktree-flow` | A dirty task worktree fails `task done`; a dirty `integrate` prints `merged: no`.     |
-| `real-stale-skills`  | An edited installed bundle is stale until the next install; seven `ok` rows after it. |
+| `real-stale-skills`  | An edited installed bundle is stale until the next install; eight `ok` rows after it. |
 | `real-close-ack`     | A soft close needs `--ack-open`; a cross-review delta needs a later self-review.      |
 
 Each real scenario creates a temporary git repository and a temporary `HOME`.

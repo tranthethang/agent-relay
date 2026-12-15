@@ -14,7 +14,7 @@ whatever tool you open.
 
 ### What it does
 
-- Installs seven skill bundles with `atry skills install` or `npx skills add`.
+- Installs eight skill bundles with `atry skills install` or `npx skills add`.
 - Ships the `atry` CLI on npm.
 - Stores run state in `events.jsonl` and a `run.json` cache.
 - Scaffolds the files an agent fills, then validates them.

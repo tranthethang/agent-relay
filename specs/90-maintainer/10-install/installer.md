@@ -1,6 +1,6 @@
 # Install
 
-Two paths. Both copy the same seven bundles.
+Two paths. Both copy the same eight bundles.
 
 ```bash
 npm i -g @tranthethang/agent-relay@latest
@@ -13,8 +13,8 @@ npx skills add tranthethang/agent-relay -g --copy
 ```
 
 The npm tarball holds `dist/atry.js` and `skills/`. `atry skills install`
-copies the seven bundles from that tarball into one tool directory, so the CLI
-and the seven bundles come from one version. `--dir <path>` replaces
+copies the eight bundles from that tarball into one tool directory, so the CLI
+and the eight bundles come from one version. `--dir <path>` replaces
 the tool path. It runs on every install: a missing bundle is `installed`, a
 bundle whose canonical files changed is `updated`, and an identical bundle is
 `unchanged`. The copy overwrites `SKILL.md` and `references/` and keeps extra

@@ -22,7 +22,7 @@ export type VersionParts = {
   z: number;
 };
 
-// The lowest CLI the seven skills may require. Bump it with a skill change that
+// The lowest CLI the eight skills may require. Bump it with a skill change that
 // needs a newer CLI; the release check refuses a value the release cannot meet.
 export const skillMinimumVersion = "0.10.7";
 export const skillMinimumRange = `>=${skillMinimumVersion}`;

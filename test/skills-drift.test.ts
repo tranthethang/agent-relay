@@ -35,7 +35,16 @@ test("drift stays within the skill token budget", () => {
   const scenarios = JSON.parse(
     readFileSync(new URL("../evals/scenarios.json", import.meta.url), "utf8"),
   ) as { maxTokens: number };
-  const chars = text.length;
-  const approxTokens = Math.ceil(chars / 4);
+  const writing = readFileSync(
+    new URL("../skills/atry-drift/references/writing.md", import.meta.url),
+    "utf8",
+  );
+  const conventions = readFileSync(
+    new URL("../skills/atry-drift/references/file-conventions.md", import.meta.url),
+    "utf8",
+  );
+  expect(text).toContain("references/writing.md");
+  expect(text).toContain("references/file-conventions.md");
+  const approxTokens = Math.round((text.length + writing.length + conventions.length) / 4);
   expect(approxTokens).toBeLessThan(scenarios.maxTokens);
 });
