@@ -250,3 +250,42 @@ test("stats counts zero findings when there are no reviews", async () => {
     expect((await statsForRun(runDir)).runs[0]?.findings).toMatchObject({ open: 0, highOpen: 0 });
   });
 });
+
+test("stats counts settled and escalated findings across reviews", async () => {
+  await withTempDir(async (root) => {
+    const relay = await seedRelay(root);
+    const runDir = await seedRun(relay, runName, runCache(plannedState), [
+      at(0, { stage: "run", action: "created" }),
+    ]);
+    await mkdir(join(runDir, "30-self-review"), { recursive: true });
+    await writeFile(
+      join(runDir, "30-self-review", "01.json"),
+      `${
+        JSON.stringify({
+          schema: 1,
+          kind: "self",
+          tool: "cursor",
+          model: "unknown",
+          findings: [
+            finding("F1", "high", "settled"),
+            finding("F2", "medium", "escalated"),
+          ],
+          unverified: [],
+          open: [{ q: "How should F2 be handled?", need: "product decision" }],
+        })
+      }\n`,
+    );
+    const result = await statsForRun(runDir);
+    expect(result.runs[0]?.findings).toEqual({
+      high: 1,
+      medium: 1,
+      low: 0,
+      open: 0,
+      fixed: 0,
+      rejected: 0,
+      settled: 1,
+      escalated: 1,
+      highOpen: 0,
+    });
+  });
+});

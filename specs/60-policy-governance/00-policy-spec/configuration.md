@@ -85,7 +85,7 @@ Controls plan size.
 
 ### `strict.reviewIntegrity`
 
-Controls the review checks at `close`: missing reviews, a tree that differs from the latest review, changes made during the latest review, open items, and failed tests.
+Controls the review checks at `close`: missing reviews, a tree that differs from the latest review, changes made during the latest review, open unverified assumptions, open items, and failed tests.
 
 | Command      | `false` (default)                                                                                                                                                                    | `true`                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |

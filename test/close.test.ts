@@ -694,47 +694,57 @@ test("close passes escalated high findings when open questions are acknowledged"
   });
 });
 
-test("close refuses open unverified assumptions in strict mode and passes verified or acked", async () => {
-  await withTempGitRepo(async (dir) => {
-    await writeFile(
-      join(dir, ".agent-relay.json"),
+async function setupUnverifiedRun(
+  dir: string,
+  slug: string,
+  reviewIntegrity: boolean,
+  unverified: unknown[],
+): Promise<string> {
+  await writeFile(
+    join(dir, ".agent-relay.json"),
+    JSON.stringify({
+      schema: 1,
+      requireReviews: ["self"],
+      smallChange: 0,
+      strict: { reviewIntegrity },
+    }),
+  );
+  await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
+  await gitCommit(dir, `policy ${slug}`);
+  const created = await runCli(
+    ["run", "new", "--slug", slug, "--title", slug, "--json"],
+    dir,
+  );
+  const run = (JSON.parse(created.stdout) as { path: string }).path;
+  await reachReview(run, dir);
+  await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+  await writeFile(
+    join(run, "30-self-review", "01.json"),
+    `${
       JSON.stringify({
         schema: 1,
-        requireReviews: ["self"],
-        smallChange: 0,
-        strict: { reviewIntegrity: true },
-      }),
-    );
-    await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
-    await gitCommit(dir, "strict policy");
-    const created = await runCli(
-      ["run", "new", "--slug", "unverified-gate", "--title", "Unverified", "--json"],
-      dir,
-    );
-    const run = (JSON.parse(created.stdout) as { path: string }).path;
-    await reachReview(run, dir);
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
-    await writeFile(
-      join(run, "30-self-review", "01.json"),
-      `${
-        JSON.stringify({
-          schema: 1,
-          kind: "self",
-          tool: "cursor",
-          model: "unknown",
-          findings: [],
-          unverified: [{
-            id: "U1",
-            claim: "Remote endpoint accepts 100KB payload",
-            status: "open",
-            evidence: "No staging check run yet",
-          }],
-          open: [],
-        })
-      }\n`,
-    );
-    const done = await runCli(["review", "done", run, "self"], dir);
-    expect(done.code, done.stderr).toBe(0);
+        kind: "self",
+        tool: "cursor",
+        model: "unknown",
+        findings: [],
+        unverified,
+        open: [],
+      })
+    }\n`,
+  );
+  const done = await runCli(["review", "done", run, "self"], dir);
+  expect(done.code, done.stderr).toBe(0);
+  return run;
+}
+
+test("close refuses open unverified assumptions in strict mode and passes verified or acked", async () => {
+  await withTempGitRepo(async (dir) => {
+    const run = await setupUnverifiedRun(dir, "unverified-gate", true, [{
+      id: "U1",
+      claim: "Remote endpoint accepts 100KB payload",
+      status: "open",
+      evidence: "No staging check run yet",
+    }]);
 
     const preview = await runCli(["close", run, "--preview", "--json"], dir);
     expect(preview.code, preview.stderr).toBe(0);
@@ -785,6 +795,30 @@ test("close refuses open unverified assumptions in strict mode and passes verifi
     expect(done2.code, done2.stderr).toBe(0);
     const closed = await runCli(["close", run, "--via", "arg", "--json"], dir);
     expect(closed.code, closed.stderr).toBe(0);
+  });
+});
+
+test("close refuses open unverified assumptions without --via and allows --waive-review in strict mode", async () => {
+  await withTempGitRepo(async (dir) => {
+    const openItem = [{
+      id: "U1",
+      claim: "Remote endpoint accepts 100KB payload",
+      status: "open",
+      evidence: "No staging check run yet",
+    }];
+    const nonStrictRun = await setupUnverifiedRun(dir, "unverified-no-via", false, openItem);
+    const refused = await runCli(["close", nonStrictRun], dir);
+    expect(refused.code).toBe(4);
+    expect(refused.stderr).toBe(
+      "review.unverified: latest review has open unverified assumptions\n",
+    );
+
+    const strictRun = await setupUnverifiedRun(dir, "unverified-waive", true, openItem);
+    const waived = await runCli(
+      ["close", strictRun, "--via", "arg", "--waive-review", "deferred"],
+      dir,
+    );
+    expect(waived.code, waived.stderr).toBe(0);
   });
 });
 

@@ -56,9 +56,9 @@ rationale.
 checklist for both review skills. `npm run sync` copies it to cross-review,
 the same as `reviewer-conduct.md`, through `REVIEW_TEMPLATES` in
 `scripts/maint/sync-references.ts`. Edit the self-review copy only.
-The checklist has seven one-line items: Acceptance, tests, edge cases and
+The checklist has eight one-line items: Acceptance, tests, edge cases and
 error paths, input handling and secrets, locks and concurrency, spec and doc
-drift, and scope. Each review skill names it, so it counts toward the token
+drift, scope, and assumptions. Each review skill names it, so it counts toward the token
 budget of both review stages.
 
 ## Examples
@@ -102,10 +102,10 @@ after you edit a skill, and replace the rows with its output.
 | brainstorm   | references/writing.md, references/file-conventions.md                                                                                                     |  9698 |   2425 |
 | plan         | references/writing.md, references/file-conventions.md, references/example-overview.md                                                                     | 12626 |   3157 |
 | implement    | references/writing.md, references/file-conventions.md, references/example-implement.md                                                                    | 15545 |   3886 |
-| self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       | 19811 |   4953 |
-| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md | 19906 |   4977 |
+| self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       | 19858 |   4965 |
+| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md | 19953 |   4988 |
 | distill      | references/file-conventions.md                                                                                                                            |  5399 |   1350 |
-| total        |                                                                                                                                                           | 82985 |  20748 |
+| total        |                                                                                                                                                           | 83079 |  20771 |
 
 `test/skill-tokens.test.ts` reads `maxTokens` from `evals/scenarios.json`. It
 fails when a stage reaches `maxTokens` minus 50. It also fails when the total
