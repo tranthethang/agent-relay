@@ -66,6 +66,11 @@ test("each review example has one card and one open item", () => {
   }
 });
 
+test("the self-review example does not say a run name contains a space", () => {
+  const text = exampleText("atry-self-review", "references/example-review.md");
+  expect(text).not.toMatch(/run name contains a space/i);
+});
+
 test("examples hold no secret and no real user data", () => {
   const forbidden = [/ghp_/, /sk-[A-Za-z0-9]/, /@[a-z0-9-]+\.(com|org|net)/i, /\/Users\//];
   for (const example of examples) {
