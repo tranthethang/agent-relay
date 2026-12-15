@@ -34,11 +34,20 @@ export const findingSchema = z.object({
   severity: z.enum(["high", "medium", "low"]),
   file: z.string().min(1).nullable(),
   line: z.number().int().positive().nullable(),
-  status: z.enum(["fixed", "open", "rejected"]),
+  status: z.enum(["fixed", "open", "rejected", "settled", "escalated"]),
   evidence: z.string().min(1),
 }).strict();
 
 export type Finding = z.infer<typeof findingSchema>;
+
+export const unverifiedSchema = z.object({
+  id: z.string().regex(/^U[1-9]\d*$/),
+  claim: z.string().min(1),
+  status: z.enum(["open", "verified", "acked"]),
+  evidence: z.string().min(1),
+}).strict();
+
+export type Unverified = z.infer<typeof unverifiedSchema>;
 
 export const reviewJsonSchema = z.object({
   schema: z.literal(schemaVersion),
@@ -48,6 +57,7 @@ export const reviewJsonSchema = z.object({
   // Legacy count. A file with `fixed` and no `findings` parses as no findings.
   fixed: z.number().int().nonnegative().optional(),
   findings: z.array(findingSchema).optional(),
+  unverified: z.array(unverifiedSchema).optional(),
   // Removed from new review JSON. A legacy file may still carry it; ignore the value.
   tests: z.unknown().optional(),
   open: z.array(z.union([openChoiceSchema, openNeedSchema])),
@@ -70,7 +80,32 @@ export const reviewJsonSchema = z.object({
     }
     seen.add(finding.id);
   });
-}).transform(({ fixed: _fixed, findings, ...rest }) => ({ ...rest, findings: findings ?? [] }));
+  const seenUnverified = new Set<string>();
+  value.unverified?.forEach((item, index) => {
+    if (seenUnverified.has(item.id)) {
+      context.addIssue({
+        code: "custom",
+        message: "duplicate unverified id",
+        path: ["unverified", index, "id"],
+      });
+    }
+    seenUnverified.add(item.id);
+  });
+  if (
+    value.findings?.some((finding) => finding.status === "escalated")
+    && value.open.length === 0
+  ) {
+    context.addIssue({
+      code: "custom",
+      message: "escalated finding requires at least one open question",
+      path: ["open"],
+    });
+  }
+}).transform(({ fixed: _fixed, findings, unverified, ...rest }) => ({
+  ...rest,
+  findings: findings ?? [],
+  unverified: unverified ?? [],
+}));
 
 export type ReviewJson = z.infer<typeof reviewJsonSchema>;
 
@@ -145,6 +180,7 @@ export function reviewScaffold(kind: ReviewKind, tool: string, model: string): R
     tool,
     model,
     findings: [],
+    unverified: [],
     open: [],
   });
   if (!parsed.success) throw new RelayError("validation", "invalid tool", "tool");

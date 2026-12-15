@@ -231,6 +231,8 @@ test("stats sums findings over every review of the run", async () => {
       open: 2,
       fixed: 1,
       rejected: 0,
+      settled: 0,
+      escalated: 0,
       highOpen: 1,
     });
     expect(statsText(result)).toMatch(/drift=0 findings=3 high-open=1 fixed=1\n$/);

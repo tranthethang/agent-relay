@@ -54,14 +54,19 @@
    - `--ack-warnings` and `--ack-fixes` do not bypass this rule. Complete a self-review first.
    - `atry next` recommends `atry review new <run> self` in this state.
 
-6. **Preview**:
+6. **Open Unverified Assumptions**:
+   - When the latest completed review contains any `unverified` entry with status `open`, `close --preview` reports `open unverified assumptions`.
+   - In strict mode (`strict.reviewIntegrity: true`, or when `--via` is absent), close fails with field `review.unverified` and exit 4 unless reviews are waived.
+   - In a soft close (`strict.reviewIntegrity: false` with `--via`), `--ack-warnings` accepts the open `unverified` assumptions.
+
+7. **Preview**:
    - `atry close <run> --preview` prints the close readiness status and diagnostic reasons without closing the run.
    - The preview adds `decision` (`{ question: string, onYes: string | null, onYesArg: string | null, onNo: null }`) and prints `question:` and `on yes:` lines after the current lines.
    - `onYes` is `atry close <run> --via confirm`. It adds `--ack-warnings` when the preview recommends `n` and `strict.reviewIntegrity` is `false`. It adds `--ack-open` when the preview lists `open items`. `onYesArg` is the same command with `--via arg`.
    - `onYes` and `onYesArg` are `null`, and `question` says why, when `strict.reviewIntegrity` is `true` and the preview recommends `n`, and when a cross-review delta has no later self-review.
    - `--ack-fixes` and `--waive-review` never appear in `onYes`.
 
-7. **Worktree Removal**:
+8. **Worktree Removal**:
    - When a run has a worktree record, `close` checks if the run branch is merged and the working tree is clean.
    - If removal fails or unmerged changes remain, `close` reports `worktree: kept (<reason>)` while preserving run closure.
    - Successful removal appends a `cleaned` run event.

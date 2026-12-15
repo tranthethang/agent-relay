@@ -224,3 +224,75 @@ test("strict review integrity refuses even with --ack-warnings", async () => {
     expect(refused.stderr).toBe("self-review: required self review is missing\n");
   });
 });
+
+test("a soft close requires --ack-warnings for open unverified assumptions", async () => {
+  await withTempGitRepo(async (dir) => {
+    await writeFile(
+      join(dir, ".agent-relay.json"),
+      JSON.stringify({
+        schema: 1,
+        requireReviews: ["self"],
+        smallChange: 0,
+        strict: { reviewIntegrity: false },
+      }),
+    );
+    await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
+    await gitCommit(dir, "non-strict policy");
+    const created = await runCli(
+      ["run", "new", "--slug", "soft-unverified", "--title", "Soft unverified", "--json"],
+      dir,
+    );
+    const run = JSON.parse(created.stdout) as { path: string };
+    await reachReview(run.path, dir);
+    const started = await runCli(
+      ["review", "new", run.path, "self", "--tool", "cursor", "--json"],
+      dir,
+    );
+    const reviewPaths = JSON.parse(started.stdout) as { json: string };
+    await writeFile(
+      reviewPaths.json,
+      `${
+        JSON.stringify({
+          schema: 1,
+          kind: "self",
+          tool: "cursor",
+          model: "unknown",
+          findings: [],
+          unverified: [{
+            id: "U1",
+            claim: "Staging DNS propagates in 60s",
+            status: "open",
+            evidence: "Not checked",
+          }],
+          open: [],
+        })
+      }\n`,
+    );
+    const done = await runCli(["review", "done", run.path, "self"], dir);
+    expect(done.code, done.stderr).toBe(0);
+
+    const preview = await runCli(["close", run.path, "--preview", "--json"], dir);
+    expect(preview.code, preview.stderr).toBe(0);
+    const previewBody = JSON.parse(preview.stdout) as Decided & {
+      recommend: string;
+      reasons: string[];
+    };
+    expect(previewBody.recommend).toBe("n");
+    expect(previewBody.reasons).toEqual(["open unverified assumptions"]);
+    expect(previewBody.decision.onYes).toContain("--ack-warnings");
+
+    const refused = await runCli(["close", run.path, "--via", "confirm"], dir);
+    expect(refused.code).toBe(4);
+    expect(refused.stderr).toBe(
+      "ack-warnings: soft close has warnings: open unverified assumptions; "
+        + "pass --ack-warnings to accept them\n",
+    );
+
+    const closed = await runCli(
+      [...decisionArgs(previewBody, "onYes"), "--json"],
+      dir,
+    );
+    expect(closed.code, closed.stderr).toBe(0);
+    expect(JSON.parse(closed.stdout)).toMatchObject({ lifecycle: "closed" });
+  });
+});

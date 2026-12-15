@@ -337,3 +337,87 @@ test("atry distill anchors an empty event log to the hash of the empty line", as
     expect(stale.newEvents).toBe(1);
   });
 });
+
+test("atry distill exports review findings including settled/escalated and unverified entries", async () => {
+  await withTempDir(async (dir) => {
+    const run = await syntheticRun(dir, [
+      { ts: "2026-10-24T01:00:00Z", stage: "plan", action: "started", tool: "cursor" },
+    ], false);
+    await mkdir(join(run, "30-self-review"), { recursive: true });
+    await mkdir(join(run, "40-cross-review"), { recursive: true });
+    // Legacy review without `unverified` field.
+    await writeFile(
+      join(run, "30-self-review", "01.json"),
+      `${
+        JSON.stringify({
+          schema: 1,
+          kind: "self",
+          tool: "cursor",
+          model: "unknown",
+          findings: [{
+            id: "F1",
+            severity: "medium",
+            file: "src/a.ts",
+            line: 4,
+            status: "settled",
+            evidence: "verified in src/a.ts",
+          }],
+          open: [],
+        })
+      }\n`,
+    );
+    await writeFile(
+      join(run, "40-cross-review", "01.json"),
+      `${
+        JSON.stringify({
+          schema: 1,
+          kind: "cross",
+          tool: "codex",
+          model: "gpt-5.4",
+          findings: [{
+            id: "F2",
+            severity: "high",
+            file: null,
+            line: null,
+            status: "escalated",
+            evidence: "needs user decision",
+          }],
+          unverified: [{
+            id: "U1",
+            claim: "API rate limit is 100 req/s",
+            status: "acked",
+            evidence: "Check in staging",
+          }],
+          open: [{ q: "How should F2 be handled?", a: "Defer", b: "Fix now" }],
+        })
+      }\n`,
+    );
+    await distillRun(run);
+    const manifest = JSON.parse(
+      await readFile(join(run, "90-distill", "manifest.json"), "utf8"),
+    ) as {
+      schema: number;
+      reviews: {
+        path: string;
+        kind: string;
+        findings: { id: string; status: string }[];
+        unverified: { id: string; status: string }[];
+      }[];
+    };
+    expect(manifest.schema).toBe(1);
+    expect(manifest.reviews).toHaveLength(2);
+    expect(manifest.reviews[0]).toMatchObject({
+      path: "30-self-review/01.json",
+      kind: "self",
+      findings: [{ id: "F1", status: "settled" }],
+      unverified: [],
+    });
+    expect(manifest.reviews[1]).toMatchObject({
+      path: "40-cross-review/01.json",
+      kind: "cross",
+      findings: [{ id: "F2", status: "escalated" }],
+      unverified: [{ id: "U1", status: "acked" }],
+    });
+    expect((await verifyDistill(run)).ok).toBe(true);
+  });
+});

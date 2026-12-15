@@ -8,8 +8,15 @@ import { fromZod, RelayError } from "./error.js";
 import { parseEventLine } from "./event.js";
 import { atomicWrite, isEnoent, joinUnder, readJson, readJsonl } from "./files.js";
 import { gitHead } from "./git.js";
+import {
+  findingSchema,
+  listReviewPaths,
+  readReviewDocument,
+  reviewKinds,
+  unverifiedSchema,
+} from "./review.js";
 import { parseRunJson, type RunJson } from "./run.js";
-import { lifecycleSchema, schemaVersion, stageSchema, taskIdSchema } from "./vocab.js";
+import { lifecycleSchema, schemaVersion, stageSchema, taskIdSchema, toolSchema } from "./vocab.js";
 
 const manifestRel = "90-distill/manifest.json";
 
@@ -46,11 +53,21 @@ export const distillRunSchema = z.object({
   ),
 }).strict();
 
+export const distillReviewSchema = z.object({
+  path: z.string().min(1),
+  kind: z.enum(reviewKinds),
+  tool: toolSchema,
+  model: z.string().min(1),
+  findings: z.array(findingSchema),
+  unverified: z.array(unverifiedSchema),
+}).strict();
+
 export const distillManifestSchema = z.object({
   schema: z.literal(schemaVersion),
   run: distillRunSchema.optional(),
   atEvent: distillAtEventSchema.optional(),
   files: z.array(distillFileSchema),
+  reviews: z.array(distillReviewSchema).optional(),
 }).strict();
 
 export type DistillManifest = z.infer<typeof distillManifestSchema>;
@@ -230,11 +247,38 @@ export async function distillRun(
   const run = await runHeader(runDir);
   const events = await eventLines(runDir);
   const atEvent = { count: events.length, sha256: anchorHash(events, events.length) };
-  const manifest = distillManifestSchema.parse({ schema: schemaVersion, run, atEvent, files });
+  const reviews = await distillReviews(runDir);
+  const manifest = distillManifestSchema.parse({
+    schema: schemaVersion,
+    run,
+    atEvent,
+    files,
+    reviews,
+  });
   const path = join(runDir, manifestRel);
   await mkdir(join(runDir, "90-distill"), { recursive: true });
   await atomicWrite(path, `${JSON.stringify(manifest)}\n`);
   return { schema: schemaVersion, path, files: files.length };
+}
+
+async function distillReviews(runDir: string): Promise<z.infer<typeof distillReviewSchema>[]> {
+  const paths = [
+    ...(await listReviewPaths(runDir, "self")),
+    ...(await listReviewPaths(runDir, "cross")),
+  ].sort(comparePath);
+  const reviews: z.infer<typeof distillReviewSchema>[] = [];
+  for (const path of paths) {
+    const parsed = await readReviewDocument(runDir, path);
+    reviews.push({
+      path,
+      kind: parsed.kind,
+      tool: parsed.tool,
+      model: parsed.model,
+      findings: parsed.findings,
+      unverified: parsed.unverified,
+    });
+  }
+  return reviews;
 }
 
 async function runHeader(runDir: string): Promise<z.infer<typeof distillRunSchema>> {

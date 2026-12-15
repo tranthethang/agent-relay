@@ -636,3 +636,16 @@ test("atry review done checks the Acceptance section for each task that is not s
     expect(done.code, done.stderr).toBe(0);
   });
 });
+
+test("atry review new scaffolds unverified as an empty array", async () => {
+  await withTempGitRepo(async (dir) => {
+    await gitCommit(dir);
+    const run = await createRun(dir, "review-scaffold-unverified");
+    await reachReview(run, dir);
+    const created = await runCli(["review", "new", run, "self", "--tool", "cursor", "--json"], dir);
+    expect(created.code, created.stderr).toBe(0);
+    const body = JSON.parse(created.stdout) as { json: string };
+    const scaffold = JSON.parse(await readFile(body.json, "utf8")) as { unverified?: unknown };
+    expect(scaffold.unverified).toEqual([]);
+  });
+});

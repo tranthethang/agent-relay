@@ -91,10 +91,73 @@ test.each([
   expect(() => parseReviewJson({ ...validReview, findings: [{ ...finding, ...patch }] })).toThrow();
 });
 
-test("reviewScaffold writes findings and no fixed key", () => {
+test("reviewScaffold writes findings and unverified and no fixed key", () => {
   const scaffold = reviewScaffold("self", "cursor", "unknown");
   expect(scaffold.findings).toEqual([]);
+  expect(scaffold.unverified).toEqual([]);
   expect(scaffold).not.toHaveProperty("fixed");
+});
+
+test("parseReviewJson accepts settled and escalated findings when open is non-empty", () => {
+  const review = parseReviewJson({
+    ...validReview,
+    findings: [
+      { ...finding, id: "F1", status: "settled" },
+      { ...finding, id: "F2", status: "escalated" },
+    ],
+    open: [{ q: "How should F2 be resolved?", a: "Option A", b: "Option B" }],
+  });
+  expect(review.findings.map((item) => item.status)).toEqual(["settled", "escalated"]);
+  expect(review.unverified).toEqual([]);
+});
+
+test("parseReviewJson rejects escalated findings when open is empty", () => {
+  const result = reviewJsonSchema.safeParse({
+    ...validReview,
+    findings: [{ ...finding, status: "escalated" }],
+  });
+  expect(result.success).toBe(false);
+  expect(result.error?.issues[0]?.path).toEqual(["open"]);
+});
+
+const unverifiedItem = {
+  id: "U1",
+  claim: "External API returns 429 with Retry-After",
+  status: "open",
+  evidence: "Assumed from docs",
+};
+
+test("parseReviewJson accepts structured unverified items", () => {
+  const review = parseReviewJson({
+    ...validReview,
+    unverified: [
+      unverifiedItem,
+      { ...unverifiedItem, id: "U2", status: "verified" },
+      { ...unverifiedItem, id: "U3", status: "acked", evidence: "Verify in staging" },
+    ],
+  });
+  expect(review.unverified).toHaveLength(3);
+});
+
+test("parseReviewJson rejects duplicate unverified id with a field path", () => {
+  const result = reviewJsonSchema.safeParse({
+    ...validReview,
+    unverified: [unverifiedItem, unverifiedItem],
+  });
+  expect(result.success).toBe(false);
+  expect(result.error?.issues[0]?.path).toEqual(["unverified", 1, "id"]);
+});
+
+test.each([
+  { id: "u1" },
+  { id: "U0" },
+  { claim: "" },
+  { status: "closed" },
+  { evidence: "" },
+  { extra: true },
+])("parseReviewJson rejects a bad unverified item %j", (patch) => {
+  expect(() => parseReviewJson({ ...validReview, unverified: [{ ...unverifiedItem, ...patch }] }))
+    .toThrow();
 });
 
 test("crossDeltaNeedsSelfReview wants a self-review after cross-review changes", () => {

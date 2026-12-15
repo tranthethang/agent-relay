@@ -101,11 +101,11 @@ after you edit a skill, and replace the rows with its output.
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----: | -----: |
 | brainstorm   | references/writing.md, references/file-conventions.md                                                                                                     |  9698 |   2425 |
 | plan         | references/writing.md, references/file-conventions.md, references/example-overview.md                                                                     | 12626 |   3157 |
-| implement    | references/writing.md, references/file-conventions.md, references/example-implement.md                                                                    | 15394 |   3849 |
-| self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       | 19234 |   4809 |
-| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md | 19329 |   4832 |
+| implement    | references/writing.md, references/file-conventions.md, references/example-implement.md                                                                    | 15545 |   3886 |
+| self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       | 19811 |   4953 |
+| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md | 19906 |   4977 |
 | distill      | references/file-conventions.md                                                                                                                            |  5399 |   1350 |
-| total        |                                                                                                                                                           | 81680 |  20422 |
+| total        |                                                                                                                                                           | 82985 |  20748 |
 
 `test/skill-tokens.test.ts` reads `maxTokens` from `evals/scenarios.json`. It
 fails when a stage reaches `maxTokens` minus 50. It also fails when the total

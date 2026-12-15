@@ -16,6 +16,8 @@ The test asserts both paths and the exit code.
 ## Assumptions
 
 - The run name is enough. The quiet line does not print the title.
+- `[UNVERIFIED]` Downstream scripts parse the space-delimited status line.
+- `[ACK]` Verify downstream parser compatibility in staging before release.
 
 ## Risks
 
