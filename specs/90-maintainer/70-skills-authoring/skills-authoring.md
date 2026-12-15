@@ -108,15 +108,15 @@ nearest integer. The total row is the sum of the stage rows.
 The table below is a snapshot. The command is the source. Run the command
 after you edit a skill, and replace the rows with its output.
 
-| stage | references | chars | tokens |
-| --- | --- | ---: | ---: |
-| brainstorm | references/writing.md, references/file-conventions.md, references/lenses.md | 11330 | 2833 |
-| plan | references/writing.md, references/file-conventions.md, references/example-overview.md | 13244 | 3311 |
-| implement | references/writing.md, references/file-conventions.md, references/example-implement.md | 15841 | 3960 |
-| self-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md | 20154 | 5039 |
-| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md | 20249 | 5062 |
-| distill | references/file-conventions.md | 5399 | 1350 |
-| total |  | 86217 | 21555 |
+| stage        | references                                                                                                                                                | chars | tokens |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ----: | -----: |
+| brainstorm   | references/writing.md, references/file-conventions.md, references/lenses.md                                                                               | 11345 |   2836 |
+| plan         | references/writing.md, references/file-conventions.md, references/example-overview.md                                                                     | 13236 |   3309 |
+| implement    | references/writing.md, references/file-conventions.md, references/example-implement.md                                                                    | 15841 |   3960 |
+| self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       | 20154 |   5039 |
+| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md | 20249 |   5062 |
+| distill      | references/file-conventions.md                                                                                                                            |  5399 |   1350 |
+| total        |                                                                                                                                                           | 86224 |  21556 |
 
 `test/skill-tokens.test.ts` reads `maxTokens` from `evals/scenarios.json`. It
 fails when a stage reaches `maxTokens` minus 50. It also fails when the total

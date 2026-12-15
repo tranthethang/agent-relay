@@ -75,7 +75,7 @@ When the run used `--from`, resolve every `open.json` entry in overview prose be
 Do not cite the brainstorm path alone without decision text under `## Decisions`.
 Refuse `plan done` when an open card lacks a matching overview decision.
 Why: Plan approval must trace choices to brainstorm notes, not only to a directory path.
-When `--from <brainstorm>` is used, compare `notes.md` against `10-plan/overview.md` before running `atry plan done`.
+When the run used `--from`, compare `notes.md` against `10-plan/overview.md` before running `atry plan done`.
 When `10-plan/overview.md` contradicts a settled choice in `notes.md`, list each contradiction with quotes from both files.
 Wait for the user to resolve every contradiction before finalizing `plan done`.
 This skill does not add a CLI gate for those rules.
