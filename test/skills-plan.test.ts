@@ -17,6 +17,10 @@ test("plan uses run new, plan new, and plan done", () => {
   expect(text).toContain("Read `strict.plan` from `.agent-relay.json` at `HEAD` before `run new`.");
   expect(text).toContain("When `.agent-relay.json` is missing at `HEAD`, use the default `false`.");
   expect(text).toContain(
+    "When the user names a run with empty `tasks` in `atry context` and `10-plan/tasks.input.json` exists, skip steps 1 to 7.",
+  );
+  expect(text.indexOf("skip steps 1 to 7")).toBeLessThan(text.indexOf("1. Run `atry run new"));
+  expect(text).toContain(
     "When it is `false`, `plan done` and `plan amend` allow more than eight tasks and print a warning.",
   );
   expect(text).toContain("ask the user whether to keep the larger plan");

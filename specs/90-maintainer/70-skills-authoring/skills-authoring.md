@@ -111,15 +111,15 @@ after you edit a skill, and replace the rows with its output.
 | stage        | references                                                                                                                                                |  chars | tokens |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -----: | -----: |
 | brainstorm   | references/writing.md, references/file-conventions.md, references/lenses.md                                                                               |  11345 |   2836 |
-| plan         | references/writing.md, references/file-conventions.md, references/example-overview.md                                                                     |  13423 |   3356 |
+| plan         | references/writing.md, references/file-conventions.md, references/example-overview.md                                                                     |  13629 |   3407 |
 | implement    | references/writing.md, references/file-conventions.md, references/example-implement.md                                                                    |  15841 |   3960 |
 | self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       |  20242 |   5061 |
 | cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md |  20249 |   5062 |
 | distill      | references/file-conventions.md                                                                                                                            |   5534 |   1384 |
 | drift        | references/writing.md, references/file-conventions.md                                                                                                     |  10184 |   2546 |
-| lite         | references/writing.md, references/file-conventions.md                                                                                                     |  12428 |   3107 |
+| lite         | references/writing.md, references/file-conventions.md                                                                                                     |  12521 |   3130 |
 | start        | references/file-conventions.md                                                                                                                            |   6591 |   1648 |
-| total        |                                                                                                                                                           | 115837 |  28960 |
+| total        |                                                                                                                                                           | 116136 |  29034 |
 
 `test/skill-tokens.test.ts` reads `maxTokens` from `evals/scenarios.json`. It
 fails when a stage reaches `maxTokens` minus 50. It also fails when the total

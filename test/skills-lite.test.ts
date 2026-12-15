@@ -32,6 +32,9 @@ test("lite reads context, stops above three files, and commits before task done"
     "When there are more than three, stop and ask the user to keep lite or hand off to `atry-plan`.",
   );
   expect(text).toContain(
+    "On a hand-off, give the user the run ID for `atry-plan`. Do not run `atry run new` again.",
+  );
+  expect(text).toContain(
     "Run `git status` in the tree you edited. Commit there before `atry task done`.",
   );
   const runNew = text.indexOf("Run `atry run new");

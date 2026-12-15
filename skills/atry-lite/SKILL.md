@@ -51,6 +51,7 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 6. Fill `10-plan/tasks.input.json` with one task object: `title`, `deps: []`, and `files`.
 7. Count the paths in `files`. When there are more than three, stop and ask the user to keep lite or hand off to `atry-plan`.
    Why: Step 1 estimates the scope before edits, and the real file list can grow past the lite limit.
+   On a hand-off, give the user the run ID for `atry-plan`. Do not run `atry run new` again.
 8. Run `atry plan done <run>`.
 9. Fill `## Detail` and `## Acceptance` in `10-plan/T1.md`.
 10. Run `atry approve <run> --preview --json` and show `decision.question`.
