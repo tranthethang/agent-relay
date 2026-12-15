@@ -14,7 +14,7 @@ whatever tool you open.
 
 ### What it does
 
-- Installs eight skill bundles with `atry skills install` or `npx skills add`.
+- Installs nine skill bundles with `atry skills install` or `npx skills add`.
 - Ships the `atry` CLI on npm.
 - Stores run state in `events.jsonl` and a `run.json` cache.
 - Scaffolds the files an agent fills, then validates them.
@@ -49,20 +49,23 @@ npx skills add tranthethang/agent-relay -g --copy
 ```
 
 Skill directories, upgrades, stale bundles, and dev builds are in
-[`installer.md`](specs/90-maintainer/10-install/installer.md).
+[`installer.md`](specs/90-maintainer/10-install/installer.md). Not sure which
+skill to invoke? Start with `atry-start`, which inspects `atry status` and
+`atry next` and recommends the right `atry-*` skill.
 
 ## Stages
 
-| Skill               | What it asks the agent to do                                               |
-| ------------------- | -------------------------------------------------------------------------- |
-| `atry-brainstorm`   | Discuss only, until you name the next skill                                |
-| `atry-plan`         | Create a run and fill `10-plan/`                                           |
-| `atry-implement`    | Implement the plan task by task                                            |
-| `atry-self-review`  | Review the diff against the plan                                           |
-| `atry-cross-review` | Second review, ideally in a different tool                                 |
-| `atry-distill`      | Write `90-distill/manifest.json` at any run state                          |
-| `atry-lite`         | Fast-track a 1–3 file, single-task fix; use `atry-plan` for larger changes |
-| `atry-drift`        | Audit `specs/`, `docs/`, or `README.md` against source code (read-only)    |
+| Skill               | What it asks the agent to do                                                 |
+| ------------------- | ---------------------------------------------------------------------------- |
+| `atry-brainstorm`   | Discuss only, until you name the next skill                                  |
+| `atry-plan`         | Create a run and fill `10-plan/`                                             |
+| `atry-implement`    | Implement the plan task by task                                              |
+| `atry-self-review`  | Review the diff against the plan                                             |
+| `atry-cross-review` | Second review, ideally in a different tool                                   |
+| `atry-distill`      | Write `90-distill/manifest.json` at any run state                            |
+| `atry-lite`         | Fast-track a 1–3 file, single-task fix; use `atry-plan` for larger changes   |
+| `atry-drift`        | Audit `specs/`, `docs/`, or `README.md` against source code (read-only)      |
+| `atry-start`        | Route to the right `atry-*` skill from `atry status`/`atry next` (read-only) |
 
 A run lives at `.agent-relay/{YMD}-{id}-{slug}/`. Commit that directory or
 ignore it. This repo does not choose. The layout is in

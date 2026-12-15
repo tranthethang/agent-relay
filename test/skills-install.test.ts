@@ -34,6 +34,7 @@ test("npx skills add copies skills for five agents into a temporary HOME", async
       "atry-lite",
       "atry-plan",
       "atry-self-review",
+      "atry-start",
     ]);
     for (const row of rows) {
       expect(row.status).toBe("installed");
@@ -52,7 +53,7 @@ test("npx skills add copies skills for five agents into a temporary HOME", async
   }
 }, 120_000);
 
-test("the npm package lists skills and the eight bundles are in the repo", async () => {
+test("the npm package lists skills and the nine bundles are in the repo", async () => {
   const pkg = JSON.parse(await readFile(join(repo, "package.json"), "utf8")) as {
     files?: string[];
   };
@@ -67,6 +68,7 @@ test("the npm package lists skills and the eight bundles are in the repo", async
       "atry-lite",
       "atry-plan",
       "atry-self-review",
+      "atry-start",
     ]
   ) {
     const skill = await readFile(join(repo, "skills", name, "SKILL.md"), "utf8");

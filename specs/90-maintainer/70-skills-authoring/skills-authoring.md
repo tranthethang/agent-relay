@@ -6,7 +6,7 @@ contain `scripts/`.
 Front matter needs `name`, `description`, and `requires-atry`. Each
 `description` is 200 to 400 characters. Say what the skill does, when to use
 it, and when not to use it. Include a `Do not use` clause. Name `atry` or
-`agent-relay`. Do not use the skill name as the only trigger. All eight skills share one `requires-atry` value. That value is not higher than the version the release workflow computes. A release does not bump `requires-atry`. A skill change that needs a newer CLI bumps it. The preflight
+`agent-relay`. Do not use the skill name as the only trigger. All nine skills share one `requires-atry` value. That value is not higher than the version the release workflow computes. A release does not bump `requires-atry`. A skill change that needs a newer CLI bumps it. The preflight
 block between `<!-- BEGIN PREFLIGHT -->` and `<!-- END PREFLIGHT -->` is copied
 from `specs/80-skills-integration/00-skill-bridge/preflight.md` by `npm run sync`.
 
@@ -16,7 +16,7 @@ The value lives in `scripts/maint/next-version.ts` as `skillMinimumVersion`, and
 `skillMinimumRange` is the `>=X.M.Z` range that follows from it. Tests read both,
 so the value is not repeated as a source of truth. Change it only when a skill
 starts naming a verb, flag, or file shape that the installed CLI does not have.
-Set it to the next release that ships that behavior, then update all eight
+Set it to the next release that ships that behavior, then update all nine
 `SKILL.md` files to the same range. A release alone never bumps it. The verb
 test (`test/skills-verbs.test.ts`) fails when a skill names a command the built
 CLI does not know.
@@ -118,7 +118,8 @@ after you edit a skill, and replace the rows with its output.
 | distill      | references/file-conventions.md                                                                                                                            |   5399 |   1350 |
 | drift        | references/writing.md, references/file-conventions.md                                                                                                     |  10184 |   2546 |
 | lite         | references/writing.md, references/file-conventions.md                                                                                                     |  11901 |   2975 |
-| total        |                                                                                                                                                           | 108309 |  27077 |
+| start        | references/file-conventions.md                                                                                                                            |   6026 |   1507 |
+| total        |                                                                                                                                                           | 114335 |  28584 |
 
 `test/skill-tokens.test.ts` reads `maxTokens` from `evals/scenarios.json`. It
 fails when a stage reaches `maxTokens` minus 50. It also fails when the total

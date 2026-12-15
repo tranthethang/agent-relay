@@ -32,6 +32,7 @@ const SKILL_PARTS: Record<string, string[]> = {
   "atry-distill": ["core", "manifest", "notes"],
   "atry-lite": ["core", "review-headings", "notes"],
   "atry-drift": ["core", "notes"],
+  "atry-start": ["core", "notes"],
 };
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));

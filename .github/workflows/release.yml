@@ -99,13 +99,14 @@ jobs:
             "atry-lite",
             "atry-plan",
             "atry-self-review",
+            "atry-start",
           ];
           const missing = need.filter((name) => !files.includes(`skills/${name}/SKILL.md`));
           if (missing.length > 0) {
             console.error(`tarball lacks: ${missing.join(", ")}`);
             process.exit(1);
           }
-          console.log("tarball holds the eight skills");
+          console.log("tarball holds the nine skills");
           '
           rm -f pack.json
 

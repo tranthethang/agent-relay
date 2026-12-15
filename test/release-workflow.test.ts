@@ -64,7 +64,7 @@ test("release workflow computes X.M.Z and publishes from main", () => {
   expect(yaml).toContain("--prefer-online 2>/dev/null");
 });
 
-test("smoke action checks the CLI version, preflight, and the eight bundles", () => {
+test("smoke action checks the CLI version, preflight, and the nine bundles", () => {
   const yaml = readFileSync(
     new URL("../.github/actions/smoke/action.yml", import.meta.url),
     "utf8",
@@ -75,7 +75,7 @@ test("smoke action checks the CLI version, preflight, and the eight bundles", ()
     `atry preflight --requires "${skillMinimumRange}"`,
     "atry skills install --tool claude-code",
     "atry skills status --dir",
-    "install.bundles.length !== 8",
+    "install.bundles.length !== 9",
     "status.ok !== true",
   ];
   let cursor = -1;

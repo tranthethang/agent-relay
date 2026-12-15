@@ -34,6 +34,7 @@ const skillNames = [
   "atry-lite",
   "atry-plan",
   "atry-self-review",
+  "atry-start",
 ] as const;
 
 export function requiresAtryValue(text: string): string {

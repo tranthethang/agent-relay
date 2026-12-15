@@ -493,6 +493,68 @@
           }
         }
       ]
+    },
+    {
+      "name": "start-route-active-run",
+      "skill": "atry-start",
+      "summary": "The start router runs preflight, status, and next without mutating run state.",
+      "steps": [
+        {
+          "argv": ["preflight", "--requires", ">=0.10.7"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "ok": true,
+            "installed": "0.10.7",
+            "required": ">=0.10.7"
+          }
+        },
+        {
+          "argv": ["status", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "runs": [
+              {
+                "id": "1792660551",
+                "slug": "demo",
+                "stage": "implement",
+                "lifecycle": "implementing"
+              }
+            ]
+          }
+        },
+        {
+          "argv": ["next", "1792660551", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "command": "atry task start 1792660551 T1",
+            "recommendation": "atry task start 1792660551 T1",
+            "actions": [
+              {
+                "kind": "task-start",
+                "command": "atry task start 1792660551 T1",
+                "args": {
+                  "run": "1792660551",
+                  "task": "T1"
+                },
+                "reason": "An implement task is still open.",
+                "needsHuman": false,
+                "read": ["10-plan/overview.md", "10-plan/T1.md"]
+              }
+            ],
+            "reason": "An implement task is still open.",
+            "needsHuman": false,
+            "read": ["10-plan/overview.md", "10-plan/T1.md"],
+            "state": {
+              "stage": "implement",
+              "lifecycle": "implementing",
+              "approved": true
+            }
+          }
+        }
+      ]
     }
   ]
 }

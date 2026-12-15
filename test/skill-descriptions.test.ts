@@ -13,6 +13,7 @@ const names = [
   "atry-distill",
   "atry-lite",
   "atry-drift",
+  "atry-start",
 ];
 
 function description(name: string): string {
