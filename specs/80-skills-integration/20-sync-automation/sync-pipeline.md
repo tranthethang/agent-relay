@@ -15,6 +15,7 @@ graph TD
     Script --> Distill[skills/atry-distill/references/]
     Script --> Drift[skills/atry-drift/references/]
     Script --> Lite[skills/atry-lite/references/]
+    Script --> Start[skills/atry-start/references/]
     Floor[skillMinimumVersion in scripts/maint/next-version.ts] --> Script
     Script --> SkillMd[skills/*/SKILL.md]
     Script --> Smoke[.github/actions/smoke/action.yml]
@@ -26,7 +27,7 @@ graph TD
 `skillMinimumVersion` in `scripts/maint/next-version.ts` is the only place that holds the skill CLI floor.
 `npm run sync` writes it into three targets:
 
-- The `requires-atry` line in each of the eight `skills/*/SKILL.md` files.
+- The `requires-atry` line in each of the nine `skills/*/SKILL.md` files.
 - The `atry preflight --requires` line in `.github/actions/smoke/action.yml`.
 - Each floor string and each `installed` value in `evals/scenarios.json`.
 

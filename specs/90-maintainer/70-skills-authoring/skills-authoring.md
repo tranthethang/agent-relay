@@ -118,8 +118,8 @@ after you edit a skill, and replace the rows with its output.
 | distill      | references/file-conventions.md                                                                                                                            |   5399 |   1350 |
 | drift        | references/writing.md, references/file-conventions.md                                                                                                     |  10184 |   2546 |
 | lite         | references/writing.md, references/file-conventions.md                                                                                                     |  11901 |   2975 |
-| start        | references/file-conventions.md                                                                                                                            |   6026 |   1507 |
-| total        |                                                                                                                                                           | 114335 |  28584 |
+| start        | references/file-conventions.md                                                                                                                            |   6356 |   1589 |
+| total        |                                                                                                                                                           | 114665 |  28666 |
 
 `test/skill-tokens.test.ts` reads `maxTokens` from `evals/scenarios.json`. It
 fails when a stage reaches `maxTokens` minus 50. It also fails when the total

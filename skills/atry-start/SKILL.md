@@ -36,22 +36,22 @@ Do not execute the recommended skill in the same turn.
 
 ## Route
 
-1. Run `atry status --json`.
+1. Run `atry status --json`. When `.agent-relay not found` (exit 3) or zero open runs exist, skip to step 4.
 2. When the user names a run or one open run exists, run `atry next <run> --json`.
-3. When multiple open runs exist and none is named, list their IDs, slugs, and stages, ask one concise question to pick one, and stop.
-4. When `atry next` returns a command, map it to the matching skill:
+3. When multiple open runs exist and none is named, list their IDs, names, and stages. Ask one question, then stop.
+4. When no open run applies or `atry next` returns a command, pick one target skill:
 
-| `atry next` recommendation / user intent                  | Target skill        |
-| --------------------------------------------------------- | ------------------- |
-| Explore an idea or open questions before planning         | `atry-brainstorm`   |
-| Small single-goal change across 1-3 files                 | `atry-lite`         |
-| Plan a multi-task change, or `plan` / `approve`           | `atry-plan`         |
-| Implement an approved plan, or `implement` / `task start` | `atry-implement`    |
-| Self-review changes, or `review new <run> self`           | `atry-self-review`  |
-| Independent review, or `review new <run> cross`           | `atry-cross-review` |
-| Export a run manifest, or `distill`                       | `atry-distill`      |
-| Check `specs/`, `docs/`, or `README.md` against code      | `atry-drift`        |
-| Ambiguous state or run selection needed                   | `atry-start`        |
+| `atry next` command / user intent                                                | Target skill        |
+| -------------------------------------------------------------------------------- | ------------------- |
+| Explore an idea or open questions before planning                                | `atry-brainstorm`   |
+| Small single-goal change across 1-3 files                                        | `atry-lite`         |
+| Plan a multi-task change, or `plan` / `approve`                                  | `atry-plan`         |
+| Implement an approved plan, or `implement` / `task start` / `integrate` / `list` | `atry-implement`    |
+| Self-review changes, or `review new` / `review done` / `decide` (`self`)         | `atry-self-review`  |
+| Independent review, or `review new` / `review done` / `decide` (`cross`)         | `atry-cross-review` |
+| Export a run manifest, or `distill` / closed run                                 | `atry-distill`      |
+| Check `specs/`, `docs/`, or `README.md` against code                             | `atry-drift`        |
+| Ambiguous state or run selection needed                                          | `atry-start`        |
 
 5. When `atry next` recommends `close`, recommend `atry-lite` for a single-task `T1` run or `atry close <run>` (and `atry-distill` if a manifest is needed).
 6. Output the recommended skill name, a one-line reason, and the exact next prompt or `<run>` ID, then stop.

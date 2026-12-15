@@ -516,10 +516,24 @@
             "schema": 1,
             "runs": [
               {
+                "name": "20261022-1792660551-demo",
                 "id": "1792660551",
-                "slug": "demo",
                 "stage": "implement",
-                "lifecycle": "implementing"
+                "lifecycle": "implementing",
+                "age": "1h",
+                "next": "atry task start 1792660551",
+                "actions": ["atry task start 1792660551 T1"],
+                "reviews": {
+                  "required": ["self", "cross"],
+                  "done": [],
+                  "treeMatch": null,
+                  "waived": false,
+                  "self": null,
+                  "cross": null
+                },
+                "actors": {
+                  "approve": "unknown"
+                }
               }
             ]
           }

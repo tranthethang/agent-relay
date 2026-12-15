@@ -27,6 +27,10 @@ test("start stays read-only and stops after recommending a skill", () => {
 test("start inspects status and next and routes across all bundled skills", () => {
   expect(text).toContain("atry status --json");
   expect(text).toContain("atry next <run> --json");
+  expect(text).toContain(".agent-relay not found");
+  expect(text).toContain("integrate");
+  expect(text).toContain("review done");
+  expect(text).toContain("decide");
   for (const name of skillNames) {
     expect(text).toContain(`\`${name}\``);
   }
