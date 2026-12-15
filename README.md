@@ -14,7 +14,7 @@ whatever tool you open.
 
 ### What it does
 
-- Installs six skill bundles with `atry skills install` or `npx skills add`.
+- Installs seven skill bundles with `atry skills install` or `npx skills add`.
 - Ships the `atry` CLI on npm.
 - Stores run state in `events.jsonl` and a `run.json` cache.
 - Scaffolds the files an agent fills, then validates them.
@@ -53,14 +53,15 @@ Skill directories, upgrades, stale bundles, and dev builds are in
 
 ## Stages
 
-| Skill               | What it asks the agent to do                      |
-| ------------------- | ------------------------------------------------- |
-| `atry-brainstorm`   | Discuss only, until you name the next skill       |
-| `atry-plan`         | Create a run and fill `10-plan/`                  |
-| `atry-implement`    | Implement the plan task by task                   |
-| `atry-self-review`  | Review the diff against the plan                  |
-| `atry-cross-review` | Second review, ideally in a different tool        |
-| `atry-distill`      | Write `90-distill/manifest.json` at any run state |
+| Skill               | What it asks the agent to do                                               |
+| ------------------- | -------------------------------------------------------------------------- |
+| `atry-brainstorm`   | Discuss only, until you name the next skill                                |
+| `atry-plan`         | Create a run and fill `10-plan/`                                           |
+| `atry-implement`    | Implement the plan task by task                                            |
+| `atry-self-review`  | Review the diff against the plan                                           |
+| `atry-cross-review` | Second review, ideally in a different tool                                 |
+| `atry-distill`      | Write `90-distill/manifest.json` at any run state                          |
+| `atry-lite`         | Fast-track a 1–3 file, single-task fix; use `atry-plan` for larger changes |
 
 A run lives at `.agent-relay/{YMD}-{id}-{slug}/`. Commit that directory or
 ignore it. This repo does not choose. The layout is in

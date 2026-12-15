@@ -24,6 +24,7 @@ const names = [
   "atry-cross-review",
   "atry-distill",
   "atry-implement",
+  "atry-lite",
   "atry-plan",
   "atry-self-review",
 ];
@@ -55,7 +56,7 @@ function install(dir: string) {
   return runCli(["skills", "install", "--tool", "claude-code", "--dir", dir, "--json"], dir);
 }
 
-test("skills install writes six bundles into --dir", async () => {
+test("skills install writes seven bundles into --dir", async () => {
   await withDir(async (dir) => {
     const result = await install(dir);
     expect(result.code, result.stderr).toBe(0);
@@ -85,7 +86,7 @@ test("a second install reports every bundle unchanged and keeps a local file", a
     const text = await runCli(["skills", "install", "--tool", "claude-code", "--dir", dir], dir);
     expect(text.stdout).toContain("installed: 0");
     expect(text.stdout).toContain("updated: 0");
-    expect(text.stdout).toContain("unchanged: 6");
+    expect(text.stdout).toContain("unchanged: 7");
   });
 });
 
@@ -106,7 +107,7 @@ test("an install updates a changed bundle, restores its files, and keeps a local
     const body = JSON.parse(updated.stdout) as InstallBody;
     const changed = body.bundles.filter((bundle) => bundle.status === "updated");
     expect(changed.map((bundle) => bundle.name)).toEqual(["atry-plan"]);
-    expect(body.bundles.filter((bundle) => bundle.status === "unchanged")).toHaveLength(5);
+    expect(body.bundles.filter((bundle) => bundle.status === "unchanged")).toHaveLength(6);
     expect(await readFile(skill, "utf8")).toBe(originalSkill);
     expect(await readFile(reference, "utf8")).toBe(originalReference);
     expect(await readFile(sentinel, "utf8")).toBe("keep\n");
@@ -114,7 +115,7 @@ test("an install updates a changed bundle, restores its files, and keeps a local
     const text = await runCli(["skills", "install", "--tool", "claude-code", "--dir", dir], dir);
     expect(text.stdout).toContain("installed: 0");
     expect(text.stdout).toContain("updated: 0");
-    expect(text.stdout).toContain("unchanged: 6");
+    expect(text.stdout).toContain("unchanged: 7");
     const status = await runCli(["skills", "status", "--dir", dir], dir);
     expect(status.code, status.stderr).toBe(0);
     expect(status.stdout).toContain("ok: yes");
@@ -211,7 +212,7 @@ test("cowork installs and checks the .agents/skills directory", async () => {
     const body = JSON.parse(install.stdout) as InstallBody;
     expect(body.tool).toBe("cowork");
     expect(body.dir).toBe(dir);
-    expect(body.bundles).toHaveLength(6);
+    expect(body.bundles).toHaveLength(7);
     const status = await runCli(
       ["skills", "status", "--tool", "cowork", "--dir", dir, "--json"],
       dir,
