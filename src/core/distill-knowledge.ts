@@ -140,8 +140,8 @@ export type KnowledgeDoneResult = {
   verified: string[];
 };
 
-const knowledgeRelDir = join("90-distill", "knowledge");
-const knowledgeIndexRel = join(knowledgeRelDir, "index.json");
+const knowledgeRelDir = "90-distill/knowledge";
+const knowledgeIndexRel = `${knowledgeRelDir}/index.json`;
 const placeholderMarker = "<!-- TODO:";
 
 /** Format the canonical Markdown filename for a knowledge item. */
