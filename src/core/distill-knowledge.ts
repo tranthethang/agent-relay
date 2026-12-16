@@ -6,7 +6,7 @@ import { loadPlanIndex } from "./claim.js";
 import { fromZod, RelayError } from "./error.js";
 import { type EventLine, parseEventLine } from "./event.js";
 import { atomicWrite, isEnoent, joinUnder, readJson, readJsonl, readText } from "./files.js";
-import { listReviewPaths, readReviewDocument, type ReviewDocument } from "./review.js";
+import { listReviewPaths, readReviewDocument, type ReviewJson } from "./review.js";
 import { parseRunJson, type RunJson } from "./run.js";
 import { schemaVersion } from "./vocab.js";
 
@@ -105,10 +105,10 @@ export type DistillSourceResult = {
   };
   reviews: Array<{
     path: string;
-    kind: ReviewDocument["kind"];
-    findings: NonNullable<ReviewDocument["findings"]>;
-    unverified: NonNullable<ReviewDocument["unverified"]>;
-    open: ReviewDocument["open"];
+    kind: ReviewJson["kind"];
+    findings: NonNullable<ReviewJson["findings"]>;
+    unverified: NonNullable<ReviewJson["unverified"]>;
+    open: ReviewJson["open"];
   }>;
   decisions: DistillSourceDecision[];
   candidateScope: string[];
@@ -230,7 +230,7 @@ export async function distillKnowledgeNew(
 
   const { runJson, events, reviews } = await loadRunArtifacts(runDir);
   const planIndex = await readOptionalPlanIndex(runDir);
-  const existing = await readKnowledgeIndex(runDir, true);
+  const existing = await readKnowledgeIndex(runDir);
   const index: KnowledgeIndex = existing ?? { schema: schemaVersion, runId: runJson.id, items: [] };
 
   if (index.items.some((item) => item.type === type && item.slug === slug)) {
@@ -281,7 +281,7 @@ export function distillKnowledgeNewText(result: KnowledgeNewResult): string {
 
 /** Validate `90-distill/knowledge/index.json` and its `.md` files, recording SHA-256 hashes. */
 export async function distillKnowledgeDone(runDir: string): Promise<KnowledgeDoneResult> {
-  const index = await readKnowledgeIndex(runDir, false);
+  const index = await readKnowledgeIndex(runDir);
   if (index === null) {
     throw new RelayError("not_found", "knowledge index not found", knowledgeIndexRel);
   }
@@ -392,11 +392,11 @@ function validateScopePaths(paths: string[]): string[] {
 function deriveScopeFromEvidence(
   evidence: string[],
   tasks: Array<{ id: string; files: string[] }>,
-  reviews: Map<string, ReviewDocument>,
+  reviews: Map<string, ReviewJson>,
 ): string[] {
   const scope = new Set<string>();
   for (const ref of evidence) {
-    const baseRef = ref.split("#")[0] ?? ref;
+    const baseRef = ref.split("#")[0]!;
     const taskMatch = /^(?:10-plan|20-implement)\/(T[1-9]\d*)\.md$/.exec(baseRef);
     if (taskMatch !== null) {
       const task = tasks.find((entry) => entry.id === taskMatch[1]);
@@ -417,13 +417,11 @@ function deriveScopeFromEvidence(
 function deriveOrigin(
   evidence: string[],
   events: EventLine[],
-  reviews: Map<string, ReviewDocument>,
+  reviews: Map<string, ReviewJson>,
 ): KnowledgeOrigin {
   const humanRefs = new Set<string>();
-  let planApproved = false;
   for (const event of events) {
     if (event.stage === "plan" && event.action === "approved") {
-      planApproved = true;
       humanRefs.add("10-plan/overview.md");
       humanRefs.add("10-plan/index.json");
     }
@@ -439,16 +437,14 @@ function deriveOrigin(
   }
 
   for (const ref of evidence) {
-    const baseRef = ref.split("#")[0] ?? ref;
-    if (humanRefs.has(ref) || humanRefs.has(baseRef)) return "human-decided";
-    if (planApproved && (baseRef === "10-plan/overview.md" || baseRef === "10-plan/index.json")) {
+    const baseRef = ref.split("#")[0]!;
+    if (humanRefs.has(ref) || humanRefs.has(baseRef) || baseRef === "events.jsonl") {
       return "human-decided";
     }
-    if (baseRef === "events.jsonl") return "human-decided";
   }
 
   for (const ref of evidence) {
-    const baseRef = ref.split("#")[0] ?? ref;
+    const baseRef = ref.split("#")[0]!;
     if (reviews.has(baseRef)) return "review-confirmed";
   }
 
@@ -479,7 +475,7 @@ function extractDecisions(events: EventLine[]): DistillSourceDecision[] {
 
 function collectOriginRefs(
   events: EventLine[],
-  reviews: Map<string, ReviewDocument>,
+  reviews: Map<string, ReviewJson>,
 ): DistillSourceResult["origins"] {
   const humanDecided = new Set<string>();
   for (const event of events) {
@@ -530,19 +526,13 @@ async function rejectOrphanMarkdown(knowledgeDir: string, listedFiles: Set<strin
   }
 }
 
-async function readKnowledgeIndex(
-  runDir: string,
-  allowMissing: boolean,
-): Promise<KnowledgeIndex | null> {
+async function readKnowledgeIndex(runDir: string): Promise<KnowledgeIndex | null> {
   const path = join(runDir, knowledgeIndexRel);
   let value: unknown;
   try {
     value = await readJson(path);
   } catch (error) {
-    if (isEnoent(error)) {
-      if (allowMissing) return null;
-      return null;
-    }
+    if (isEnoent(error)) return null;
     if (error instanceof RelayError && error.message === "invalid JSON") {
       throw new RelayError("validation", "invalid JSON", knowledgeIndexRel);
     }
@@ -562,16 +552,16 @@ async function readKnowledgeIndex(
 async function loadRunArtifacts(runDir: string): Promise<{
   runJson: RunJson;
   events: EventLine[];
-  reviews: Map<string, ReviewDocument>;
+  reviews: Map<string, ReviewJson>;
 }> {
   const runJson = parseRunJson(await readJson(join(runDir, "run.json")));
   const rawEvents = await readJsonl(join(runDir, "events.jsonl"));
-  const events = rawEvents.map((row, index) => parseEventLine(row, `events.jsonl:lines[${index}]`));
+  const events = rawEvents.map((row) => parseEventLine(row));
   const reviewPaths = [
     ...(await listReviewPaths(runDir, "self")),
     ...(await listReviewPaths(runDir, "cross")),
   ];
-  const reviews = new Map<string, ReviewDocument>();
+  const reviews = new Map<string, ReviewJson>();
   for (const rel of reviewPaths) {
     reviews.set(rel, await readReviewDocument(runDir, rel));
   }

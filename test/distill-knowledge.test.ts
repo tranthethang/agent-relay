@@ -4,8 +4,11 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import {
   distillKnowledgeDone,
+  distillKnowledgeDoneText,
   distillKnowledgeNew,
+  distillKnowledgeNewText,
   distillSource,
+  distillSourceText,
   type KnowledgeIndex,
 } from "../src/core/distill-knowledge.js";
 import { gitCommit, runCli, withTempDir, withTempGitRepo } from "./helper.js";
@@ -19,12 +22,12 @@ test("atry distill source collects plan, implement, reviews, decisions, and cand
       relay,
       runName,
       {
-        ...runCache({
+        ...(runCache({
           ...plannedState,
           lifecycle: "abandoned",
           stage: "cross-review",
           tasks: [{ id: "T1", status: "done" }],
-        }),
+        }) as Record<string, unknown>),
         from: "brainstorms/20261017-demo",
         worktree: { path: join(root, "removed-worktree"), branch: "work" },
       },
@@ -124,13 +127,16 @@ test("atry distill source collects plan, implement, reviews, decisions, and cand
     expect(textRes.code, textRes.stderr).toBe(0);
     expect(textRes.stdout).toContain(`run: ${runName}`);
     expect(textRes.stdout).toContain("candidate scope: 2");
+
+    const directSource = await distillSource(runDir);
+    expect(distillSourceText(directSource)).toContain(`run: ${runName}`);
   });
 });
 
 test("atry distill source works on planned runs and supports --run for colliding slug", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const runDir = await createRun(dir, "source");
+    await createRun(dir, "source");
     const res = await runCli(["distill", "source", "--run", "source", "--json"], dir);
     expect(res.code, res.stderr).toBe(0);
     const body = JSON.parse(res.stdout) as Awaited<ReturnType<typeof distillSource>>;
@@ -401,5 +407,141 @@ test("distill knowledge done validates files, rejects placeholders/orphans, and 
     await expect(distillKnowledgeDone(runDir)).rejects.toMatchObject({
       fieldPath: "90-distill/knowledge/index.json:runId",
     });
+
+    // Root schema error ([] instead of object)
+    await writeFile(created.indexPath, "[]\n");
+    await expect(distillKnowledgeDone(runDir)).rejects.toMatchObject({
+      fieldPath: "90-distill/knowledge/index.json",
+    });
+
+    // Duplicate id, duplicate (type, slug), and wrong filename in index.json
+    const baseItem = {
+      id: "01",
+      type: "lesson",
+      slug: "a",
+      title: "A",
+      file: "lesson_01_a.md",
+      scope: [],
+      origin: "agent-claimed",
+      evidence: ["20-implement/T1.md"],
+      sha256: null,
+    };
+    await writeFile(
+      created.indexPath,
+      `${JSON.stringify({ schema: 1, runId: "1", items: [baseItem, baseItem] })}\n`,
+    );
+    await expect(distillKnowledgeDone(runDir)).rejects.toMatchObject({
+      fieldPath: "90-distill/knowledge/index.json:items[1].id",
+    });
+
+    await writeFile(
+      created.indexPath,
+      `${
+        JSON.stringify({
+          schema: 1,
+          runId: "1",
+          items: [baseItem, { ...baseItem, id: "02", file: "lesson_02_a.md" }],
+        })
+      }\n`,
+    );
+    await expect(distillKnowledgeDone(runDir)).rejects.toMatchObject({
+      fieldPath: "90-distill/knowledge/index.json:items[1].slug",
+    });
+
+    await writeFile(
+      created.indexPath,
+      `${
+        JSON.stringify({
+          schema: 1,
+          runId: "1",
+          items: [{ ...baseItem, file: "wrong.md" }],
+        })
+      }\n`,
+    );
+    await expect(distillKnowledgeDone(runDir)).rejects.toMatchObject({
+      fieldPath: "90-distill/knowledge/index.json:items[0].file",
+    });
+  });
+});
+
+test("distill source and knowledge handle legacy reviews, empty files, and non-md files", async () => {
+  await withTempDir(async (root) => {
+    const relay = await seedRelay(root);
+    const runDir = await seedRun(relay, runName, runCache(plannedState), [createdEvent]);
+    await mkdir(join(runDir, "30-self-review"), { recursive: true });
+    await writeFile(
+      join(runDir, "30-self-review", "01.json"),
+      `${
+        JSON.stringify({
+          schema: 1,
+          kind: "self",
+          tool: "cursor",
+          model: "unknown",
+          fixed: 0,
+          open: [],
+        })
+      }\n`,
+    );
+    const src = await distillSource(runDir);
+    expect(src.reviews[0]?.findings).toEqual([]);
+    expect(src.candidateScope).toEqual([]);
+
+    const created = await distillKnowledgeNew(runDir, {
+      type: "gotcha",
+      slug: "empty-check",
+      title: "Empty check",
+      evidence: ["30-self-review/01.json"],
+      scope: ["src/a.ts", "src/a.ts"],
+    });
+    expect(created.item.scope).toEqual(["src/a.ts"]);
+
+    const humanItem = await distillKnowledgeNew(runDir, {
+      type: "decision",
+      slug: "direct-human",
+      title: "Direct human",
+      evidence: ["events.jsonl", "30-self-review/01.json"],
+    });
+    expect(humanItem.item.origin).toBe("human-decided");
+    expect(humanItem.item.scope).toEqual([]);
+
+    // Placeholder marker rejected in-process
+    await expect(distillKnowledgeDone(runDir)).rejects.toMatchObject({
+      fieldPath: "items[0].file",
+    });
+
+    await writeFile(created.filePath, "   \n");
+    await expect(distillKnowledgeDone(runDir)).rejects.toMatchObject({
+      fieldPath: "items[0].file",
+    });
+
+    await writeFile(created.filePath, "# Empty check\n\nFilled in.\n");
+    await writeFile(humanItem.filePath, "# Direct human\n\nFilled in.\n");
+    await writeFile(join(runDir, "90-distill", "knowledge", "notes.txt"), "ignored\n");
+    await mkdir(join(runDir, "90-distill", "knowledge", "subdir"), { recursive: true });
+    const done = await distillKnowledgeDone(runDir);
+    expect(done.items).toBe(2);
+    expect(distillKnowledgeNewText(created)).toContain("created: gotcha_01_empty-check.md");
+    expect(distillKnowledgeDoneText(done)).toContain("knowledge: ok");
+
+    const noScope = await distillKnowledgeNew(runDir, {
+      type: "lesson",
+      slug: "no-scope",
+      title: "No scope",
+      evidence: ["20-implement/T99.md"],
+    });
+    expect(noScope.item.scope).toEqual([]);
+
+    // Non-ENOENT errors propagate from helpers
+    await mkdir(join(runDir, "10-plan", "overview.md"), { recursive: true });
+    await expect(distillSource(runDir)).rejects.toThrow();
+    await rm(join(runDir, "10-plan", "overview.md"), { recursive: true });
+
+    await writeFile(join(runDir, "10-plan", "index.json"), "{}\n");
+    await expect(distillSource(runDir)).rejects.toMatchObject({ code: "validation" });
+    await rm(join(runDir, "10-plan", "index.json"));
+
+    await rm(created.indexPath);
+    await mkdir(created.indexPath, { recursive: true });
+    await expect(distillKnowledgeDone(runDir)).rejects.toThrow();
   });
 });

@@ -20,6 +20,7 @@ or the copies under `skills/*/references/`.
 | Self-review  | `30-self-review/01.md` and `01.json`  | Agent, after `atry review new` |
 | Cross-review | `40-cross-review/01.md` and `01.json` | Agent, after `atry review new` |
 | Distill      | `90-distill/manifest.json`            | `atry distill`                 |
+| Knowledge    | `90-distill/knowledge/index.json`     | `atry distill knowledge`       |
 | Cache        | `run.json`                            | `atry`                         |
 | Events       | `events.jsonl`                        | `atry`                         |
 | Locks        | `locks/T1.lock`                       | `atry claim`, while held       |
