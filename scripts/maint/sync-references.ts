@@ -19,6 +19,7 @@ const WRITING_SKILLS = [
   "atry-implement",
   "atry-self-review",
   "atry-cross-review",
+  "atry-distill",
   "atry-lite",
   "atry-drift",
 ];

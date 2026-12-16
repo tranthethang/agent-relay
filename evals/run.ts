@@ -197,6 +197,12 @@ const twoWordVerbs = new Set([
 
 function verbOf(argv: readonly string[]): string {
   const first = argv[0] ?? "";
+  if (first === "distill") {
+    const second = argv[1] ?? "";
+    if (second === "verify" || second === "source") return `distill ${second}`;
+    if (second === "knowledge" && argv.length > 2) return `distill knowledge ${argv[2]}`;
+    return "distill";
+  }
   if (argv.length > 1 && twoWordVerbs.has(first)) return `${first} ${argv[1]}`;
   return first;
 }
@@ -207,6 +213,9 @@ const requiredKeys: Record<string, string[]> = {
   close: ["recommend", "reasons"],
   context: ["run", "stage", "lifecycle", "tasks", "paths"],
   distill: ["path", "files"],
+  "distill source": ["run", "plan", "reviews", "decisions", "candidateScope", "origins"],
+  "distill knowledge new": ["indexPath", "filePath", "item"],
+  "distill knowledge done": ["indexPath", "items", "verified"],
   next: ["command", "recommendation", "actions", "reason", "needsHuman", "read"],
   preflight: ["ok", "installed", "required"],
   "review new": ["path", "markdown", "json", "stage", "action"],

@@ -1,7 +1,7 @@
 ---
 name: atry-brainstorm
 description: "Investigate an agent-relay question before any file change. Use this when the user wants to discuss a run, a plan, or a design and does not want edits yet. Do not use it to implement code, to write the plan file, or to review a finished change."
-requires-atry: ">=0.10.7"
+requires-atry: ">=0.12.2"
 ---
 
 # Brainstorm

@@ -1,7 +1,7 @@
 ---
 name: atry-start
 description: "Route a user request or active run to the right atry-* skill. Use this when starting or resuming agent-relay work without naming a stage skill. Do not use it to execute a stage, edit files, or mutate run state."
-requires-atry: ">=0.10.7"
+requires-atry: ">=0.12.2"
 ---
 
 # Start

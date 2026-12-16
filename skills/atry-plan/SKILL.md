@@ -1,7 +1,7 @@
 ---
 name: atry-plan
 description: "Write an agent-relay plan for a run before any implement work. Use this when the user asks to plan a change, to split that work into tasks, or to record the plan. Do not use it to implement those tasks, to review the code, or to edit product files before approval."
-requires-atry: ">=0.10.7"
+requires-atry: ">=0.12.2"
 ---
 
 # Plan

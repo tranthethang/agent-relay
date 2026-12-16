@@ -20,7 +20,7 @@ runs:
           echo "atry version is ${installed}, expected ${VERSION}" >&2
           exit 1
         fi
-        atry preflight --requires ">=0.10.7"
+        atry preflight --requires ">=0.12.2"
         skills="$(mktemp -d "${RUNNER_TEMP}/atry-smoke-skills.XXXXXX")"
         atry skills install --tool claude-code --dir "$skills" --json > "${RUNNER_TEMP}/install.json"
         atry skills status --dir "$skills" --json > "${RUNNER_TEMP}/status.json"

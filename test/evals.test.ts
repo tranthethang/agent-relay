@@ -162,3 +162,17 @@ test("a skill that lacks a verb outside the next list still fails", async () => 
     expect(result.stderr).toContain("SKILL.md does not declare \"atry plan done\"");
   });
 });
+
+test("a bad three-word distill knowledge subcommand fails fake-atry", async () => {
+  await withTempDir(async (dir) => {
+    const collection = readCollection();
+    const scenario = collection.scenarios.find((item) => item.name === "distill-knowledge");
+    if (scenario?.steps[1] === undefined) throw new Error("distill-knowledge step 2 missing");
+    scenario.steps[1].argv = ["distill", "knowledge", "bogus", "1792660551"];
+    const path = join(dir, "scenarios.json");
+    writeFileSync(path, `${JSON.stringify(collection)}\n`);
+    const result = runEvals(["--scenario", "distill-knowledge", "--scenarios", path]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("\"distill knowledge bogus\" is not an atry command");
+  });
+});
