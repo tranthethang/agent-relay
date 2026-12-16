@@ -41,19 +41,15 @@ atry skills install --tool claude-code
 atry skills status --tool claude-code
 ```
 
-`atry skills install --tool` has built-in presets for `claude-code`, `cowork`,
-`cursor`, `codex`, `antigravity`, and `kiro` (use `--dir <path>` for any other
-directory).
-
-The skill bundles follow the standard Agent Skills format (`SKILL.md` and
-`references/`), so installing with `npx skills add` works across all platforms
-supported by `skills`:
+Pass `--dir <path>` to install into any skill directory. Without npm, the skill
+bundles follow the standard Agent Skills format (`SKILL.md` and `references/`)
+and can be installed on any supported platform with `npx`:
 
 ```bash
 npx skills add tranthethang/agent-relay -g --copy
 ```
 
-To target a specific agent (for example, Antigravity), pass `-a <agent>`:
+To target a specific agent, pass `-a <agent>` (for example, `-a antigravity`):
 
 ```bash
 npx skills add tranthethang/agent-relay -g --copy -a antigravity
