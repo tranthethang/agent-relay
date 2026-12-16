@@ -115,11 +115,11 @@ after you edit a skill, and replace the rows with its output.
 | implement    | references/writing.md, references/file-conventions.md, references/example-implement.md                                                                    |  15931 |   3983 |
 | self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       |  20332 |   5083 |
 | cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md |  20339 |   5085 |
-| distill      | references/writing.md, references/templates.md, references/file-conventions.md                                                                            |  12588 |   3147 |
+| distill      | references/writing.md, references/templates.md, references/file-conventions.md                                                                            |  13285 |   3321 |
 | drift        | references/writing.md, references/file-conventions.md                                                                                                     |  10274 |   2569 |
 | lite         | references/writing.md, references/file-conventions.md                                                                                                     |  12611 |   3153 |
 | start        | references/file-conventions.md                                                                                                                            |   6681 |   1670 |
-| total        |                                                                                                                                                           | 123910 |  30979 |
+| total        |                                                                                                                                                           | 124607 |  31153 |
 
 `test/skill-tokens.test.ts` reads `maxTokens` from `evals/scenarios.json`. It
 fails when a stage reaches `maxTokens` minus 50. It also fails when the total

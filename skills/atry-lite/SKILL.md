@@ -1,7 +1,7 @@
 ---
 name: atry-lite
 description: "Fast-track a small, single-goal agent-relay change with atry. Use this for bug fixes, small refactors, or doc edits across one to three files. Do not use it for multi-task plans, parallel claims, or architecture changes."
-requires-atry: ">=0.12.2"
+requires-atry: ">=0.12.3"
 ---
 
 # Lite

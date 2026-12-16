@@ -137,26 +137,28 @@ Each file record has `kind`. It has `stage` and `task` when they apply. The firs
 
 ```bash
 atry distill source <run>
-atry distill knowledge new <run> --type <decision|lesson|gotcha> --slug <slug> --title <title> --evidence <ref...> [--scope <path...>]
+atry distill knowledge new <run> --type <decision|lesson|gotcha> --slug <slug> --title <title> --evidence <ref...> [--scope <path...>] [--tag <tag...>] [--supersedes <ref...>]
 atry distill knowledge done <run>
 ```
 
-- `atry distill source <run>`: Collects plan, implement reports, review findings, candidate `scope` paths, and derived `origin` metadata across all run lifecycles (including `planned`, `abandoned`, and cleaned-up worktrees).
-- `atry distill knowledge new <run>`: Allocates the next global 2-digit `id` (`max(existing) + 1`), rejects duplicate `(type, slug)` pairs, derives `origin` from `--evidence` against `events.jsonl` and review JSON, atomically scaffolds/appends `90-distill/knowledge/index.json`, and creates `{type}_{id}_{slug}.md`.
+- `atry distill source <run>`: Collects plan, implement reports, review findings, candidate `scope` paths, `ruleFiles` (sorted repo-relative paths of detected root rule files `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `CONTRIBUTING.md`, without file contents), and derived `origin` metadata across all run lifecycles (including `planned`, `abandoned`, and cleaned-up worktrees).
+- `atry distill knowledge new <run>`: Allocates the next global 2-digit `id` (`max(existing) + 1`), rejects duplicate `(type, slug)` pairs, derives `origin` from `--evidence` against `events.jsonl` and review JSON, validates and deduplicates optional `--tag` and `--supersedes` values, atomically scaffolds/appends `90-distill/knowledge/index.json`, and creates `{type}_{id}_{slug}.md`.
 - `atry distill knowledge done <run>`: Validates `90-distill/knowledge/index.json`, verifies every referenced `.md` file exists under `90-distill/knowledge/` with non-empty non-placeholder content, rejects orphan `.md` files in `90-distill/knowledge/`, and writes each file's `sha256` into `index.json`.
 
 ### Knowledge Index Schema
 
-`90-distill/knowledge/index.json` uses `schema: 1`, `runId` (the run's `id`), and `items[]`:
+`90-distill/knowledge/index.json` keeps `schema: 1`, `runId` (the run's `id`), and `items[]`. `90-distill/manifest.json` is unchanged, and lifecycle `status` is deferred to the MCP indexer:
 
-| Field      | Type / Format                                            | Notes                                                           |
-| ---------- | -------------------------------------------------------- | --------------------------------------------------------------- |
-| `id`       | 2-digit string (`01`, `02`, ...)                         | Global sequence computed via `max(existing) + 1`.               |
-| `type`     | `decision` \| `lesson` \| `gotcha`                       | Knowledge category.                                             |
-| `slug`     | `^[a-z0-9]+(-[a-z0-9]+)*$`                               | Unique per `type`.                                              |
-| `title`    | non-empty string                                         | Human-readable title.                                           |
-| `file`     | `{type}_{id}_{slug}.md`                                  | Relative filename inside `90-distill/knowledge/`.               |
-| `scope`    | `string[]`                                               | Repo-relative paths validated or derived from run artifacts.    |
-| `origin`   | `human-decided` \| `review-confirmed` \| `agent-claimed` | Derived from `--evidence` against `events.jsonl` and reviews.   |
-| `evidence` | `string[]`                                               | Non-empty list of run artifact or event references.             |
-| `sha256`   | 64-hex string or `null`                                  | `null` on scaffold; populated by `atry distill knowledge done`. |
+| Field        | Type / Format                                                        | Notes                                                           |
+| ------------ | -------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `id`         | 2-digit string (`01`, `02`, ...)                                     | Global sequence computed via `max(existing) + 1`.               |
+| `type`       | `decision` \| `lesson` \| `gotcha`                                   | Knowledge category.                                             |
+| `slug`       | `^[a-z0-9]+(-[a-z0-9]+)*$`                                           | Unique per `type`.                                              |
+| `title`      | non-empty string                                                     | Human-readable title.                                           |
+| `file`       | `{type}_{id}_{slug}.md`                                              | Relative filename inside `90-distill/knowledge/`.               |
+| `scope`      | `string[]`                                                           | Repo-relative paths validated or derived from run artifacts.    |
+| `origin`     | `human-decided` \| `review-confirmed` \| `agent-claimed`             | Derived from `--evidence` against `events.jsonl` and reviews.   |
+| `evidence`   | `string[]`                                                           | Non-empty list of run artifact or event references.             |
+| `tags`       | `string[]` (`^[a-z0-9]+(-[a-z0-9]+)*$`), optional                    | Lowercase kebab-case domain tags; omitted when empty.           |
+| `supersedes` | `string[]` (`<runId>/<type>_<id>_<slug>`), optional                  | Directional refs to superseded items; omitted when empty.       |
+| `sha256`     | 64-hex string or `null`                                              | `null` on scaffold; populated by `atry distill knowledge done`. |

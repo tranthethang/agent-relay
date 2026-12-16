@@ -1,7 +1,7 @@
 ---
 name: atry-distill
 description: "Export an agent-relay run manifest and extract confirmed knowledge items (decision, lesson, gotcha) with atry. Use this when the user asks to distill a run, verify a manifest, or capture run learnings. Do not use it to implement tasks, to review findings, or to rewrite the run history."
-requires-atry: ">=0.12.2"
+requires-atry: ">=0.12.3"
 ---
 
 # Distill
@@ -37,10 +37,14 @@ A claim result with `worktree.path` takes precedence over `run.worktree.path`.
    On exit `3`, tell the user that `90-distill/manifest.json` is missing and stop.
    Do not rewrite the manifest.
 2. Unless the user asked for manifest-only export, run `atry distill source <run> --json`.
-3. Propose candidate `decision`, `lesson`, and `gotcha` items with evidence refs and scope paths.
+3. Read any `ruleFiles` returned by `atry distill source <run> --json`.
+   Keep cross-layer invariants, semantic boundaries, operational gotchas, and review lessons.
+   Drop run changelogs, per-file edit summaries, and repo rules already in `ruleFiles` or lint/CI.
+   Keep one invariant per item.
+   Propose candidate `decision`, `lesson`, and `gotcha` items with evidence refs, scope paths, and optional tags or supersedes refs.
 4. Wait for the user to confirm, edit, or skip candidates before writing any `90-distill/knowledge/` file.
    Why: Unconfirmed agent claims can pollute durable project knowledge with speculative rules.
-5. For each confirmed item, run `atry distill knowledge new <run> --type <type> --slug <slug> --title <title> --evidence <ref...> [--scope <path...>]`.
+5. For each confirmed item, run `atry distill knowledge new <run> --type <type> --slug <slug> --title <title> --evidence <ref...> [--scope <path...>] [--tag <tag...>] [--supersedes <ref...>]`.
 6. Write `90-distill/knowledge/{type}_{id}_{slug}.md` using `references/templates.md` and `references/writing.md`, removing the placeholder comment.
 7. After writing all confirmed files, run `atry distill knowledge done <run>`.
 8. Unless the user asked for knowledge-only extraction, run `atry distill <run>`.

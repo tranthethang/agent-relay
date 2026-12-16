@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import { assertNoShellSnippet, preflightBody, requiredVersion, skillText } from "./skill-text.js";
 
@@ -19,7 +19,11 @@ test("distill exports the manifest, extracts knowledge, and does not close the r
   expect(text).toContain("extra:");
   expect(text).toContain("new events:");
   expect(text).toContain("atry distill source <run> --json");
+  expect(text).toContain("ruleFiles");
+  expect(text).toContain("Keep one invariant per item.");
   expect(text).toContain("atry distill knowledge new <run>");
+  expect(text).toContain("--tag <tag...>");
+  expect(text).toContain("--supersedes <ref...>");
   expect(text).toContain("atry distill knowledge done <run>");
   expect(text).toContain("90-distill/knowledge/");
   expect(text).toContain("Wait for the user to confirm");
@@ -46,6 +50,15 @@ test("v1 templates that no skill uses are gone", () => {
   for (const path of gone) {
     expect(existsSync(new URL(path, import.meta.url)), path).toBe(false);
   }
+});
+
+test("distill templates include optional Rejected section and concise line guidance", () => {
+  const templates = readFileSync(
+    new URL("../skills/atry-distill/references/templates.md", import.meta.url),
+    "utf8",
+  );
+  expect(templates).toContain("## Rejected");
+  expect(templates).toContain("under 30 lines");
 });
 
 test("distill rules that are not obvious carry a Why line", () => {

@@ -793,6 +793,9 @@ async function distillKnowledge(check: Check, ctx: Context): Promise<void> {
   ) {
     check.failures.push("distill source: candidateScope missing notes.txt");
   }
+  if (!Array.isArray(sourceJson.ruleFiles)) {
+    check.failures.push("distill source: ruleFiles is not an array");
+  }
   const created = await cli(check, ctx, [
     "distill",
     "knowledge",
@@ -806,6 +809,8 @@ async function distillKnowledge(check: Check, ctx: Context): Promise<void> {
     "Eval choice",
     "--evidence",
     "10-plan/overview.md",
+    "--tag",
+    "cli",
     "--json",
   ]);
   expectExit(check, created, 0, "distill knowledge new");
@@ -830,10 +835,17 @@ async function distillKnowledge(check: Check, ctx: Context): Promise<void> {
     "distill knowledge done",
   );
   const indexContent = JSON.parse(await readFile(indexPath, "utf8")) as {
-    items?: Array<{ sha256?: string | null }>;
+    items?: Array<Record<string, unknown> & { sha256?: string | null; tags?: string[] }>;
   };
-  if (typeof indexContent.items?.[0]?.sha256 !== "string") {
+  const firstItem = indexContent.items?.[0];
+  if (typeof firstItem?.sha256 !== "string") {
     check.failures.push("distill knowledge done: sha256 was not recorded");
+  }
+  if (!Array.isArray(firstItem?.tags) || firstItem.tags[0] !== "cli") {
+    check.failures.push("distill knowledge new: tags was not recorded");
+  }
+  if (firstItem !== undefined && "supersedes" in firstItem) {
+    check.failures.push("distill knowledge new: supersedes should be omitted when unused");
   }
   expectExit(check, await cli(check, ctx, ["distill", run]), 0, "distill manifest");
   expectExit(check, await cli(check, ctx, ["distill", "verify", run]), 0, "distill verify");

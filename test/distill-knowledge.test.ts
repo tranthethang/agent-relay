@@ -545,3 +545,116 @@ test("distill source and knowledge handle legacy reviews, empty files, and non-m
     await expect(distillKnowledgeDone(runDir)).rejects.toThrow();
   });
 });
+
+test("distill source detects sorted repo ruleFiles without contents", async () => {
+  await withTempDir(async (root) => {
+    const relay = await seedRelay(root);
+    const runDir = await seedRun(relay, runName, runCache(plannedState), [createdEvent]);
+
+    const emptyRes = await runCli(["distill", "source", runDir, "--json"], root);
+    expect(emptyRes.code, emptyRes.stderr).toBe(0);
+    const emptyBody = JSON.parse(emptyRes.stdout) as Awaited<ReturnType<typeof distillSource>>;
+    expect(emptyBody.ruleFiles).toEqual([]);
+    expect(distillSourceText(emptyBody)).toContain("rule files: 0");
+
+    await writeFile(join(root, "GEMINI.md"), "secret-gemini-rule\n");
+    await writeFile(join(root, "AGENTS.md"), "secret-agents-rule\n");
+    await writeFile(join(root, "CONTRIBUTING.md"), "secret-contrib-rule\n");
+    await writeFile(join(root, "README.md"), "ignored\n");
+    await mkdir(join(root, "CLAUDE.md"), { recursive: true });
+
+    const foundRes = await runCli(["distill", "source", runDir, "--json"], root);
+    expect(foundRes.code, foundRes.stderr).toBe(0);
+    const foundBody = JSON.parse(foundRes.stdout) as Awaited<ReturnType<typeof distillSource>>;
+    expect(foundBody.ruleFiles).toEqual(["AGENTS.md", "CONTRIBUTING.md", "GEMINI.md"]);
+    expect(foundRes.stdout).not.toContain("secret-agents-rule");
+    expect(foundRes.stdout).not.toContain("secret-gemini-rule");
+    expect(distillSourceText(foundBody)).toContain("rule files: 3");
+  });
+});
+
+test("distill knowledge new validates, deduplicates, omits, and preserves tags and supersedes", async () => {
+  await withTempDir(async (root) => {
+    const relay = await seedRelay(root);
+    const runDir = await seedRun(relay, runName, runCache(plannedState), [createdEvent]);
+
+    const withoutMeta = await distillKnowledgeNew(runDir, {
+      type: "lesson",
+      slug: "no-meta",
+      title: "No meta",
+      evidence: ["20-implement/T1.md"],
+      tags: [],
+      supersedes: [],
+    });
+    expect("tags" in withoutMeta.item).toBe(false);
+    expect("supersedes" in withoutMeta.item).toBe(false);
+
+    const cliRes = await runCli(
+      [
+        "distill",
+        "knowledge",
+        "new",
+        runDir,
+        "--type",
+        "decision",
+        "--slug",
+        "with-meta",
+        "--title",
+        "With meta",
+        "--evidence",
+        "10-plan/overview.md",
+        "--tag",
+        "cli",
+        "--tag",
+        "cli",
+        "--tag",
+        "mcp-index",
+        "--supersedes",
+        "1797414953/decision_01_old-choice",
+        "--supersedes",
+        "1797414953/decision_01_old-choice",
+        "--json",
+      ],
+      root,
+    );
+    expect(cliRes.code, cliRes.stderr).toBe(0);
+    const cliBody = JSON.parse(cliRes.stdout) as {
+      filePath: string;
+      indexPath: string;
+      item: { tags?: string[]; supersedes?: string[] };
+    };
+    expect(cliBody.item.tags).toEqual(["cli", "mcp-index"]);
+    expect(cliBody.item.supersedes).toEqual(["1797414953/decision_01_old-choice"]);
+
+    await expect(
+      distillKnowledgeNew(runDir, {
+        type: "lesson",
+        slug: "bad-tag",
+        title: "Bad tag",
+        evidence: ["20-implement/T1.md"],
+        tags: ["Bad_Tag"],
+      }),
+    ).rejects.toMatchObject({ code: "validation", fieldPath: "tags[0]" });
+
+    await expect(
+      distillKnowledgeNew(runDir, {
+        type: "lesson",
+        slug: "bad-supersedes",
+        title: "Bad supersedes",
+        evidence: ["20-implement/T1.md"],
+        supersedes: ["1797414953/decision_01_old-choice", "not-a-ref"],
+      }),
+    ).rejects.toMatchObject({ code: "validation", fieldPath: "supersedes[1]" });
+
+    await writeFile(withoutMeta.filePath, "# No meta\n\nBody.\n");
+    await writeFile(cliBody.filePath, "# With meta\n\nBody.\n");
+    const done = await distillKnowledgeDone(runDir);
+    expect(done.items).toBe(2);
+
+    const saved = JSON.parse(await readFile(cliBody.indexPath, "utf8")) as KnowledgeIndex;
+    expect("tags" in saved.items[0]!).toBe(false);
+    expect("supersedes" in saved.items[0]!).toBe(false);
+    expect(saved.items[1]?.tags).toEqual(["cli", "mcp-index"]);
+    expect(saved.items[1]?.supersedes).toEqual(["1797414953/decision_01_old-choice"]);
+  });
+});
