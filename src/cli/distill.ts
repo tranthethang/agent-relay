@@ -1,8 +1,20 @@
 import { type Command } from "commander";
+import {
+  distillKnowledgeDone,
+  distillKnowledgeDoneText,
+  distillKnowledgeNew,
+  distillKnowledgeNewText,
+  distillSource,
+  distillSourceText,
+} from "../core/distill-knowledge.js";
 import { distillRun, distillText, distillVerifyText, verifyDistill } from "../core/distill.js";
 import { RelayError } from "../core/error.js";
 import { oneToken, selectRun } from "../core/select.js";
 import { writeResult } from "./output.js";
+
+function collectOption(value: string, previous: string[]): string[] {
+  return [...previous, value];
+}
 
 export function registerDistill(program: Command): void {
   const distill = program
@@ -11,23 +23,74 @@ export function registerDistill(program: Command): void {
   distill
     .command("verify")
     .description("Recompute each hash and report a missing or different file")
-    .argument("<run>", "run id, slug, name, or path")
-    .action(async (run: string, _opts: unknown, command: Command) => {
+    .argument("[run]", "run id, slug, name, or path")
+    .action(async (run: string | undefined, _opts: unknown, command: Command) => {
       const result = await verifyDistill(await takeRun(command, run));
       writeResult(result, commandJson(command), distillVerifyText);
       if (!result.ok) process.exitCode = 1;
     });
   distill
-    .argument("<run>", "run id, slug, name, or path")
-    .option("--include-test-logs", "include *.test.log files in the manifest")
-    .action(async (run: string, opts: { includeTestLogs?: boolean }, command: Command) => {
-      const runDir = await takeRun(command, run);
-      writeResult(
-        await distillRun(runDir, { includeTestLogs: opts.includeTestLogs === true }),
-        commandJson(command),
-        distillText,
-      );
+    .command("source")
+    .description("Collect run plan, implement, review, and decision metadata")
+    .argument("[run]", "run id, slug, name, or path")
+    .action(async (run: string | undefined, _opts: unknown, command: Command) => {
+      const result = await distillSource(await takeRun(command, run));
+      writeResult(result, commandJson(command), distillSourceText);
     });
+  const knowledge = distill
+    .command("knowledge")
+    .description("Manage extracted run knowledge under 90-distill/knowledge/");
+  knowledge
+    .command("new")
+    .description("Scaffold a knowledge item and update 90-distill/knowledge/index.json")
+    .argument("[run]", "run id, slug, name, or path")
+    .requiredOption("--type <type>", "knowledge type: decision, lesson, or gotcha")
+    .requiredOption("--slug <slug>", "kebab-case slug (a-z, 0-9, -)")
+    .requiredOption("--title <title>", "short title for the knowledge item")
+    .option(
+      "--evidence <ref>",
+      "supporting run artifact or event ref (repeatable)",
+      collectOption,
+      [],
+    )
+    .option("--scope <path>", "repo-relative file path in scope (repeatable)", collectOption, [])
+    .action(
+      async (
+        run: string | undefined,
+        opts: { type: string; slug: string; title: string; evidence: string[]; scope: string[] },
+        command: Command,
+      ) => {
+        const result = await distillKnowledgeNew(await takeRun(command, run), {
+          type: opts.type,
+          slug: opts.slug,
+          title: opts.title,
+          evidence: opts.evidence,
+          ...(opts.scope.length > 0 ? { scope: opts.scope } : {}),
+        });
+        writeResult(result, commandJson(command), distillKnowledgeNewText);
+      },
+    );
+  knowledge
+    .command("done")
+    .description("Validate 90-distill/knowledge/index.json and record sha256 hashes")
+    .argument("[run]", "run id, slug, name, or path")
+    .action(async (run: string | undefined, _opts: unknown, command: Command) => {
+      const result = await distillKnowledgeDone(await takeRun(command, run));
+      writeResult(result, commandJson(command), distillKnowledgeDoneText);
+    });
+  distill
+    .argument("[run]", "run id, slug, name, or path")
+    .option("--include-test-logs", "include *.test.log files in the manifest")
+    .action(
+      async (run: string | undefined, opts: { includeTestLogs?: boolean }, command: Command) => {
+        const runDir = await takeRun(command, run);
+        writeResult(
+          await distillRun(runDir, { includeTestLogs: opts.includeTestLogs === true }),
+          commandJson(command),
+          distillText,
+        );
+      },
+    );
 }
 
 export async function takeRun(command: Command, positional: string | undefined): Promise<string> {

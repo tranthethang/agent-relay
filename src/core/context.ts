@@ -1,5 +1,6 @@
 import { basename, join } from "node:path";
 import { rebuildRun } from "./cache.js";
+import { exists } from "./claim.js";
 import { fromZod, RelayError } from "./error.js";
 import { isEnoent, readJson } from "./files.js";
 import { type RunState } from "./reduce.js";
@@ -57,6 +58,7 @@ export async function contextFor(runDir: string, task: string | undefined): Prom
     self: await reviewEvidenceFor(runDir, loaded.events, "self"),
     cross: await reviewEvidenceFor(runDir, loaded.events, "cross"),
   };
+  const knowledgeIndex = await exists(join(runDir, "90-distill", "knowledge", "index.json"));
   const result: ContextResult = {
     schema: schemaVersion,
     run: runFields(runDir, loaded.run),
@@ -66,7 +68,7 @@ export async function contextFor(runDir: string, task: string | undefined): Prom
     tasks,
     reviews,
     brainstorm: loaded.run.from ?? null,
-    paths: stagePaths(tasks),
+    paths: stagePaths(tasks, knowledgeIndex),
   };
   if (loaded.warning !== null) result.warnings = [loaded.warning];
   if (task === undefined) return result;
@@ -110,16 +112,18 @@ function runFields(runDir: string, run: RunJson): ContextResult["run"] {
   return fields;
 }
 
-function stagePaths(tasks: TaskView[]): ContextResult["paths"] {
+function stagePaths(tasks: TaskView[], hasKnowledgeIndex: boolean): ContextResult["paths"] {
   const plan = ["10-plan/overview.md", "10-plan/tasks.input.json", "10-plan/index.json"];
   for (const task of tasks) plan.push(task.path);
   const implement = tasks.length === 0 ? ["20-implement/"] : tasks.map((task) => task.implement);
+  const distill = ["90-distill/manifest.json"];
+  if (hasKnowledgeIndex) distill.push("90-distill/knowledge/index.json");
   return {
     plan,
     implement,
     "self-review": ["30-self-review/"],
     "cross-review": ["40-cross-review/"],
-    distill: ["90-distill/manifest.json"],
+    distill,
     run: ["run.json", "events.jsonl"],
   };
 }

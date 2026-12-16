@@ -341,6 +341,7 @@ async function walk(root: string, dir: string, out: string[]): Promise<void> {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
       if (dir === root && entry.name === "locks") continue;
+      if (dir === join(root, "90-distill") && entry.name === "knowledge") continue;
       await walk(root, path, out);
       continue;
     }

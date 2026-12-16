@@ -290,3 +290,19 @@ test("atry context still refuses an unknown review key", async () => {
     expect(cli.stderr).toContain("30-self-review/02.json");
   });
 });
+
+test("atry context includes 90-distill/knowledge/index.json in paths.distill when present", async () => {
+  await withTempDir(async (root) => {
+    const runDir = await seedContext(root);
+    await mkdir(join(runDir, "90-distill", "knowledge"), { recursive: true });
+    await writeFile(
+      join(runDir, "90-distill", "knowledge", "index.json"),
+      `${JSON.stringify({ schema: 1, runId: "1792219225", items: [] })}\n`,
+    );
+    const result = await contextFor(runDir, undefined);
+    expect(result.paths.distill).toEqual([
+      "90-distill/manifest.json",
+      "90-distill/knowledge/index.json",
+    ]);
+  });
+});

@@ -10,7 +10,7 @@ atry distill <run> [--include-test-logs]
 
 ## Behavior
 
-- Traverses regular files within the run directory, excluding `locks/`, temporary `*.tmp` files, the generated `90-distill/manifest.json`, and every `*.test.log` file.
+- Traverses regular files within the run directory, excluding `locks/`, `90-distill/knowledge/`, temporary `*.tmp` files, the generated `90-distill/manifest.json`, and every `*.test.log` file.
 - `--include-test-logs` adds the `*.test.log` files back. Use it for an explicit export of captured test output.
 - Computes the SHA-256 hash and byte size of each file.
 - Sorts records alphabetically by normalized relative path.
@@ -64,9 +64,9 @@ atry distill verify <run>
 
 - Read `90-distill/manifest.json`. Do not write that file.
 - Recompute the byte size and the SHA-256 of each listed file.
-- Walk the run directory with the same filter as `atry distill`. Skip `90-distill/manifest.json`.
+- Walk the run directory with the same filter as `atry distill`. Skip `90-distill/manifest.json` and `90-distill/knowledge/`.
 - Report each remaining path that the manifest does not name as `extra: <path>`.
-- Skip a `*.test.log` that the manifest does not name. Verify a `*.test.log` that the manifest names.
+- Skip a `*.test.log` that the manifest does not name. Verify a `*.test.log` that the manifest names. Verify any `90-distill/knowledge/*` entry if a legacy manifest already lists it.
 - When the manifest has `atEvent`, read the raw event lines. The manifest is stale when three checks pass:
   - The first bytes of `events.jsonl` still match the size and hash of its manifest record.
   - More than `atEvent.count` lines exist.
@@ -128,3 +128,35 @@ Each file record has `kind`. It has `stage` and `task` when they apply. The firs
 | `30-self-review/<NN>.test.log` | `test-log`         | `self-review`  | none   |
 | `40-cross-review/` same shapes | same kinds         | `cross-review` | none   |
 | any other path                 | `other`            | none           | none   |
+
+## Knowledge Export
+
+`90-distill/knowledge/` stores structured knowledge extracted from a run without mutating `events.jsonl` or invalidating `90-distill/manifest.json`.
+
+### Commands
+
+```bash
+atry distill source <run>
+atry distill knowledge new <run> --type <decision|lesson|gotcha> --slug <slug> --title <title> --evidence <ref...> [--scope <path...>]
+atry distill knowledge done <run>
+```
+
+- `atry distill source <run>`: Collects plan, implement reports, review findings, candidate `scope` paths, and derived `origin` metadata across all run lifecycles (including `planned`, `abandoned`, and cleaned-up worktrees).
+- `atry distill knowledge new <run>`: Allocates the next global 2-digit `id` (`max(existing) + 1`), rejects duplicate `(type, slug)` pairs, derives `origin` from `--evidence` against `events.jsonl` and review JSON, atomically scaffolds/appends `90-distill/knowledge/index.json`, and creates `{type}_{id}_{slug}.md`.
+- `atry distill knowledge done <run>`: Validates `90-distill/knowledge/index.json`, verifies every referenced `.md` file exists under `90-distill/knowledge/` with non-empty non-placeholder content, rejects orphan `.md` files in `90-distill/knowledge/`, and writes each file's `sha256` into `index.json`.
+
+### Knowledge Index Schema
+
+`90-distill/knowledge/index.json` uses `schema: 1`, `runId` (the run's `id`), and `items[]`:
+
+| Field      | Type / Format                                            | Notes                                                           |
+| ---------- | -------------------------------------------------------- | --------------------------------------------------------------- |
+| `id`       | 2-digit string (`01`, `02`, ...)                         | Global sequence computed via `max(existing) + 1`.               |
+| `type`     | `decision` \| `lesson` \| `gotcha`                       | Knowledge category.                                             |
+| `slug`     | `^[a-z0-9]+(-[a-z0-9]+)*$`                               | Unique per `type`.                                              |
+| `title`    | non-empty string                                         | Human-readable title.                                           |
+| `file`     | `{type}_{id}_{slug}.md`                                  | Relative filename inside `90-distill/knowledge/`.               |
+| `scope`    | `string[]`                                               | Repo-relative paths validated or derived from run artifacts.    |
+| `origin`   | `human-decided` \| `review-confirmed` \| `agent-claimed` | Derived from `--evidence` against `events.jsonl` and reviews.   |
+| `evidence` | `string[]`                                               | Non-empty list of run artifact or event references.             |
+| `sha256`   | 64-hex string or `null`                                  | `null` on scaffold; populated by `atry distill knowledge done`. |

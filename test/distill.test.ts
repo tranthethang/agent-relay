@@ -421,3 +421,24 @@ test("atry distill exports review findings including settled/escalated and unver
     expect((await verifyDistill(run)).ok).toBe(true);
   });
 });
+
+test("atry distill omits files under 90-distill/knowledge/", async () => {
+  await withTempGitRepo(async (dir) => {
+    await gitCommit(dir);
+    const run = await createRun(dir, "distill-skip-knowledge");
+    await mkdir(join(run, "90-distill", "knowledge"), { recursive: true });
+    await writeFile(join(run, "90-distill", "knowledge", "index.json"), "{\"schema\":1}\n");
+    await writeFile(
+      join(run, "90-distill", "knowledge", "decision_01_example.md"),
+      "# Decision\n",
+    );
+    const res = await runCli(["distill", run, "--json"], dir);
+    expect(res.code).toBe(0);
+    const manifest = JSON.parse(
+      await readFile(join(run, "90-distill", "manifest.json"), "utf8"),
+    ) as { files: { path: string }[] };
+    expect(manifest.files.some((file) => file.path.startsWith("90-distill/knowledge/"))).toBe(
+      false,
+    );
+  });
+});
