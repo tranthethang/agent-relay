@@ -149,16 +149,16 @@ atry distill knowledge done <run>
 
 `90-distill/knowledge/index.json` keeps `schema: 1`, `runId` (the run's `id`), and `items[]`. `90-distill/manifest.json` is unchanged, and lifecycle `status` is deferred to the MCP indexer:
 
-| Field        | Type / Format                                                        | Notes                                                           |
-| ------------ | -------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `id`         | 2-digit string (`01`, `02`, ...)                                     | Global sequence computed via `max(existing) + 1`.               |
-| `type`       | `decision` \| `lesson` \| `gotcha`                                   | Knowledge category.                                             |
-| `slug`       | `^[a-z0-9]+(-[a-z0-9]+)*$`                                           | Unique per `type`.                                              |
-| `title`      | non-empty string                                                     | Human-readable title.                                           |
-| `file`       | `{type}_{id}_{slug}.md`                                              | Relative filename inside `90-distill/knowledge/`.               |
-| `scope`      | `string[]`                                                           | Repo-relative paths validated or derived from run artifacts.    |
-| `origin`     | `human-decided` \| `review-confirmed` \| `agent-claimed`             | Derived from `--evidence` against `events.jsonl` and reviews.   |
-| `evidence`   | `string[]`                                                           | Non-empty list of run artifact or event references.             |
-| `tags`       | `string[]` (`^[a-z0-9]+(-[a-z0-9]+)*$`), optional                    | Lowercase kebab-case domain tags; omitted when empty.           |
-| `supersedes` | `string[]` (`<runId>/<type>_<id>_<slug>`), optional                  | Directional refs to superseded items; omitted when empty.       |
-| `sha256`     | 64-hex string or `null`                                              | `null` on scaffold; populated by `atry distill knowledge done`. |
+| Field        | Type / Format                                            | Notes                                                           |
+| ------------ | -------------------------------------------------------- | --------------------------------------------------------------- |
+| `id`         | 2-digit string (`01`, `02`, ...)                         | Global sequence computed via `max(existing) + 1`.               |
+| `type`       | `decision` \| `lesson` \| `gotcha`                       | Knowledge category.                                             |
+| `slug`       | `^[a-z0-9]+(-[a-z0-9]+)*$`                               | Unique per `type`.                                              |
+| `title`      | non-empty string                                         | Human-readable title.                                           |
+| `file`       | `{type}_{id}_{slug}.md`                                  | Relative filename inside `90-distill/knowledge/`.               |
+| `scope`      | `string[]`                                               | Repo-relative paths validated or derived from run artifacts.    |
+| `origin`     | `human-decided` \| `review-confirmed` \| `agent-claimed` | Derived from `--evidence` against `events.jsonl` and reviews.   |
+| `evidence`   | `string[]`                                               | Non-empty list of run artifact or event references.             |
+| `tags`       | `string[]` (`^[a-z0-9]+(-[a-z0-9]+)*$`), optional        | Lowercase kebab-case domain tags; omitted when empty.           |
+| `supersedes` | `string[]` (`<runId>/<type>_<id>_<slug>`), optional      | Directional refs to superseded items; omitted when empty.       |
+| `sha256`     | 64-hex string or `null`                                  | `null` on scaffold; populated by `atry distill knowledge done`. |
