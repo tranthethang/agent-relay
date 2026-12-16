@@ -246,3 +246,35 @@ test("verify reports an edited old event line plus a new event as mismatched", a
     expect(unlisted.extra).toEqual(["events.jsonl"]);
   });
 });
+
+test("verify skips 90-distill/knowledge/ as extra but still checks legacy listed entries", async () => {
+  await withTempGitRepo(async (dir) => {
+    await gitCommit(dir);
+    const run = await createRun(dir, "distill-verify-knowledge");
+    expect((await runCli(["distill", run], dir)).code).toBe(0);
+
+    await mkdir(join(run, "90-distill", "knowledge"), { recursive: true });
+    await writeFile(join(run, "90-distill", "knowledge", "index.json"), "{\"schema\":1}\n");
+    await writeFile(join(run, "90-distill", "knowledge", "lesson_01_test.md"), "# Lesson\n");
+    const verified = await verifyDistill(run);
+    expect(verified.ok).toBe(true);
+    expect(verified.extra).toEqual([]);
+
+    const cli = await runCli(["distill", "verify", run], dir);
+    expect(cli.code).toBe(0);
+
+    const manifestPath = join(run, "90-distill", "manifest.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as {
+      files: { path: string; size: number; sha256: string }[];
+    };
+    manifest.files.push({
+      path: "90-distill/knowledge/lesson_01_test.md",
+      size: 9,
+      sha256: hash,
+    });
+    await writeFile(manifestPath, `${JSON.stringify(manifest)}\n`);
+    const legacy = await verifyDistill(run);
+    expect(legacy.ok).toBe(false);
+    expect(legacy.mismatched).toEqual(["90-distill/knowledge/lesson_01_test.md"]);
+  });
+});

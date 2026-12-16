@@ -1,14 +1,16 @@
 ---
 name: atry-distill
-description: "Export an agent-relay run manifest with atry. Use this when the user wants a distill of the run at any state, including an open plan or a closed run. Do not use it to implement tasks, to review findings, or to rewrite the run history."
-requires-atry: ">=0.10.7"
+description: "Export an agent-relay run manifest and extract confirmed knowledge items (decision, lesson, gotcha) with atry. Use this when the user asks to distill a run, verify a manifest, or capture run learnings. Do not use it to implement tasks, to review findings, or to rewrite the run history."
+requires-atry: ">=0.12.2"
 ---
 
 # Distill
 
+Before you write a knowledge file, read `references/writing.md` and `references/templates.md`.
+
 ## Overview
 
-This skill writes `90-distill/manifest.json` for one run. It does not close the run.
+This skill writes `90-distill/manifest.json` and confirmed knowledge files under `90-distill/knowledge/` for one run. It does not close the run.
 
 ## Preflight
 
@@ -30,17 +32,27 @@ A claim result with `worktree.path` takes precedence over `run.worktree.path`.
 
 ## Steps
 
-1. When the user asks to check a manifest, run `atry distill verify <run>` and skip steps 2 to 4.
-   Report each `stale:`, `missing:`, `mismatched:`, and `extra:` line. Do not rewrite the manifest.
-2. Run `atry distill <run>`.
-3. Tell the user the manifest path and the file count.
-4. When the run is not closed, tell the user that a later stage makes the manifest stale.
+1. When the user asks to check a manifest, run `atry distill verify <run>` and skip steps 2 to 8.
+   On exit `1`, report each `stale:`, `missing:`, `mismatched:`, `extra:`, and `new events:` line.
+   On exit `3`, tell the user that `90-distill/manifest.json` is missing and stop.
+   Do not rewrite the manifest.
+2. Unless the user asked for manifest-only export, run `atry distill source <run> --json`.
+3. Propose candidate `decision`, `lesson`, and `gotcha` items with evidence refs and scope paths.
+4. Wait for the user to confirm, edit, or skip candidates before writing any `90-distill/knowledge/` file.
+   Why: Unconfirmed agent claims can pollute durable project knowledge with speculative rules.
+5. For each confirmed item, run `atry distill knowledge new <run> --type <type> --slug <slug> --title <title> --evidence <ref...> [--scope <path...>]`.
+6. Write `90-distill/knowledge/{type}_{id}_{slug}.md` using `references/templates.md` and `references/writing.md`, removing the placeholder comment.
+7. After writing all confirmed files, run `atry distill knowledge done <run>`.
+8. Unless the user asked for knowledge-only extraction, run `atry distill <run>`.
+   Pass `--include-test-logs` when the user asks to include test logs.
+   Tell the user the manifest path and the file count.
+   When the run is not closed, tell the user that a later stage makes the manifest stale.
    Why: A manifest from an open run misses the files that later stages write.
 
-Stop when the command fails. Show the field path to the user.
+Stop when any command fails. Show the field path to the user.
 
 ## Non-goals
 
-Do not write a summary. Do not run `atry close`.
+Do not run `atry close`. Do not call MCP tools automatically.
 Do not edit the manifest by hand.
 Why: A hand edit makes the manifest disagree with the run files that `atry distill` read.

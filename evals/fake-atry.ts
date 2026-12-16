@@ -59,6 +59,13 @@ function checkCommand(argv: string[]): void {
   const verb = argv[0] ?? "";
   const subcommands = commands[verb];
   if (subcommands === undefined) fail(`step is not an atry command: "${verb}"`);
+  if (verb === "distill" && argv[1] === "knowledge") {
+    const sub3 = argv[2] ?? "";
+    if (sub3 !== "new" && sub3 !== "done") {
+      fail(`"distill knowledge ${sub3}" is not an atry command`);
+    }
+    return;
+  }
   if (subcommands.length === 0) return;
   const sub = argv[1] ?? "";
   if (!subcommands.includes(sub)) fail(`"${verb} ${sub}" is not an atry command`);

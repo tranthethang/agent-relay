@@ -1,7 +1,7 @@
 ---
 name: atry-implement
 description: "Carry out an approved agent-relay plan with atry. Use this when the user asks to implement a run, to build the planned tasks, or to code from that plan. Do not use it to invent a new plan, to review the result, or to close the run."
-requires-atry: ">=0.10.7"
+requires-atry: ">=0.12.2"
 ---
 
 # Implement

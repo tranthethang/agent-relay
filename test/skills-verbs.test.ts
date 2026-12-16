@@ -14,7 +14,7 @@ function commandPath(snippet: string): string[] {
     if (!/^[a-z][a-z-]*$/.test(token)) break;
     words.push(token);
   }
-  return words.slice(0, 2);
+  return words.slice(0, 3);
 }
 
 // Every `atry ...` command that a SKILL.md names, in backticks or in plain text.
@@ -63,6 +63,18 @@ test("the verb check fails on a skill that names atry bogus", async () => {
 
 test("a skill command with a bad verb under a real group is unknown", async () => {
   expect(await unknownCommands("Run `atry stage bogus <run>`.")).toEqual(["stage bogus"]);
+  expect(await unknownCommands("Run `atry distill knowledge bogus <run>`.")).toEqual([
+    "distill knowledge bogus",
+  ]);
+});
+
+test("three-word distill knowledge commands are extracted and verified", async () => {
+  const snippet = "Run `atry distill knowledge new <run>` and `atry distill knowledge done <run>`.";
+  expect(atryCommands(snippet)).toEqual([
+    ["distill", "knowledge", "new"],
+    ["distill", "knowledge", "done"],
+  ]);
+  expect(await unknownCommands(snippet)).toEqual([]);
 });
 
 test("the skills require a CLI at the floor and not below it", () => {

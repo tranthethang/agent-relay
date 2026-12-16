@@ -20,6 +20,7 @@ or the copies under `skills/*/references/`.
 | Self-review  | `30-self-review/01.md` and `01.json`  | Agent, after `atry review new` |
 | Cross-review | `40-cross-review/01.md` and `01.json` | Agent, after `atry review new` |
 | Distill      | `90-distill/manifest.json`            | `atry distill`                 |
+| Knowledge    | `90-distill/knowledge/index.json`     | `atry distill knowledge`       |
 | Cache        | `run.json`                            | `atry`                         |
 | Events       | `events.jsonl`                        | `atry`                         |
 | Locks        | `locks/T1.lock`                       | `atry claim`, while held       |
@@ -57,9 +58,38 @@ every run state.
 ```
 
 `path` is relative to the run directory and uses `/`. The manifest file itself,
-the `locks/` directory, and temporary `*.tmp` files are omitted. Every
-`*.test.log` file is also omitted unless `atry distill --include-test-logs` asks
-for it. Files are sorted by path. Re-running overwrites the manifest.
+the `locks/` directory, the `90-distill/knowledge/` directory, and temporary
+`*.tmp` files are omitted. Every `*.test.log` file is also omitted unless
+`atry distill --include-test-logs` asks for it. Files are sorted by path.
+Re-running overwrites the manifest. Legacy manifests that already list a
+`90-distill/knowledge/*` file still verify those listed entries.
+
+## Distill knowledge
+
+`90-distill/knowledge/` stores extracted run knowledge in `index.json` plus
+individual `{type}_{id}_{slug}.md` files. `atry distill source`,
+`atry distill knowledge new`, and `atry distill knowledge done` do not append to
+`events.jsonl`.
+
+```json
+{
+  "schema": 1,
+  "runId": "1797400010",
+  "items": [
+    {
+      "id": "01",
+      "type": "decision",
+      "slug": "exclude-knowledge-from-manifest",
+      "title": "Exclude 90-distill/knowledge from manifest",
+      "file": "decision_01_exclude-knowledge-from-manifest.md",
+      "scope": ["src/core/distill.ts"],
+      "origin": "human-decided",
+      "evidence": ["10-plan/overview.md"],
+      "sha256": "<64 hex chars or null>"
+    }
+  ]
+}
+```
 
 ## Notes
 

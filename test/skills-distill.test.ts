@@ -4,13 +4,27 @@ import { assertNoShellSnippet, preflightBody, requiredVersion, skillText } from 
 
 const text = skillText("atry-distill");
 
-test("distill exports the manifest and does not close the run", () => {
+test("distill exports the manifest, extracts knowledge, and does not close the run", () => {
   expect(text).toContain(`requires-atry: ">=${requiredVersion()}"`);
   expect(text).toContain(preflightBody());
+  expect(text).toContain("references/writing.md");
+  expect(text).toContain("references/templates.md");
   expect(text).toContain("atry distill <run>");
+  expect(text).toContain("--include-test-logs");
   expect(text).toContain("90-distill/manifest.json");
-  expect(text).toContain("Do not run `atry close`");
   expect(text).toContain("atry distill verify <run>");
+  expect(text).toContain("stale:");
+  expect(text).toContain("missing:");
+  expect(text).toContain("mismatched:");
+  expect(text).toContain("extra:");
+  expect(text).toContain("new events:");
+  expect(text).toContain("atry distill source <run> --json");
+  expect(text).toContain("atry distill knowledge new <run>");
+  expect(text).toContain("atry distill knowledge done <run>");
+  expect(text).toContain("90-distill/knowledge/");
+  expect(text).toContain("Wait for the user to confirm");
+  expect(text).toContain("Do not run `atry close`");
+  expect(text).not.toContain("Do not write a summary.");
   const steps = /## Steps\n[\s\S]*?(?=\n## )/.exec(text)?.[0] ?? "";
   expect(steps).not.toContain("atry context");
   expect(assertNoShellSnippet(text)).toBeUndefined();
@@ -37,4 +51,5 @@ test("v1 templates that no skill uses are gone", () => {
 test("distill rules that are not obvious carry a Why line", () => {
   expect(text).toMatch(/Do not edit the manifest by hand\.\nWhy: /);
   expect(text).toMatch(/makes the manifest stale\.\n {3}Why: A manifest from an open run/);
+  expect(text).toMatch(/90-distill\/knowledge\/` file\.\n {3}Why: /);
 });

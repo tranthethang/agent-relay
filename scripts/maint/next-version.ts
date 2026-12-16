@@ -24,7 +24,7 @@ export type VersionParts = {
 
 // The lowest CLI the nine skills may require. Bump it with a skill change that
 // needs a newer CLI; the release check refuses a value the release cannot meet.
-export const skillMinimumVersion = "0.10.7";
+export const skillMinimumVersion = "0.12.2";
 export const skillMinimumRange = `>=${skillMinimumVersion}`;
 
 export function parseTag(tag: string): VersionParts {

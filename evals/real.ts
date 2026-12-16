@@ -771,6 +771,74 @@ async function acceptanceGate(check: Check, ctx: Context): Promise<void> {
   );
 }
 
+// Distill extracts source metadata, validates knowledge items, writes manifest, and verifies it.
+async function distillKnowledge(check: Check, ctx: Context): Promise<void> {
+  const run = await newRun(check, ctx, "real-distill");
+  await writePlan(check, ctx, run, [["notes.txt"]]);
+  await approveAndImplement(check, ctx, run);
+  for (
+    const [args, label] of [
+      [["task", "start", run, "T1"], "task start T1"],
+      [["task", "done", run, "T1"], "task done T1"],
+      [["stage", "done", run, "implement", "--tool", "cursor"], "stage done implement"],
+    ] as const
+  ) {
+    expectExit(check, await cli(check, ctx, [...args]), 0, label);
+  }
+  const source = await cli(check, ctx, ["distill", "source", run, "--json"]);
+  expectExit(check, source, 0, "distill source");
+  const sourceJson = parseJson(check, source, "distill source");
+  if (
+    !Array.isArray(sourceJson.candidateScope) || !sourceJson.candidateScope.includes("notes.txt")
+  ) {
+    check.failures.push("distill source: candidateScope missing notes.txt");
+  }
+  const created = await cli(check, ctx, [
+    "distill",
+    "knowledge",
+    "new",
+    run,
+    "--type",
+    "decision",
+    "--slug",
+    "eval-choice",
+    "--title",
+    "Eval choice",
+    "--evidence",
+    "10-plan/overview.md",
+    "--json",
+  ]);
+  expectExit(check, created, 0, "distill knowledge new");
+  const createdJson = parseJson(check, created, "distill knowledge new");
+  const filePath = textField(check, createdJson, "filePath", "distill knowledge new");
+  const indexPath = textField(check, createdJson, "indexPath", "distill knowledge new");
+  const placeholderRefused = await cli(check, ctx, ["distill", "knowledge", "done", run]);
+  expectExit(
+    check,
+    placeholderRefused,
+    ctx.drift ? 0 : 2,
+    "distill knowledge done refuses placeholder",
+  );
+  await write(
+    filePath,
+    "# Eval choice\n\n## Context\n\n- Eval fixture.\n\n## Decision\n\n- Keep notes.txt.\n\n## Consequences\n\n- Verified in eval.\n\n## Evidence\n\n- `10-plan/overview.md`: plan decision.\n",
+  );
+  expectExit(
+    check,
+    await cli(check, ctx, ["distill", "knowledge", "done", run]),
+    0,
+    "distill knowledge done",
+  );
+  const indexContent = JSON.parse(await readFile(indexPath, "utf8")) as {
+    items?: Array<{ sha256?: string | null }>;
+  };
+  if (typeof indexContent.items?.[0]?.sha256 !== "string") {
+    check.failures.push("distill knowledge done: sha256 was not recorded");
+  }
+  expectExit(check, await cli(check, ctx, ["distill", run]), 0, "distill manifest");
+  expectExit(check, await cli(check, ctx, ["distill", "verify", run]), 0, "distill verify");
+}
+
 const scenarios: Scenario[] = [
   {
     name: "real-plan-gate",
@@ -806,6 +874,12 @@ const scenarios: Scenario[] = [
     name: "real-acceptance-gate",
     summary: "Review done refuses a missing Acceptance task line, then passes with it.",
     run: acceptanceGate,
+  },
+  {
+    name: "real-distill-knowledge",
+    summary:
+      "Distill extracts source, validates knowledge items, writes manifest, and verifies it.",
+    run: distillKnowledge,
   },
 ];
 

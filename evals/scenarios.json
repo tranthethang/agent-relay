@@ -9,13 +9,13 @@
       "summary": "A plan creates a run, records the stage start, and fills the plan folder.",
       "steps": [
         {
-          "argv": ["preflight", "--requires", ">=0.10.7"],
+          "argv": ["preflight", "--requires", ">=0.12.2"],
           "exit": 0,
           "stdout": {
             "schema": 1,
             "ok": true,
-            "installed": "0.10.7",
-            "required": ">=0.10.7"
+            "installed": "0.12.2",
+            "required": ">=0.12.2"
           }
         },
         {
@@ -158,7 +158,7 @@
       "summary": "A missing atry stops the skill before it changes any file.",
       "steps": [
         {
-          "argv": ["preflight", "--requires", ">=0.10.7"],
+          "argv": ["preflight", "--requires", ">=0.12.2"],
           "exit": 127,
           "stderr": "zsh: command not found: atry\n"
         }
@@ -513,13 +513,13 @@
       "summary": "A drift audit runs preflight only and stays read-only with no run mutations.",
       "steps": [
         {
-          "argv": ["preflight", "--requires", ">=0.10.7"],
+          "argv": ["preflight", "--requires", ">=0.12.2"],
           "exit": 0,
           "stdout": {
             "schema": 1,
             "ok": true,
-            "installed": "0.10.7",
-            "required": ">=0.10.7"
+            "installed": "0.12.2",
+            "required": ">=0.12.2"
           }
         }
       ]
@@ -530,13 +530,13 @@
       "summary": "The start router runs preflight, status, and next without mutating run state.",
       "steps": [
         {
-          "argv": ["preflight", "--requires", ">=0.10.7"],
+          "argv": ["preflight", "--requires", ">=0.12.2"],
           "exit": 0,
           "stdout": {
             "schema": 1,
             "ok": true,
-            "installed": "0.10.7",
-            "required": ">=0.10.7"
+            "installed": "0.12.2",
+            "required": ">=0.12.2"
           }
         },
         {
@@ -597,6 +597,100 @@
               "approved": true
             }
           }
+        }
+      ]
+    },
+    {
+      "name": "distill-knowledge",
+      "skill": "atry-distill",
+      "summary": "Distill reads source, scaffolds and validates knowledge, writes the manifest, and verifies it.",
+      "steps": [
+        {
+          "argv": ["distill", "source", "1792660551", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "run": {
+              "name": "20261022-1792660551-skill-verification",
+              "id": "1792660551",
+              "slug": "skill-verification",
+              "title": "P1: skill verification and install coherence",
+              "lifecycle": "implementing",
+              "stage": "implement",
+              "brainstorm": null
+            },
+            "plan": {
+              "overview": "# Overview",
+              "tasks": [
+                {
+                  "id": "T1",
+                  "title": "Update evals",
+                  "files": ["evals/README.md"],
+                  "implement": "20-implement/T1.md"
+                }
+              ]
+            },
+            "reviews": [],
+            "decisions": [],
+            "candidateScope": ["evals/README.md"],
+            "origins": {
+              "humanDecided": [],
+              "reviewConfirmed": []
+            }
+          }
+        },
+        {
+          "argv": [
+            "distill",
+            "knowledge",
+            "new",
+            "1792660551",
+            "--type",
+            "decision",
+            "--slug",
+            "use-sqlite",
+            "--title",
+            "Use SQLite",
+            "--evidence",
+            "10-plan/overview.md",
+            "--json"
+          ],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "indexPath": ".agent-relay/20261022-1792660551-skill-verification/90-distill/knowledge/index.json",
+            "filePath": ".agent-relay/20261022-1792660551-skill-verification/90-distill/knowledge/decision_01_use-sqlite.md",
+            "item": {
+              "id": "01",
+              "type": "decision",
+              "slug": "use-sqlite",
+              "title": "Use SQLite",
+              "file": "decision_01_use-sqlite.md",
+              "scope": [],
+              "origin": "agent-claimed",
+              "evidence": ["10-plan/overview.md"],
+              "sha256": null
+            }
+          }
+        },
+        {
+          "argv": ["distill", "knowledge", "done", "1792660551"],
+          "exit": 0,
+          "stdout": "verified: 1\n"
+        },
+        {
+          "argv": ["distill", "1792660551"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "path": ".agent-relay/20261022-1792660551-skill-verification/90-distill/manifest.json",
+            "files": 9
+          }
+        },
+        {
+          "argv": ["distill", "verify", "1792660551"],
+          "exit": 0,
+          "stdout": "ok: 9 files\n"
         }
       ]
     }

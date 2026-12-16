@@ -28,7 +28,10 @@ A run directory encapsulates all metadata, scaffolds, task reports, and reviews 
 │   ├── 01.md
 │   └── 01.json
 └── 90-distill/                  # Run export artifacts
-    └── manifest.json            # SHA-256 integrity manifest
+    ├── manifest.json            # SHA-256 integrity manifest
+    └── knowledge/               # Extracted run knowledge
+        ├── index.json           # Knowledge item metadata and SHA-256 hashes
+        └── {type}_{id}_{slug}.md # Individual knowledge Markdown notes
 ```
 
 ## Worktree Record

@@ -1,7 +1,7 @@
 ---
 name: atry-drift
 description: "Audit specs, docs, or README files against current source code in an agent-relay repo and report concrete divergences. Use this when the user asks to check spec or doc drift. Do not use it to edit files, run tests, or create a run."
-requires-atry: ">=0.10.7"
+requires-atry: ">=0.12.2"
 ---
 
 # Drift
