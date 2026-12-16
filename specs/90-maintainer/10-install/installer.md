@@ -48,6 +48,10 @@ runs a different base version from the running CLI.
 
 `skills add` copies `skills/*/SKILL.md` and `references/` into tool skill
 directories. `--copy` avoids symlinks. `-g` writes under the user home.
+Because the bundles follow the standard Agent Skills format, `npx skills add`
+supports all platforms and agents targeted by `skills` (the table above lists
+the six built-in `atry skills install --tool` presets; use `--dir <path>` for
+other directories).
 
 Cursor, Codex, and Antigravity share one directory because those agents use
 the universal `.agents/skills` layout. Cowork reads that layout too. Claude

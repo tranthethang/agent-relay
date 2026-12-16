@@ -8,7 +8,7 @@ Markdown skills plus a TypeScript CLI (`atry`) for one piece of work in stages:
 plan, implement, self-review, and cross-review. You run each stage yourself, in
 whatever tool you open.
 
-![agent-relay banner](assets/agxaent-relay-banner-voxel-bw.png)
+![agent-relay cover](assets/agent-relay-cover.jpg)
 
 ## Scope
 
@@ -41,14 +41,19 @@ atry skills install --tool claude-code
 atry skills status --tool claude-code
 ```
 
-Supported tools: `claude-code`, `cowork`, `cursor`, `codex`, `antigravity`, and
-`kiro`. Without npm, copy the bundles from the Git tree:
+`atry skills install --tool` has built-in presets for `claude-code`, `cowork`,
+`cursor`, `codex`, `antigravity`, and `kiro` (use `--dir <path>` for any other
+directory).
+
+The skill bundles follow the standard Agent Skills format (`SKILL.md` and
+`references/`), so installing with `npx skills add` works across all platforms
+supported by `skills`:
 
 ```bash
 npx skills add tranthethang/agent-relay -g --copy
 ```
 
-To install for Antigravity only, pass `-a antigravity`:
+To target a specific agent (for example, Antigravity), pass `-a <agent>`:
 
 ```bash
 npx skills add tranthethang/agent-relay -g --copy -a antigravity
