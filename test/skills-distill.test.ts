@@ -10,6 +10,9 @@ test("distill exports the manifest and does not close the run", () => {
   expect(text).toContain("atry distill <run>");
   expect(text).toContain("90-distill/manifest.json");
   expect(text).toContain("Do not run `atry close`");
+  expect(text).toContain("atry distill verify <run>");
+  const steps = /## Steps\n[\s\S]*?(?=\n## )/.exec(text)?.[0] ?? "";
+  expect(steps).not.toContain("atry context");
   expect(assertNoShellSnippet(text)).toBeUndefined();
 });
 

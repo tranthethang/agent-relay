@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "maxTokens": 6750,
-  "maxSteps": 12,
+  "maxSteps": 13,
   "scenarios": [
     {
       "name": "normal-plan",
@@ -351,6 +351,36 @@
             "slug": "fix-typo",
             "title": "Fix typo in README",
             "base": "2dea9637d1689264e3bdc44e50f7de7b84c6017e"
+          }
+        },
+        {
+          "argv": ["context", "1792662001", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "run": {
+              "name": "20261022-1792662001-fix-typo",
+              "path": ".agent-relay/20261022-1792662001-fix-typo",
+              "id": "1792662001",
+              "ymd": "20261022",
+              "slug": "fix-typo",
+              "title": "Fix typo in README",
+              "base": "2dea9637d1689264e3bdc44e50f7de7b84c6017e"
+            },
+            "stage": "plan",
+            "lifecycle": "planned",
+            "approved": false,
+            "tasks": [],
+            "reviews": { "self": null, "cross": null },
+            "brainstorm": null,
+            "paths": {
+              "plan": ["10-plan/overview.md", "10-plan/tasks.input.json", "10-plan/index.json"],
+              "implement": ["20-implement/"],
+              "self-review": ["30-self-review/"],
+              "cross-review": ["40-cross-review/"],
+              "distill": ["90-distill/manifest.json"],
+              "run": ["run.json", "events.jsonl"]
+            }
           }
         },
         {

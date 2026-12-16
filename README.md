@@ -48,6 +48,12 @@ Supported tools: `claude-code`, `cowork`, `cursor`, `codex`, `antigravity`, and
 npx skills add tranthethang/agent-relay -g --copy
 ```
 
+To install for Antigravity only, pass `-a antigravity`:
+
+```bash
+npx skills add tranthethang/agent-relay -g --copy -a antigravity
+```
+
 Skill directories, upgrades, stale bundles, and dev builds are in
 [`installer.md`](specs/90-maintainer/10-install/installer.md). Not sure which
 skill to invoke? Start with `atry-start`, which inspects `atry status` and

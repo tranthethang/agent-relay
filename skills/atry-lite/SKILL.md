@@ -43,17 +43,21 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 ## Step 2: Plan and approve
 
 1. Run `atry run new --slug <slug> --title <title>`.
-2. Run `atry stage start <run> plan --tool <tool>`.
+2. Run `atry context <run> --json`. When it has `run.worktree`, edit files and run git in `run.worktree.path`.
+3. Run `atry stage start <run> plan --tool <tool>`.
    When you know the model, add `--model <model>`.
-3. Run `atry plan new <run>`.
-4. Fill `10-plan/overview.md` with Goal, Non-goals, and Decisions.
-5. Fill `10-plan/tasks.input.json` with one task object: `title`, `deps: []`, and `files`.
-6. Run `atry plan done <run>`.
-7. Fill `## Detail` and `## Acceptance` in `10-plan/T1.md`.
-8. Run `atry approve <run> --preview --json` and show `decision.question`.
-9. Wait for the user to reply `y` or `n`. A `yes` token in the skill call counts as `y`.
-10. On `y`, run `decision.onYes`, or `decision.onYesArg` for a `yes` token. When the field is `null`, stop.
-11. On `n`, stop and record no event.
+4. Run `atry plan new <run>`.
+5. Fill `10-plan/overview.md` with Goal, Non-goals, and Decisions.
+6. Fill `10-plan/tasks.input.json` with one task object: `title`, `deps: []`, and `files`.
+7. Count the paths in `files`. When there are more than three, stop and ask the user to keep lite or hand off to `atry-plan`.
+   Why: Step 1 estimates the scope before edits, and the real file list can grow past the lite limit.
+   On a hand-off, give the user the run ID for `atry-plan`. Do not run `atry run new` again.
+8. Run `atry plan done <run>`.
+9. Fill `## Detail` and `## Acceptance` in `10-plan/T1.md`.
+10. Run `atry approve <run> --preview --json` and show `decision.question`.
+11. Wait for the user to reply `y` or `n`. A `yes` token in the skill call counts as `y`.
+12. On `y`, run `decision.onYes`, or `decision.onYesArg` for a `yes` token. When the field is `null`, stop.
+13. On `n`, stop and record no event.
 
 ## Step 3: Implement
 
@@ -63,8 +67,10 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 3. Edit only the files listed in `T1`.
 4. Fill `20-implement/T1.md` with the files, assumptions, and risks.
 5. Run the project tests and verify acceptance criteria.
-6. Run `atry task done <run> T1`.
-7. Run `atry stage done <run> implement --tool <tool>`.
+6. Run `git status` in the tree you edited. Commit there before `atry task done`.
+   Why: In a run worktree, an uncommitted edit never reaches the run branch, and review sees no change.
+7. Run `atry task done <run> T1`.
+8. Run `atry stage done <run> implement --tool <tool>`.
 
 ## Step 4: Review and close
 

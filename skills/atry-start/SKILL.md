@@ -47,11 +47,14 @@ Do not execute the recommended skill in the same turn.
 | Small single-goal change across 1-3 files                                        | `atry-lite`         |
 | Plan a multi-task change, or `plan` / `approve`                                  | `atry-plan`         |
 | Implement an approved plan, or `implement` / `task start` / `integrate` / `list` | `atry-implement`    |
-| Self-review changes, or `review new` / `review done` / `decide` (`self`)         | `atry-self-review`  |
-| Independent review, or `review new` / `review done` / `decide` (`cross`)         | `atry-cross-review` |
+| Self-review changes, or `review new` / `review done` (`self`)                    | `atry-self-review`  |
+| Independent review, or `review new` / `review done` (`cross`)                    | `atry-cross-review` |
 | Export a run manifest, or `distill` / closed run                                 | `atry-distill`      |
 | Check `specs/`, `docs/`, or `README.md` against code                             | `atry-drift`        |
-| Ambiguous state or run selection needed                                          | `atry-start`        |
 
-5. When `atry next` recommends `close`, recommend `atry-lite` for a single-task `T1` run or `atry close <run>` (and `atry-distill` if a manifest is needed).
-6. Output the recommended skill name, a one-line reason, and the exact next prompt or `<run>` ID, then stop.
+5. When `atry next` recommends `close`, recommend the skill of the latest completed review.
+   Recommend `atry-cross-review` when that review is `cross`. Otherwise, recommend `atry-self-review`.
+   Read the review kind from `reviews` in `atry context <run> --json`. Both skills handle the `close` kind.
+6. When `atry next` recommends `decide` and the action has `args.review`, route by that review kind.
+   When `args.review` is absent, recommend the skill of the latest review that has open items.
+7. Output the recommended skill name, a one-line reason, and the exact next prompt or `<run>` ID, then stop.

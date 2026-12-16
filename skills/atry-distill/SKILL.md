@@ -30,7 +30,8 @@ A claim result with `worktree.path` takes precedence over `run.worktree.path`.
 
 ## Steps
 
-1. Call `atry context <run> --json` when the user names a run.
+1. When the user asks to check a manifest, run `atry distill verify <run>` and skip steps 2 to 4.
+   Report each `stale:`, `missing:`, `mismatched:`, and `extra:` line. Do not rewrite the manifest.
 2. Run `atry distill <run>`.
 3. Tell the user the manifest path and the file count.
 4. When the run is not closed, tell the user that a later stage makes the manifest stale.
