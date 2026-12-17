@@ -104,3 +104,19 @@ test("both review bundles document triage statuses and unverified assumption aud
     expect(checklist).toContain("`unverified`");
   }
 });
+
+test("review skills require commit after fix, --run-tests clarity, and independent cross-review diff first", () => {
+  for (const text of [selfReview, crossReview]) {
+    expect(text).toContain("run `git status` in the active tree or `run.worktree.path`");
+    expect(text).toContain("Commit the fix before `atry review done`.");
+    expect(text).toContain("`policy.testCommand`");
+    expect(text).toContain("`review done` refuses without it");
+  }
+  const method = /^## Review method[\s\S]*$/m.exec(crossReview)?.[0] ?? "";
+  expect(method.indexOf("diff the work from `run.base` to `HEAD`")).toBeLessThan(
+    method.indexOf("Form your own independent findings"),
+  );
+  expect(method.indexOf("Form your own independent findings")).toBeLessThan(
+    method.indexOf("Read the implement files and the self-review pair."),
+  );
+});
