@@ -39,6 +39,7 @@ const commands: Record<string, string[]> = {
   close: [],
   context: [],
   distill: [],
+  docs: ["detect", "init"],
   list: [],
   next: [],
   plan: ["amend", "done", "new"],

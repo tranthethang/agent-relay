@@ -1,6 +1,6 @@
 ---
 name: atry-lite
-description: "Fast-track a small, single-goal agent-relay change with atry. Use this for bug fixes, small refactors, or doc edits across one to three files. Do not use it for multi-task plans, parallel claims, or architecture changes."
+description: "Fast-track a small, single-goal agent-relay change with atry. Use this for bug fixes, small refactors, or doc edits in one task. Do not use it for multi-task plans, parallel claims, or architecture changes."
 requires-atry: ">=0.12.3"
 ---
 
@@ -36,7 +36,7 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 
 1. Inspect the target files in read-only mode.
 2. List concrete risks, gaps, or missing tests before you edit.
-3. When the change needs more than three files, more than one goal, or an architecture change, stop.
+3. When the change needs more than one goal or an architecture change, stop.
    Why: A larger change needs a multi-task plan and independent review.
 4. When the change exceeds one task, hand off to `atry-plan`.
 
@@ -49,15 +49,12 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 4. Run `atry plan new <run>`.
 5. Fill `10-plan/overview.md` with Goal, Non-goals, and Decisions.
 6. Fill `10-plan/tasks.input.json` with one task object: `title`, `deps: []`, and `files`.
-7. Count the paths in `files`. When there are more than three, stop and ask the user to keep lite or hand off to `atry-plan`.
-   Why: Step 1 estimates the scope before edits, and the real file list can grow past the lite limit.
-   On a hand-off, give the user the run ID for `atry-plan`. Do not run `atry run new` again.
-8. Run `atry plan done <run>`.
-9. Fill `## Detail` and `## Acceptance` in `10-plan/T1.md`.
-10. Run `atry approve <run> --preview --json` and show `decision.question`.
-11. Wait for the user to reply `y` or `n`. A `yes` token in the skill call counts as `y`.
-12. On `y`, run `decision.onYes`, or `decision.onYesArg` for a `yes` token. When the field is `null`, stop.
-13. On `n`, stop and record no event.
+7. Run `atry plan done <run>`.
+8. Fill `## Detail` and `## Acceptance` in `10-plan/T1.md`.
+9. Run `atry approve <run> --preview --json` and show `decision.question`.
+10. Wait for the user to reply `y` or `n`. A `yes` token in the skill call counts as `y`.
+11. On `y`, run `decision.onYes`, or `decision.onYesArg` for a `yes` token. When the field is `null`, stop.
+12. On `n`, stop and record no event.
 
 ## Step 3: Implement
 

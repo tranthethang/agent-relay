@@ -11,6 +11,8 @@ Before you write plan prose, read `references/writing.md`.
 ## Overview
 
 This stage creates one run and fills the plan stage folder. It does not implement.
+Before `plan done`, infer affected docs from the goal, tasks, and `docs.paths`.
+Show that list, ask the developer to confirm, and add confirmed paths to task `files`.
 
 ## Preflight
 

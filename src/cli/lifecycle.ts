@@ -30,7 +30,7 @@ export function registerLifecycle(program: Command): void {
     .description("Create a run directory")
     .requiredOption("--slug <slug>", "run slug")
     .requiredOption("--title <title>", "run title")
-    .option("--from <brainstorm>", "brainstorm directory")
+    .option("--from <source>", "brainstorm or run directory")
     .action(async (opts: { slug: string; title: string; from?: string }, command: Command) => {
       const result = await createRun({
         cwd: process.cwd(),

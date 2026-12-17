@@ -44,13 +44,13 @@ Do not execute the recommended skill in the same turn.
 | `atry next` command / user intent                                                | Target skill        |
 | -------------------------------------------------------------------------------- | ------------------- |
 | Explore an idea or open questions before planning                                | `atry-brainstorm`   |
-| Small single-goal change across 1-3 files                                        | `atry-lite`         |
+| Small single-goal change                                                         | `atry-lite`         |
 | Plan a multi-task change, or `plan` / `approve`                                  | `atry-plan`         |
 | Implement an approved plan, or `implement` / `task start` / `integrate` / `list` | `atry-implement`    |
 | Self-review changes, or `review new` / `review done` (`self`)                    | `atry-self-review`  |
 | Independent review, or `review new` / `review done` (`cross`)                    | `atry-cross-review` |
 | Export a run manifest, or `distill` / closed run                                 | `atry-distill`      |
-| Check `specs/`, `docs/`, or `README.md` against code                             | `atry-drift`        |
+| Sync stale docs after `atry-cross-review`                                        | `atry-drift`        |
 
 5. When `atry next` recommends `close`, recommend the skill of the latest completed review.
    Recommend `atry-cross-review` when that review is `cross`. Otherwise, recommend `atry-self-review`.

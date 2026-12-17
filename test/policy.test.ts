@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { RelayError } from "../src/core/error.js";
-import { parsePolicy, readPolicy } from "../src/core/policy.js";
+import { parsePolicy, policyDocsPaths, policyPresets, readPolicy } from "../src/core/policy.js";
 import { gitCommit, withTempGitRepo } from "./helper.js";
 
 const execFileAsync = promisify(execFile);
@@ -169,4 +169,36 @@ test("parsePolicy defaults strict gate groups to false and accepts overrides", (
     plan: false,
     reviewIntegrity: false,
   });
+});
+
+test("parsePolicy accepts docs.paths and policyDocsPaths returns null when missing", () => {
+  const base = { schema: 1, requireReviews: ["self"], smallChange: 0 };
+  const withoutDocs = parsePolicy(JSON.stringify(base));
+  expect(policyDocsPaths(withoutDocs)).toBeNull();
+
+  const emptyDocs = parsePolicy(JSON.stringify({ ...base, docs: { paths: [] } }));
+  expect(policyDocsPaths(emptyDocs)).toEqual([]);
+
+  const withDocs = parsePolicy(JSON.stringify({ ...base, docs: { paths: ["docs", "specs"] } }));
+  expect(policyDocsPaths(withDocs)).toEqual(["docs", "specs"]);
+});
+
+test("parsePolicy rejects invalid docs paths and extra keys under docs", () => {
+  const base = { schema: 1, requireReviews: ["self"], smallChange: 0 };
+  for (const invalidPath of ["/abs/docs", "../docs", "docs/../specs", ""]) {
+    const text = JSON.stringify({ ...base, docs: { paths: [invalidPath] } });
+    expect(() => parsePolicy(text)).toThrow(
+      expect.objectContaining({ code: "validation", fieldPath: ".agent-relay.json:docs.paths[0]" }),
+    );
+  }
+  const extraKey = JSON.stringify({ ...base, docs: { paths: ["docs"], extra: true } });
+  expect(() => parsePolicy(extraKey)).toThrow(
+    expect.objectContaining({ code: "validation", fieldPath: ".agent-relay.json:docs" }),
+  );
+});
+
+test("policyPresets do not include docs", () => {
+  for (const preset of Object.values(policyPresets)) {
+    expect("docs" in preset).toBe(false);
+  }
 });

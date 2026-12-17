@@ -70,8 +70,8 @@ skill to invoke? Start with `atry-start`, which inspects `atry status` and
 | `atry-self-review`  | Review the diff against the plan                                             |
 | `atry-cross-review` | Second review, ideally in a different tool                                   |
 | `atry-distill`      | Write `90-distill/manifest.json` at any run state                            |
-| `atry-lite`         | Fast-track a 1–3 file, single-task fix; use `atry-plan` for larger changes   |
-| `atry-drift`        | Audit `specs/`, `docs/`, or `README.md` against source code (read-only)      |
+| `atry-lite`         | Fast-track a small, single-task change; use `atry-plan` for larger changes   |
+| `atry-drift`        | Sync stale docs after `atry-cross-review` into a new `atry-lite` run         |
 | `atry-start`        | Route to the right `atry-*` skill from `atry status`/`atry next` (read-only) |
 
 A run lives at `.agent-relay/{YMD}-{id}-{slug}/`. Commit that directory or
