@@ -42,16 +42,16 @@ Do not execute the recommended skill in the same turn.
 3. When multiple open runs exist and none is named, list their IDs, names, and stages. Ask one question, then stop.
 4. When no open run applies or `atry next` returns a command, pick one target skill:
 
-| `atry next` command / user intent                                                | Target skill        |
-| -------------------------------------------------------------------------------- | ------------------- |
-| Explore an idea or open questions before planning                                | `atry-brainstorm`   |
-| Small single-goal change                                                         | `atry-lite`         |
-| Plan a multi-task change, or `plan` / incomplete `approve --preview`                            | `atry-plan`         |
+| `atry next` command / user intent                                                             | Target skill        |
+| --------------------------------------------------------------------------------------------- | ------------------- |
+| Explore an idea or open questions before planning                                             | `atry-brainstorm`   |
+| Small single-goal change                                                                      | `atry-lite`         |
+| Plan a multi-task change, or `plan` / incomplete `approve --preview`                          | `atry-plan`         |
 | Approve or implement a plan, or `approve` / `implement` / `task start` / `integrate` / `list` | `atry-implement`    |
-| Self-review changes, or `review new` / `review done` (`self`)                    | `atry-self-review`  |
-| Independent review, or `review new` / `review done` (`cross`)                    | `atry-cross-review` |
-| Export a run manifest, or `distill` / closed run                                 | `atry-distill`      |
-| Sync stale docs after `atry-cross-review`                                        | `atry-drift`        |
+| Self-review changes, or `review new` / `review done` (`self`)                                 | `atry-self-review`  |
+| Independent review, or `review new` / `review done` (`cross`)                                 | `atry-cross-review` |
+| Export a run manifest, or `distill` / closed run                                              | `atry-distill`      |
+| Sync stale docs after `atry-cross-review`                                                     | `atry-drift`        |
 
 5. When `atry next` recommends `close`, recommend the skill of the latest completed review.
    Recommend `atry-cross-review` when that review is `cross`. Otherwise, recommend `atry-self-review`.

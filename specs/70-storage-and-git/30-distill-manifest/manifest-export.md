@@ -166,14 +166,14 @@ Each `--evidence` entry is validated before writing the scaffold or `index.json`
 
 Top-level fields:
 
-| Field        | Type / Format                  | Notes                                                                                                    |
-| ------------ | ------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `schema`     | `1`                            | Schema version literal.                                                                                  |
-| `runId`      | non-empty string               | The run's `id`.                                                                                          |
+| Field        | Type / Format                  | Notes                                                                                                     |
+| ------------ | ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `schema`     | `1`                            | Schema version literal.                                                                                   |
+| `runId`      | non-empty string               | The run's `id`.                                                                                           |
 | `repo`       | non-empty string, optional     | Normalized `owner/name` from `git remote get-url origin` (HTTPS, SSH, `ssh://`), or `basename(repoRoot)`. |
-| `baseCommit` | non-empty string, optional     | Populated from `run.json` `base`.                                                                        |
-| `createdAt`  | non-empty ISO string, optional | Index creation timestamp; preserved when appending items.                                                |
-| `items`      | `KnowledgeItem[]`              | Ordered list of knowledge item entries.                                                                  |
+| `baseCommit` | non-empty string, optional     | Populated from `run.json` `base`.                                                                         |
+| `createdAt`  | non-empty ISO string, optional | Index creation timestamp; preserved when appending items.                                                 |
+| `items`      | `KnowledgeItem[]`              | Ordered list of knowledge item entries.                                                                   |
 
 Item fields:
 
