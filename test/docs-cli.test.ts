@@ -52,6 +52,12 @@ test("docs detect lists root doc folders and files and reads configured paths", 
       configured: true,
       paths: ["docs", "specs"],
     });
+
+    const afterText = await runCli(["docs", "detect"], dir);
+    expect(afterText.code, afterText.stderr).toBe(0);
+    expect(afterText.stdout).toContain("configured: true");
+    expect(afterText.stdout).toContain("paths: docs, specs");
+    expect(afterText.stdout).toContain("candidates: docs, specs, README.md, CONTRIBUTING.md");
   });
 });
 
@@ -120,5 +126,23 @@ test("docs init rejects invalid paths with validation error and field path", asy
       expect(body.error.code).toBe("validation");
       expect(body.error.path).toBe(".agent-relay.json:docs.paths[0]");
     }
+  });
+});
+
+test("docs commands propagate non-ENOENT and invalid policy errors", async () => {
+  await withTempGitRepo(async (dir) => {
+    await mkdir(join(dir, "README.md"));
+    await writeFile(join(dir, ".agent-relay.json"), "{");
+    const badPolicy = await runCli(["docs", "detect", "--json"], dir);
+    expect(badPolicy.code).toBe(2);
+    const body = JSON.parse(badPolicy.stderr) as { error: { code: string; path: string } };
+    expect(body.error.code).toBe("validation");
+    expect(body.error.path).toBe(".agent-relay.json");
+  });
+
+  await withTempGitRepo(async (dir) => {
+    await mkdir(join(dir, ".agent-relay.json"));
+    const dirPolicy = await runCli(["docs", "init", "--paths", "docs"], dir);
+    expect(dirPolicy.code).not.toBe(0);
   });
 });
