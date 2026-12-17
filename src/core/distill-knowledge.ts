@@ -1,6 +1,8 @@
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, stat } from "node:fs/promises";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
+import { promisify } from "node:util";
 import { z } from "zod";
 import { loadPlanIndex } from "./claim.js";
 import { fromZod, RelayError } from "./error.js";
@@ -44,6 +46,9 @@ export type KnowledgeItem = z.infer<typeof knowledgeItemSchema>;
 export const knowledgeIndexSchema = z.object({
   schema: z.literal(schemaVersion),
   runId: z.string().min(1),
+  repo: z.string().min(1).optional(),
+  baseCommit: z.string().min(1).optional(),
+  createdAt: z.string().min(1).optional(),
   items: z.array(knowledgeItemSchema),
 }).strict().superRefine((value, context) => {
   const seenIds = new Set<string>();
@@ -149,6 +154,7 @@ export type KnowledgeDoneResult = {
   verified: string[];
 };
 
+const execFileAsync = promisify(execFile);
 const knowledgeRelDir = "90-distill/knowledge";
 const knowledgeIndexRel = `${knowledgeRelDir}/index.json`;
 const placeholderMarker = "<!-- TODO:";
@@ -242,9 +248,22 @@ export async function distillKnowledgeNew(
   }
 
   const { runJson, events, reviews } = await loadRunArtifacts(runDir);
+  await validateEvidenceRefs(runDir, evidence, events, reviews);
   const planIndex = await readOptionalPlanIndex(runDir);
   const existing = await readKnowledgeIndex(runDir);
-  const index: KnowledgeIndex = existing ?? { schema: schemaVersion, runId: runJson.id, items: [] };
+  const repo = existing?.repo ?? await resolveRepoName(runDir);
+  const baseCommit = existing?.baseCommit ?? runJson.base;
+  const createdAt = existing?.createdAt ?? new Date().toISOString();
+  const index: KnowledgeIndex = existing
+    ? { ...existing, repo, baseCommit, createdAt }
+    : {
+      schema: schemaVersion,
+      runId: runJson.id,
+      repo,
+      baseCommit,
+      createdAt,
+      items: [],
+    };
 
   if (index.items.some((item) => item.type === type && item.slug === slug)) {
     throw new RelayError(
@@ -441,6 +460,45 @@ function parseUniqueRefs(
   return out;
 }
 
+async function resolveRepoName(runDir: string): Promise<string> {
+  const repoRoot = resolve(dirname(dirname(runDir)));
+  try {
+    const { stdout } = await execFileAsync("git", ["remote", "get-url", "origin"], {
+      cwd: repoRoot,
+    });
+    const normalized = normalizeGitRemoteUrl(stdout);
+    if (normalized !== null) return normalized;
+  } catch {
+    // No git repo or no origin remote; fall back to repoRoot directory name.
+  }
+  return basename(repoRoot);
+}
+
+function normalizeGitRemoteUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  let rawPath: string | null = null;
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol === "file:") return null;
+      rawPath = parsed.pathname;
+    } catch {
+      return null;
+    }
+  } else {
+    const scpMatch = /^[^@/\s]+@[^:/\s]+:(.+)$/.exec(trimmed);
+    if (scpMatch !== null) {
+      rawPath = scpMatch[1]!;
+    }
+  }
+
+  if (rawPath === null) return null;
+  const cleaned = rawPath.replace(/^\/+|\/+$/g, "").replace(/\.git$/i, "");
+  const parts = cleaned.split("/").filter((part) => part.length > 0);
+  if (parts.length < 2) return null;
+  return parts.join("/");
+}
+
 async function detectRepoRuleFiles(runDir: string): Promise<string[]> {
   const repoRoot = dirname(dirname(runDir));
   const found: string[] = [];
@@ -480,6 +538,83 @@ function deriveScopeFromEvidence(
   return [...scope].sort();
 }
 
+const humanDecisionActions = new Set<EventLine["action"]>([
+  "decided",
+  "approved",
+  "waived",
+  "abandoned",
+]);
+
+function isHumanDecisionEvent(event: EventLine): boolean {
+  return humanDecisionActions.has(event.action);
+}
+
+function splitEvidenceRef(ref: string): [string, string | undefined] {
+  const hashIndex = ref.indexOf("#");
+  if (hashIndex === -1) return [ref, undefined];
+  return [ref.slice(0, hashIndex), ref.slice(hashIndex + 1)];
+}
+
+async function validateEvidenceRefs(
+  runDir: string,
+  evidence: string[],
+  events: EventLine[],
+  reviews: Map<string, ReviewJson>,
+): Promise<void> {
+  for (let i = 0; i < evidence.length; i += 1) {
+    const ref = evidence[i]!;
+    const fieldPath = `evidence[${i}]`;
+    const [baseRef, fragment] = splitEvidenceRef(ref);
+    if (baseRef.length === 0 || fragment === "") {
+      throw new RelayError("validation", `invalid evidence ref ${ref}`, fieldPath);
+    }
+
+    let resolved: string;
+    try {
+      resolved = joinUnder(runDir, baseRef);
+    } catch (error) {
+      throw new RelayError("validation", (error as Error).message, fieldPath);
+    }
+
+    let isFile = false;
+    try {
+      const info = await stat(resolved);
+      isFile = info.isFile();
+    } catch (error) {
+      if (!isEnoent(error)) throw error;
+    }
+    if (!isFile) {
+      throw new RelayError("validation", `evidence file not found: ${baseRef}`, fieldPath);
+    }
+
+    if (baseRef === "events.jsonl") {
+      if (
+        fragment !== undefined
+        && !events.some((event) => event.action === fragment || event.ref === fragment)
+      ) {
+        throw new RelayError(
+          "validation",
+          `event not found in events.jsonl: ${fragment}`,
+          fieldPath,
+        );
+      }
+      continue;
+    }
+
+    const review = reviews.get(baseRef);
+    if (review !== undefined && fragment !== undefined) {
+      const found = (review.findings ?? []).some((finding) => finding.id === fragment);
+      if (!found) {
+        throw new RelayError(
+          "validation",
+          `finding ${fragment} not found in ${baseRef}`,
+          fieldPath,
+        );
+      }
+    }
+  }
+}
+
 function deriveOrigin(
   evidence: string[],
   events: EventLine[],
@@ -491,26 +626,30 @@ function deriveOrigin(
       humanRefs.add("10-plan/overview.md");
       humanRefs.add("10-plan/index.json");
     }
-    if (
-      event.action === "decided"
-      || event.action === "approved"
-      || event.action === "waived"
-      || event.action === "abandoned"
-    ) {
-      humanRefs.add(event.action);
-      if ("ref" in event && typeof event.ref === "string") humanRefs.add(event.ref);
+    if (isHumanDecisionEvent(event) && "ref" in event && typeof event.ref === "string") {
+      humanRefs.add(event.ref);
     }
   }
 
   for (const ref of evidence) {
-    const baseRef = ref.split("#")[0]!;
-    if (humanRefs.has(ref) || humanRefs.has(baseRef) || baseRef === "events.jsonl") {
+    const [baseRef, fragment] = splitEvidenceRef(ref);
+    if (baseRef === "events.jsonl") {
+      const matched = fragment === undefined
+        ? events.some((event) => isHumanDecisionEvent(event))
+        : events.some(
+          (event) =>
+            isHumanDecisionEvent(event) && (event.action === fragment || event.ref === fragment),
+        );
+      if (matched) return "human-decided";
+      continue;
+    }
+    if (humanRefs.has(ref) || humanRefs.has(baseRef)) {
       return "human-decided";
     }
   }
 
   for (const ref of evidence) {
-    const baseRef = ref.split("#")[0]!;
+    const [baseRef] = splitEvidenceRef(ref);
     if (reviews.has(baseRef)) return "review-confirmed";
   }
 
