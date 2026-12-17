@@ -702,7 +702,7 @@ test("distill knowledge new validates evidence refs and restricts events.jsonl h
       }\n`,
     );
 
-    // Nonexistent evidence file rejected via CLI with exit code 1 and field path evidence[0]
+    // Nonexistent evidence file rejected via CLI with exit code 2 and field path evidence[0]
     const missingFile = await runCli(
       [
         "distill",
@@ -743,7 +743,7 @@ test("distill knowledge new validates evidence refs and restricts events.jsonl h
       }),
     ).rejects.toMatchObject({ code: "validation", fieldPath: "evidence[0]" });
 
-    // Unknown review finding fragment rejected via CLI with exit code 1 and field path evidence[0]
+    // Unknown review finding fragment rejected via CLI with exit code 2 and field path evidence[0]
     const missingFinding = await runCli(
       [
         "distill",
@@ -764,13 +764,31 @@ test("distill knowledge new validates evidence refs and restricts events.jsonl h
     expect(missingFinding.code).toBe(2);
     expect(missingFinding.stderr).toContain("evidence[0]");
 
-    // Unknown events.jsonl fragment rejected
+    // Unknown events.jsonl fragment rejected (including non-canonical ./ prefix)
     await expect(
       distillKnowledgeNew(runDir, {
         type: "decision",
         slug: "missing-event",
         title: "Missing event",
         evidence: ["events.jsonl#decided"],
+      }),
+    ).rejects.toMatchObject({ code: "validation", fieldPath: "evidence[0]" });
+
+    await expect(
+      distillKnowledgeNew(runDir, {
+        type: "decision",
+        slug: "missing-event-dot",
+        title: "Missing event dot",
+        evidence: ["./events.jsonl#bogus"],
+      }),
+    ).rejects.toMatchObject({ code: "validation", fieldPath: "evidence[0]" });
+
+    await expect(
+      distillKnowledgeNew(runDir, {
+        type: "gotcha",
+        slug: "missing-finding-dot",
+        title: "Missing finding dot",
+        evidence: ["./30-self-review/01.json#F99"],
       }),
     ).rejects.toMatchObject({ code: "validation", fieldPath: "evidence[0]" });
 
@@ -844,9 +862,10 @@ test("distill knowledge new validates evidence refs and restricts events.jsonl h
       type: "gotcha",
       slug: "review-item",
       title: "Review item",
-      evidence: ["30-self-review/02.json#F1"],
+      evidence: ["./30-self-review/02.json#F1"],
     });
     expect(reviewItem.item.origin).toBe("review-confirmed");
+    expect(reviewItem.item.evidence).toEqual(["30-self-review/02.json#F1"]);
 
     // implement ref -> agent-claimed
     const implementItem = await distillKnowledgeNew(runDir2, {

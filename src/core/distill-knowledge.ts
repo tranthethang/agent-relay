@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readdir, readFile, stat } from "node:fs/promises";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { loadPlanIndex } from "./claim.js";
@@ -242,13 +242,15 @@ export async function distillKnowledgeNew(
   const slug = parseKnowledgeSlug(input.slug);
   const title = input.title.trim();
   if (title.length === 0) throw new RelayError("validation", "title must not be empty", "title");
-  const evidence = input.evidence.map((entry) => entry.trim()).filter((entry) => entry.length > 0);
-  if (evidence.length === 0) {
+  const rawEvidence = input.evidence.map((entry) => entry.trim()).filter((entry) =>
+    entry.length > 0
+  );
+  if (rawEvidence.length === 0) {
     throw new RelayError("validation", "at least one --evidence ref is required", "evidence");
   }
 
   const { runJson, events, reviews } = await loadRunArtifacts(runDir);
-  await validateEvidenceRefs(runDir, evidence, events, reviews);
+  const evidence = await validateEvidenceRefs(runDir, rawEvidence, events, reviews);
   const planIndex = await readOptionalPlanIndex(runDir);
   const existing = await readKnowledgeIndex(runDir);
   const repo = existing?.repo ?? await resolveRepoName(runDir);
@@ -560,7 +562,9 @@ async function validateEvidenceRefs(
   evidence: string[],
   events: EventLine[],
   reviews: Map<string, ReviewJson>,
-): Promise<void> {
+): Promise<string[]> {
+  const rootDir = resolve(runDir);
+  const normalized: string[] = [];
   for (let i = 0; i < evidence.length; i += 1) {
     const ref = evidence[i]!;
     const fieldPath = `evidence[${i}]`;
@@ -571,7 +575,7 @@ async function validateEvidenceRefs(
 
     let resolved: string;
     try {
-      resolved = joinUnder(runDir, baseRef);
+      resolved = joinUnder(rootDir, baseRef);
     } catch (error) {
       throw new RelayError("validation", (error as Error).message, fieldPath);
     }
@@ -587,7 +591,10 @@ async function validateEvidenceRefs(
       throw new RelayError("validation", `evidence file not found: ${baseRef}`, fieldPath);
     }
 
-    if (baseRef === "events.jsonl") {
+    const normalizedBase = relative(rootDir, resolved).replaceAll("\\", "/");
+    const normalizedRef = fragment === undefined ? normalizedBase : `${normalizedBase}#${fragment}`;
+
+    if (normalizedBase === "events.jsonl") {
       if (
         fragment !== undefined
         && !events.some((event) => event.action === fragment || event.ref === fragment)
@@ -598,21 +605,24 @@ async function validateEvidenceRefs(
           fieldPath,
         );
       }
+      normalized.push(normalizedRef);
       continue;
     }
 
-    const review = reviews.get(baseRef);
+    const review = reviews.get(normalizedBase);
     if (review !== undefined && fragment !== undefined) {
       const found = (review.findings ?? []).some((finding) => finding.id === fragment);
       if (!found) {
         throw new RelayError(
           "validation",
-          `finding ${fragment} not found in ${baseRef}`,
+          `finding ${fragment} not found in ${normalizedBase}`,
           fieldPath,
         );
       }
     }
+    normalized.push(normalizedRef);
   }
+  return normalized;
 }
 
 function deriveOrigin(
