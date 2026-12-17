@@ -35,6 +35,10 @@ test("start inspects status and next and routes across all bundled skills", () =
     expect(text).toContain(`\`${name}\``);
   }
   expect(text).not.toMatch(/\|\s*`atry-start`\s*\|/);
+  const planRow = /^\|.*\|\s*`atry-plan`\s*\|$/m.exec(text)?.[0] ?? "";
+  const implementRow = /^\|.*\|\s*`atry-implement`\s*\|$/m.exec(text)?.[0] ?? "";
+  expect(planRow).not.toMatch(/`approve`/);
+  expect(implementRow).toContain("`approve`");
 });
 
 test("start routes close and decide to the review skills", () => {

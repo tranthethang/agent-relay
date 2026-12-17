@@ -45,8 +45,8 @@ Do not execute the recommended skill in the same turn.
 | -------------------------------------------------------------------------------- | ------------------- |
 | Explore an idea or open questions before planning                                | `atry-brainstorm`   |
 | Small single-goal change                                                         | `atry-lite`         |
-| Plan a multi-task change, or `plan` / `approve`                                  | `atry-plan`         |
-| Implement an approved plan, or `implement` / `task start` / `integrate` / `list` | `atry-implement`    |
+| Plan a multi-task change, or `plan` / incomplete `approve --preview`                            | `atry-plan`         |
+| Approve or implement a plan, or `approve` / `implement` / `task start` / `integrate` / `list` | `atry-implement`    |
 | Self-review changes, or `review new` / `review done` (`self`)                    | `atry-self-review`  |
 | Independent review, or `review new` / `review done` (`cross`)                    | `atry-cross-review` |
 | Export a run manifest, or `distill` / closed run                                 | `atry-distill`      |
