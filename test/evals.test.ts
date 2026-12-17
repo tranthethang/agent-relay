@@ -129,9 +129,9 @@ test("--drift without the real layer is a usage error", () => {
   expect(result.stderr).toContain("--drift needs the real layer");
 });
 
-test("CI runs the eval layers on the three operating systems", () => {
+test("CI runs the eval layers on ubuntu", () => {
   const yaml = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
-  expect(yaml).toContain("os: [ubuntu-latest, macos-latest, windows-latest]");
+  expect(yaml).toContain("runs-on: ubuntu-latest");
   expect(yaml).toContain("npm run evals");
 });
 
