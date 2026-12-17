@@ -508,9 +508,9 @@
       ]
     },
     {
-      "name": "drift-preflight-only",
+      "name": "drift-docs-sync",
       "skill": "atry-drift",
-      "summary": "A drift audit runs preflight only and stays read-only with no run mutations.",
+      "summary": "Post-review docs sync runs preflight, docs detect, docs init, and run new --from.",
       "steps": [
         {
           "argv": ["preflight", "--requires", ">=0.12.3"],
@@ -520,6 +520,50 @@
             "ok": true,
             "installed": "0.12.3",
             "required": ">=0.12.3"
+          }
+        },
+        {
+          "argv": ["docs", "detect", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "candidates": ["docs", "specs", "README.md"],
+            "configured": false,
+            "paths": null
+          }
+        },
+        {
+          "argv": ["docs", "init", "--paths", "docs,specs", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "path": "/repo/.agent-relay.json",
+            "paths": ["docs", "specs"]
+          }
+        },
+        {
+          "argv": [
+            "run",
+            "new",
+            "--slug",
+            "docs-sync",
+            "--title",
+            "Sync docs",
+            "--from",
+            "20261022-1792660551-demo",
+            "--json"
+          ],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "path": "/repo/.agent-relay/20261022-1792660552-docs-sync",
+            "name": "20261022-1792660552-docs-sync",
+            "id": "1792660552",
+            "ymd": "20261022",
+            "slug": "docs-sync",
+            "title": "Sync docs",
+            "base": "0123456789abcdef0123456789abcdef01234567",
+            "from": "20261022-1792660551-demo"
           }
         }
       ]

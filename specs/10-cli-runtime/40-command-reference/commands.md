@@ -19,7 +19,7 @@ atry stats [run] [--since <ISO date>] [--failed]
 atry context <run> --json [--task T1]
 atry brainstorm new --slug <slug>
 atry brainstorm done <dir>
-atry run new --slug <slug> --title <title> [--from <brainstorm>]
+atry run new --slug <slug> --title <title> [--from <source>]
 atry plan new <run>
 atry plan done <run>
 atry plan amend <run>
@@ -46,6 +46,8 @@ atry close <run> --waive-review "<reason>" [--ack-open] [--ack-warnings]
 atry close <run> --abandon "<reason>"
 atry policy init [--preset lenient|standard|strict]
 atry policy check
+atry docs detect
+atry docs init --paths <a,b>
 atry skills install --tool <tool> [--dir <path>]
 atry skills status [--tool <tool>] [--dir <path>] [--all]
 atry worktree cleanup [run]
@@ -59,6 +61,12 @@ atry distill knowledge done <run>
 ```
 
 ## Behavior notes
+
+### `run new --from` and `docs`
+
+`atry run new --from <source>` checks `.agent-relay/brainstorms/<name>` first, then `.agent-relay/<name>/run.json` when `<name>` matches the run directory pattern. It stores `brainstorms/<name>` or `<name>` in `run.json` `from` and in the `created` event `ref`.
+
+`atry docs detect` is read-only and lists root candidates (`docs`, `documents`, `specs`, `README.md`, `CONTRIBUTING.md`) plus whether `docs.paths` is configured. `atry docs init --paths <a,b>` updates `docs.paths` in an existing `.agent-relay.json` at the git root and reminds the user to commit the file.
 
 ### Coordinator verbs and preflight
 

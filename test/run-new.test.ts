@@ -83,6 +83,42 @@ test("atry run new links --from and skips a taken id", async () => {
     ], dir);
     expect(missing.code).toBe(3);
     expect(missing.stderr).toContain("from:");
+
+    const fromRun = await createRun({
+      cwd: dir,
+      slug: "docs-sync",
+      title: "Docs sync",
+      from: `20261017-${first.id}-alpha-run`,
+      nowMs,
+    });
+    expect(fromRun.from).toBe(`20261017-${first.id}-alpha-run`);
+    const fromRunJson = JSON.parse(await readFile(join(fromRun.path, "run.json"), "utf8")) as {
+      from?: string;
+    };
+    expect(fromRunJson.from).toBe(`20261017-${first.id}-alpha-run`);
+    const fromRunEvent = JSON.parse(
+      (await readFile(join(fromRun.path, "events.jsonl"), "utf8")).trim(),
+    ) as { ref?: string };
+    expect(fromRunEvent.ref).toBe(`20261017-${first.id}-alpha-run`);
+
+    const ctx = await runCli(["context", fromRun.id, "--json"], dir);
+    expect(ctx.code, ctx.stderr).toBe(0);
+    expect((JSON.parse(ctx.stdout) as { run: { from?: string } }).run.from).toBe(
+      `20261017-${first.id}-alpha-run`,
+    );
+
+    const missingRun = await runCli([
+      "run",
+      "new",
+      "--slug",
+      "missing-run",
+      "--title",
+      "Missing run",
+      "--from",
+      "20261017-9999999999-missing-run",
+    ], dir);
+    expect(missingRun.code).toBe(3);
+    expect(missingRun.stderr).toContain("from:");
   });
 });
 

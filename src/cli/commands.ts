@@ -19,6 +19,7 @@ import { gitCwd, openTaskWorktrees } from "../core/worktree.js";
 import { packageVersion } from "../version.js";
 import { registerClaim } from "./claim.js";
 import { flagRun, registerDistill } from "./distill.js";
+import { registerDocs } from "./docs.js";
 import { registerDoctor } from "./doctor.js";
 import { registerHook } from "./hook.js";
 import { registerLifecycle } from "./lifecycle.js";
@@ -153,6 +154,7 @@ export function registerCommands(program: Command): void {
   registerReview(program);
   registerDistill(program);
   registerPolicy(program);
+  registerDocs(program);
   registerSkills(program);
   registerWorktree(program);
   registerHook(program);

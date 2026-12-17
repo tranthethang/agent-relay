@@ -11,6 +11,7 @@ Repository governance policies are committed in `.agent-relay.json` at the root 
   "smallChange": 20,
   "testCommand": "npm test",
   "worktree": { "enabled": false, "dir": "../wt" },
+  "docs": { "paths": ["docs", "specs"] },
   "strict": { "scope": false, "plan": false, "reviewIntegrity": false }
 }
 ```
@@ -24,6 +25,7 @@ Repository governance policies are committed in `.agent-relay.json` at the root 
 | `testCommand`            | `string`   | `undefined`                    | Test command executed automatically during `atry review done`.                                                  |
 | `worktree.enabled`       | `boolean`  | off when `worktree` is missing | When `true`, `run new` creates a git worktree and a branch for each run.                                        |
 | `worktree.dir`           | `string`   | `<repo>_work-tree`             | Optional and non-empty. The folder for run worktrees. A relative path resolves from the git root.               |
+| `docs.paths`             | `string[]` | omitted (not configured)       | Repo-relative doc folders or files tracked by `atry-drift`. Missing means unconfigured; `[]` means no docs.     |
 | `strict.scope`           | `boolean`  | `false`                        | Block scope warnings when `true`; otherwise report them and continue when evidence can be preserved.            |
 | `strict.plan`            | `boolean`  | `false`                        | Block plan warnings when `true`; otherwise report them and continue when evidence can be preserved.             |
 | `strict.reviewIntegrity` | `boolean`  | `false`                        | Block review-integrity warnings when `true`; otherwise report them and continue when evidence can be preserved. |
@@ -64,6 +66,13 @@ Must be `1`. Any other value fails validation with field `.agent-relay.json:sche
 
 - `enabled: true` gives each run its own worktree and branch. See Worktree Settings below.
 - `dir` is optional. It cannot be the repository root or a folder inside the repository.
+
+### `docs.paths`
+
+- Optional strict object (`{ "paths": string[] }`). Unknown keys under `docs` fail validation.
+- Each entry must be a non-empty repo-relative path. Absolute paths and `..` segments fail validation.
+- Missing `docs` means not configured (`atry-drift` asks once and calls `atry docs init`). `docs.paths: []` means no docs on purpose.
+- Presets (`lenient`, `standard`, `strict`) do not include `docs`.
 
 ### `strict.scope`
 

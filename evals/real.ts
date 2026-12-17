@@ -851,6 +851,63 @@ async function distillKnowledge(check: Check, ctx: Context): Promise<void> {
   expectExit(check, await cli(check, ctx, ["distill", "verify", run]), 0, "distill verify");
 }
 
+async function driftSync(check: Check, ctx: Context): Promise<void> {
+  await mkdir(join(ctx.repo, "docs"), { recursive: true });
+  await write(join(ctx.repo, "README.md"), "# Demo\n");
+  expectExit(check, await cli(check, ctx, ["policy", "init"]), 0, "policy init");
+  await commitAll(ctx, "init");
+
+  const srcRun = await cli(check, ctx, [
+    "run",
+    "new",
+    "--slug",
+    "src-change",
+    "--title",
+    "Source change",
+    "--json",
+  ]);
+  expectExit(check, srcRun, 0, "run new source");
+  const srcJson = parseJson(check, srcRun, "run new source");
+  const srcName = textField(check, srcJson, "name", "run new source");
+
+  const before = await cli(check, ctx, ["docs", "detect", "--json"]);
+  expectExit(check, before, 0, "docs detect before init");
+  const beforeJson = parseJson(check, before, "docs detect before init");
+  if (beforeJson.configured !== false) {
+    check.failures.push("docs detect: expected configured=false before init");
+  }
+
+  const invalid = await cli(check, ctx, ["docs", "init", "--paths", "/abs"]);
+  expectExit(check, invalid, ctx.drift ? 0 : 2, "docs init rejects absolute path");
+
+  const init = await cli(check, ctx, ["docs", "init", "--paths", "docs,README.md", "--json"]);
+  expectExit(check, init, 0, "docs init");
+
+  const after = await cli(check, ctx, ["docs", "detect", "--json"]);
+  expectExit(check, after, 0, "docs detect after init");
+  const afterJson = parseJson(check, after, "docs detect after init");
+  if (afterJson.configured !== true) {
+    check.failures.push("docs detect: expected configured=true after init");
+  }
+
+  const docsRun = await cli(check, ctx, [
+    "run",
+    "new",
+    "--slug",
+    "docs-sync",
+    "--title",
+    "Docs sync",
+    "--from",
+    srcName,
+    "--json",
+  ]);
+  expectExit(check, docsRun, 0, "run new --from run");
+  const docsRunJson = parseJson(check, docsRun, "run new --from run");
+  if (docsRunJson.from !== srcName) {
+    check.failures.push(`run new --from: expected ${srcName}, got ${String(docsRunJson.from)}`);
+  }
+}
+
 const scenarios: Scenario[] = [
   {
     name: "real-plan-gate",
@@ -892,6 +949,11 @@ const scenarios: Scenario[] = [
     summary:
       "Distill extracts source, validates knowledge items, writes manifest, and verifies it.",
     run: distillKnowledge,
+  },
+  {
+    name: "real-drift-sync",
+    summary: "Drift sync runs docs detect, docs init, and run new --from <run>.",
+    run: driftSync,
   },
 ];
 

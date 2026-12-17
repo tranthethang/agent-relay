@@ -24,27 +24,21 @@ test("lite enforces single-task scope, approve gate, acceptance format, and adap
   expect(text).toContain("atry-cross-review");
 });
 
-test("lite reads context, stops above three files, and commits before task done", () => {
+test("lite reads context and commits before task done", () => {
   expect(text).toContain(
     "2. Run `atry context <run> --json`. When it has `run.worktree`, edit files and run git in `run.worktree.path`.",
   );
-  expect(text).toContain(
-    "When there are more than three, stop and ask the user to keep lite or hand off to `atry-plan`.",
-  );
-  expect(text).toContain(
-    "On a hand-off, give the user the run ID for `atry-plan`. Do not run `atry run new` again.",
-  );
+  expect(text).not.toContain("more than three");
   expect(text).toContain(
     "Run `git status` in the tree you edited. Commit there before `atry task done`.",
   );
   const runNew = text.indexOf("Run `atry run new");
   const context = text.indexOf("Run `atry context <run> --json`");
-  const count = text.indexOf("Count the paths in `files`.");
   const planDone = text.indexOf("Run `atry plan done <run>`.");
   const commit = text.indexOf("Commit there before `atry task done`.");
   const taskDone = text.indexOf("Run `atry task done <run> T1`.");
   expect(runNew).toBeLessThan(context);
-  expect(count).toBeLessThan(planDone);
+  expect(context).toBeLessThan(planDone);
   expect(commit).toBeLessThan(taskDone);
 });
 

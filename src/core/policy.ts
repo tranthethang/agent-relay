@@ -9,6 +9,10 @@ import { gitRoot } from "./git.js";
 
 const execFileAsync = promisify(execFile);
 
+const docsPathSchema = z.string().min(1)
+  .refine((value) => !isAbsolute(value), "docs path must be repo-relative")
+  .refine((value) => !value.split(/[\\/]/).includes(".."), "docs path cannot contain ..");
+
 export const policySchema = z.object({
   schema: z.literal(1),
   requireReviews: z.array(z.enum(["self", "cross"])).min(1)
@@ -19,12 +23,19 @@ export const policySchema = z.object({
     enabled: z.boolean(),
     dir: z.string().min(1).optional(),
   }).strict().optional(),
+  docs: z.object({
+    paths: z.array(docsPathSchema),
+  }).strict().optional(),
   strict: z.object({
     scope: z.boolean().default(false),
     plan: z.boolean().default(false),
     reviewIntegrity: z.boolean().default(false),
   }).strict().default({ scope: false, plan: false, reviewIntegrity: false }),
 }).strict();
+
+export function policyDocsPaths(policy: Policy): string[] | null {
+  return policy.docs === undefined ? null : [...policy.docs.paths];
+}
 
 export type Policy = z.infer<typeof policySchema>;
 

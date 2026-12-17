@@ -10,6 +10,7 @@ import { reduceEvents } from "./reduce.js";
 import { runJsonSchema } from "./run.js";
 import {
   brainstormDirNamePattern,
+  runDirNamePattern,
   runIdSchema,
   schemaVersion,
   slugSchema,
@@ -79,7 +80,7 @@ export async function createRun(input: {
   const head = await gitHead(input.cwd);
   const settings = await worktreeSettings(input.cwd, head);
   const relayDir = await ensureRelay(input.cwd);
-  const from = input.from === undefined ? undefined : await resolveBrainstorm(relayDir, input.from);
+  const from = input.from === undefined ? undefined : await resolveFrom(relayDir, input.from);
   const { id, name, runDir } = await reserveRunDir(relayDir, ymd, slug, nowMs);
   let worktree: WorktreeRecord | undefined;
   let worktreeCreated = false;
@@ -206,21 +207,33 @@ async function reserveRunDir(
   }
 }
 
-export async function resolveBrainstorm(relayDir: string, token: string): Promise<string> {
+export async function resolveFrom(relayDir: string, token: string): Promise<string> {
   const name = basename(token);
   if (!brainstormDirNamePattern.test(name)) {
     throw new RelayError("validation", "invalid brainstorm name", "from");
   }
-  const dir = join(relayDir, "brainstorms", name);
+  const brainstormDir = join(relayDir, "brainstorms", name);
+  if (await isEntry(brainstormDir, "dir")) {
+    return `brainstorms/${name}`;
+  }
+  if (runDirNamePattern.test(name) && await isEntry(join(relayDir, name, "run.json"), "file")) {
+    return name;
+  }
+  throw new RelayError("not_found", "brainstorm not found", "from");
+}
+
+export async function resolveBrainstorm(relayDir: string, token: string): Promise<string> {
+  return resolveFrom(relayDir, token);
+}
+
+async function isEntry(target: string, kind: "dir" | "file"): Promise<boolean> {
   try {
-    const info = await stat(dir);
-    if (!info.isDirectory()) throw new RelayError("not_found", "brainstorm not found", "from");
+    const info = await stat(target);
+    return kind === "dir" ? info.isDirectory() : info.isFile();
   } catch (error) {
-    if (error instanceof RelayError) throw error;
-    if (isEnoent(error)) throw new RelayError("not_found", "brainstorm not found", "from");
+    if (isEnoent(error)) return false;
     throw error;
   }
-  return `brainstorms/${name}`;
 }
 
 function requireMatch<T extends string>(
