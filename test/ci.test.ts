@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
-test("CI runs check, build, and test on ubuntu, macos, and windows", () => {
+test("CI runs check, build, and coverage tests on ubuntu", () => {
   const yaml = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
-  expect(yaml).toContain("os: [ubuntu-latest, macos-latest, windows-latest]");
+  expect(yaml).toContain("runs-on: ubuntu-latest");
+  expect(yaml).not.toMatch(/windows-latest|macos-latest/);
+  expect(yaml).toContain("cancel-in-progress: true");
   expect(yaml).toContain("npm run check");
   expect(yaml).toContain("npm run build");
-  expect(yaml).toContain("npm test");
+  expect(yaml).toContain("npm run coverage:report");
 });
 
 const modelYaml = () =>
@@ -49,7 +51,7 @@ test("the model eval workflow pins the agent CLIs and uploads the report", () =>
 });
 
 test("ci.yml and the release workflow do not run the model evals", () => {
-  for (const name of ["ci.yml", "release.yml", "codecov.yml"]) {
+  for (const name of ["ci.yml", "release.yml"]) {
     const yaml = readFileSync(new URL(`../.github/workflows/${name}`, import.meta.url), "utf8");
     expect(yaml).not.toContain("evals:model");
   }
