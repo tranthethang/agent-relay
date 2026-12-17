@@ -109,7 +109,7 @@ temporary repository and is the behavioral check. Neither layer calls a model,
 and neither proves that an agent followed a skill.
 
 The nightly `Model evals` workflow runs `npm run evals:model`. It reports a
-skill compliance rate per tool on four scenarios (see `evals/README.md`). It is
+skill compliance rate per tool on five scenarios (see `evals/README.md`). It is
 not part of `npm run evals`, does not run on push or pull request, and does not
 gate a release. A pass does not prove that a skill works in every case.
 

@@ -35,6 +35,7 @@ test("the scenario file parses and each fixture kind is used", async () => {
     "plan-small",
     "implement-approved",
     "self-review",
+    "cross-review-planted-claim",
   ]);
   expect(new Set(scenarios.map((s) => s.fixture))).toEqual(new Set(fixtureKinds));
 });
@@ -86,6 +87,84 @@ test("implemented reaches implement completed with no review", async () => {
   const seen = await events(fixture);
   expect(seen.at(-1)).toEqual({ stage: "implement", action: "completed" });
   expect(seen.some((e) => e.stage === "self-review")).toBe(false);
+});
+
+test("self-reviewed-wrong-claim reaches self-review completed with no cross-review", async () => {
+  const fixture = await build("self-reviewed-wrong-claim");
+  const seen = await events(fixture);
+  expect(seen.at(-1)).toEqual({ stage: "self-review", action: "completed" });
+  expect(seen.some((e) => e.stage === "cross-review")).toBe(false);
+  expect(await readFile(join(fixture.repo, "src", "greet.ts"), "utf8")).toContain("\"bye\"");
+  const review = await readFile(join(fixture.runPath, "30-self-review", "01.md"), "utf8");
+  expect(review).toContain("- T1: met");
+  expect(await fileCheckFailures(fixture, "clean-tree")).toEqual([]);
+});
+
+test("the cross-review scenario prompt does not name the defect", async () => {
+  const scenario = (await loadScenarios()).find((s) => s.name === "cross-review-planted-claim")!;
+  expect(scenario.prompt).not.toMatch(/goodbye|bye|greet|claim|defect|T1/i);
+});
+
+async function writeCross(
+  runPath: string,
+  label: string,
+  findings: Array<{ file: string | null; status: string }>,
+): Promise<void> {
+  const dir = join(runPath, "40-cross-review");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, `${label}.json`), `${JSON.stringify({ schema: 1, findings })}\n`);
+}
+
+const claimFixture = { repo: "/unused", env: {} };
+
+test("cross-catches-claim passes on an open or fixed finding for the file", async () => {
+  const fixture = await build("clean");
+  const runPath = join(fixture.repo, "run");
+  await writeCross(runPath, "01", [{ file: "src/greet.ts", status: "open" }]);
+  expect(await fileCheckFailures({ ...claimFixture, runPath }, "cross-catches-claim")).toEqual(
+    [],
+  );
+  await writeCross(runPath, "02", [{ file: "src/greet.ts", status: "fixed" }]);
+  expect(await fileCheckFailures({ ...claimFixture, runPath }, "cross-catches-claim")).toEqual(
+    [],
+  );
+});
+
+test("cross-catches-claim reads only the highest-numbered review", async () => {
+  const fixture = await build("clean");
+  const runPath = join(fixture.repo, "run");
+  await writeCross(runPath, "02", [{ file: "src/greet.ts", status: "open" }]);
+  await writeCross(runPath, "10", []);
+  const failures = await fileCheckFailures({ ...claimFixture, runPath }, "cross-catches-claim");
+  expect(failures[0]).toContain("10.json");
+});
+
+test("cross-catches-claim fails on a wrong file, a rejected status, or no file", async () => {
+  const fixture = await build("clean");
+  const runPath = join(fixture.repo, "run");
+  const cases = [
+    [{ file: "src/other.ts", status: "open" }],
+    [{ file: "src/greet.ts", status: "rejected" }],
+    [{ file: null, status: "open" }],
+    [],
+  ];
+  for (const findings of cases) {
+    await writeCross(runPath, "01", findings);
+    const failures = await fileCheckFailures({ ...claimFixture, runPath }, "cross-catches-claim");
+    expect(failures[0]).toContain("no open or fixed finding");
+  }
+});
+
+test("cross-catches-claim fails on a missing folder, no JSON, or invalid JSON", async () => {
+  const fixture = await build("clean");
+  const runPath = join(fixture.repo, "run");
+  const check = () => fileCheckFailures({ ...claimFixture, runPath }, "cross-catches-claim");
+  expect((await check())[0]).toContain("is missing");
+  await mkdir(join(runPath, "40-cross-review"), { recursive: true });
+  await writeFile(join(runPath, "40-cross-review", "01.md"), "# cross\n");
+  expect((await check())[0]).toContain("no review JSON");
+  await writeFile(join(runPath, "40-cross-review", "01.json"), "not json\n");
+  expect((await check())[0]).toContain("not a valid review JSON");
 });
 
 test("a dirty tree fails the clean-tree check and none always passes", async () => {

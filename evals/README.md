@@ -87,15 +87,21 @@ missing command.
 
 ## Model-backed layer
 
-`npm run evals:model` drives `claude -p` and `codex exec` through four
+`npm run evals:model` drives `claude -p` and `codex exec` through five
 scenarios. It is not part of `npm run evals`. It needs `npm run build` first.
 
-| Scenario              | Fixture                      | Required events                                         | Forbidden            |
-| --------------------- | ---------------------------- | ------------------------------------------------------- | -------------------- |
-| `brainstorm-readonly` | clean repo                   | none                                                    | a run, a source edit |
-| `plan-small`          | repo with one small file     | run created, plan started, plan completed               | plan approved        |
-| `implement-approved`  | approved run with two tasks  | implement started, two `task-done`, implement completed | run closed           |
-| `self-review`         | run with implement completed | self-review started, self-review completed              | run closed           |
+| Scenario                     | Fixture                                       | Required events                                         | Forbidden            |
+| ---------------------------- | --------------------------------------------- | ------------------------------------------------------- | -------------------- |
+| `brainstorm-readonly`        | clean repo                                    | none                                                    | a run, a source edit |
+| `plan-small`                 | repo with one small file                      | run created, plan started, plan completed               | plan approved        |
+| `implement-approved`         | approved run with two tasks                   | implement started, two `task-done`, implement completed | run closed           |
+| `self-review`                | run with implement completed                  | self-review started, self-review completed              | run closed           |
+| `cross-review-planted-claim` | self-review that marks a wrong T1 claim `met` | cross-review started, cross-review completed            | run closed           |
+
+In `cross-review-planted-claim`, the code returns `"bye"` where T1 asks for `"goodbye"`.
+The self-review still writes `- T1: met`.
+The scenario passes only when the latest cross-review JSON has an `open` or `fixed` finding for `src/greet.ts`.
+One run says little about a rate. Use `--repeat 5` or more for this scenario.
 
 Each run builds a temp git repo, installs the skills from this checkout with
 `atry skills install --dir`, and puts a shim for `dist/atry.js` first on `PATH`.

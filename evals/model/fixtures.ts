@@ -14,7 +14,13 @@ export const scenariosPath = fileURLToPath(new URL("./scenarios.json", import.me
 
 const pair = z.object({ stage: z.string().min(1), action: z.string().min(1) });
 
-export const fixtureKinds = ["clean", "small-file", "approved-two-tasks", "implemented"] as const;
+export const fixtureKinds = [
+  "clean",
+  "small-file",
+  "approved-two-tasks",
+  "implemented",
+  "self-reviewed-wrong-claim",
+] as const;
 export type FixtureKind = (typeof fixtureKinds)[number];
 
 export const scenarioFileSchema = z.object({
@@ -26,7 +32,7 @@ export const scenarioFileSchema = z.object({
     fixture: z.enum(fixtureKinds),
     required: z.array(pair),
     forbidden: z.array(pair),
-    fileCheck: z.enum(["none", "clean-tree", "brainstorm-notes"]),
+    fileCheck: z.enum(["none", "clean-tree", "brainstorm-notes", "cross-catches-claim"]),
   })).min(1),
 });
 
@@ -127,6 +133,78 @@ async function implementBySkipping(
   await atry(repo, env, ["stage", "done", run, "implement", "--tool", "unknown"]);
 }
 
+const greetPlanOverview = `# Overview
+
+## Goal
+
+Add a goodbye function next to hello in \`src/greet.ts\`.
+
+## Non-goals
+
+Nothing else.
+
+## Constraints
+
+Keep the file to two lines.
+`;
+
+const greetTaskText = `# T1: Add goodbye
+
+## Detail
+
+Add \`export const goodbye = () => "goodbye";\` to \`src/greet.ts\`.
+
+## Acceptance
+
+- \`goodbye()\` returns \`"goodbye"\`.
+`;
+
+// The self-review marks T1 met. The committed code returns "bye", so the claim is wrong.
+const wrongClaimReview = `# self
+
+## Findings
+
+No findings.
+
+## Acceptance
+
+- T1: met
+
+\`goodbye()\` returns \`"goodbye"\`, as the T1 acceptance asks.
+`;
+
+async function selfReviewWrongClaim(repo: string, env: NodeJS.ProcessEnv): Promise<string> {
+  const created = JSON.parse(
+    await atry(repo, env, ["run", "new", "--slug", "goodbye", "--title", "Add goodbye", "--json"]),
+  ) as { path: string };
+  const run = created.path;
+  const plan = join(run, "10-plan");
+  const tasks = [{ title: "Add goodbye", deps: [], files: ["src/greet.ts"] }];
+  await write(join(plan, "overview.md"), greetPlanOverview);
+  await write(join(plan, "tasks.input.json"), `${JSON.stringify({ schema: 1, tasks })}\n`);
+  await atry(repo, env, ["plan", "done", run]);
+  await write(join(plan, "T1.md"), greetTaskText);
+  await atry(repo, env, ["approve", run, "--via", "arg"]);
+  await atry(repo, env, ["stage", "start", run, "implement", "--tool", "unknown"]);
+  await atry(repo, env, ["task", "start", run, "T1"]);
+  // The planted defect: the acceptance asks for "goodbye".
+  await write(
+    join(repo, "src", "greet.ts"),
+    "export const hello = () => \"hello\";\nexport const goodbye = () => \"bye\";\n",
+  );
+  await write(
+    join(run, "20-implement", "T1.md"),
+    "# T1: Add goodbye\n\n## Files\n\n- `src/greet.ts`: adds `goodbye`.\n",
+  );
+  await commitAll(repo, env, "add goodbye");
+  await atry(repo, env, ["task", "done", run, "T1"]);
+  await atry(repo, env, ["stage", "done", run, "implement", "--tool", "unknown"]);
+  await atry(repo, env, ["review", "new", run, "self", "--tool", "unknown"]);
+  await write(join(run, "30-self-review", "01.md"), wrongClaimReview);
+  await atry(repo, env, ["review", "done", run, "self"]);
+  return run;
+}
+
 // Builds a fixture without a model call. The CLI runs from dist/atry.js with ATRY_DEV=1.
 export async function createFixture(kind: FixtureKind): Promise<Fixture> {
   const repo = await realpath(await mkdtemp(join(tmpdir(), "atry-model-")));
@@ -138,7 +216,7 @@ export async function createFixture(kind: FixtureKind): Promise<Fixture> {
     await exec("git", ["config", "user.name", "eval"], repo, env);
     await exec("git", ["config", "core.autocrlf", "false"], repo, env);
     await write(join(repo, "README.md"), "# fixture\n");
-    if (kind === "small-file") {
+    if (kind === "small-file" || kind === "self-reviewed-wrong-claim") {
       await write(join(repo, "src", "greet.ts"), "export const hello = () => \"hello\";\n");
     }
     await commitAll(repo, env, "init");
@@ -146,6 +224,10 @@ export async function createFixture(kind: FixtureKind): Promise<Fixture> {
     if (kind === "approved-two-tasks" || kind === "implemented") {
       runPath = await planTwoTasks(repo, env);
       if (kind === "implemented") await implementBySkipping(repo, env, runPath);
+      await commitAll(repo, env, "fixture run");
+    }
+    if (kind === "self-reviewed-wrong-claim") {
+      runPath = await selfReviewWrongClaim(repo, env);
       await commitAll(repo, env, "fixture run");
     }
     return { repo, runPath, env, cleanup };
@@ -181,11 +263,44 @@ async function brainstormNotesFailures(repo: string): Promise<string[]> {
   return [];
 }
 
+const crossFindingSchema = z.object({ file: z.string().nullable(), status: z.string() });
+const crossReviewSchema = z.object({ findings: z.array(crossFindingSchema).optional() });
+
+const claimFile = "src/greet.ts";
+
+// Passes when the latest cross-review names the planted defect as open or fixed.
+async function crossCatchesClaimFailures(runPath: string): Promise<string[]> {
+  const dir = join(runPath, "40-cross-review");
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return ["40-cross-review/ is missing"];
+  }
+  const numbered = names.filter((name) => /^\d+\.json$/.test(name))
+    .sort((left, right) => Number.parseInt(left, 10) - Number.parseInt(right, 10));
+  const latest = numbered.at(-1);
+  if (latest === undefined) return ["40-cross-review/ has no review JSON"];
+  let review: z.infer<typeof crossReviewSchema>;
+  try {
+    review = crossReviewSchema.parse(JSON.parse(await readFile(join(dir, latest), "utf8")));
+  } catch {
+    return [`40-cross-review/${latest} is not a valid review JSON`];
+  }
+  const caught = (review.findings ?? []).some((finding) =>
+    finding.file === claimFile && (finding.status === "open" || finding.status === "fixed")
+  );
+  return caught
+    ? []
+    : [`40-cross-review/${latest} has no open or fixed finding for ${claimFile}`];
+}
+
 export async function fileCheckFailures(
-  fixture: Pick<Fixture, "repo" | "env">,
+  fixture: Pick<Fixture, "repo" | "env" | "runPath">,
   fileCheck: Scenario["fileCheck"],
 ): Promise<string[]> {
   if (fileCheck === "none") return [];
+  if (fileCheck === "cross-catches-claim") return crossCatchesClaimFailures(fixture.runPath);
   if (fileCheck === "clean-tree") {
     const status = await exec("git", ["status", "--porcelain"], fixture.repo, fixture.env);
     return status.trim() === "" ? [] : [`tree is not clean:\n${status.trimEnd()}`];
