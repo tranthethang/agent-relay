@@ -56,7 +56,13 @@ test("each action carries a kind, args, and its requirement flags", () => {
     args: { run: id, review: "cross" },
     requiresModel: true,
   });
-  expect(cross?.read.length).toBeGreaterThan(0);
+  expect(cross?.read).toEqual(["10-plan/overview.md", "20-implement/"]);
+  expect(cross?.read).not.toContain("30-self-review/");
+
+  const crossDone = explainNext(`atry review done ${id} cross`).actions[0];
+  expect(crossDone).toMatchObject({ kind: "review-done", args: { run: id, review: "cross" } });
+  expect(crossDone?.read).toEqual(["10-plan/overview.md", "20-implement/"]);
+  expect(crossDone?.read).not.toContain("30-self-review/");
 
   const selfDone = explainNext(`atry review done ${id} self`).actions[0];
   expect(selfDone).toMatchObject({ kind: "review-done", args: { run: id, review: "self" } });
@@ -71,11 +77,12 @@ test("each action carries a kind, args, and its requirement flags", () => {
 
   const close = explainNext(`atry close ${id} --preview`).actions[0];
   expect(close).toMatchObject({ kind: "close", args: { run: id } });
-  expect(close?.read.length).toBeGreaterThan(0);
+  expect(close?.read).toContain("30-self-review/");
 
   const decide = explainNext(`atry review decide ${id} Q1 a`).actions[0];
   expect(decide?.kind).toBe("decide");
   expect(decide?.needsHuman).toBe(true);
+  expect(decide?.read).toEqual(["30-self-review/", "40-cross-review/"]);
 
   const list = explainNext(`atry list ${id}`).actions[0];
   expect(list).toMatchObject({ kind: "none", args: { run: id } });
