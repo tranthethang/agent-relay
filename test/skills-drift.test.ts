@@ -51,3 +51,14 @@ test("drift stays within the skill token budget", () => {
   const approxTokens = Math.round((text.length + writing.length + conventions.length) / 4);
   expect(approxTokens).toBeLessThan(scenarios.maxTokens);
 });
+
+test("drift clarifies write exceptions and verifies cross-review completion", () => {
+  const rules = /^## Rules[\s\S]*?(?=^## Sync)/m.exec(text)?.[0] ?? "";
+  expect(rules).toContain("Two exceptions apply:");
+  expect(rules).toContain("`atry docs init` writes `.agent-relay.json`");
+  expect(rules).toContain("Step 10 also skips re-confirmation");
+  expect(rules).toContain("`approve` still gates edits");
+  const sync = /^## Sync[\s\S]*?(?=^## Citations)/m.exec(text)?.[0] ?? "";
+  expect(sync).toContain("When `reviews.cross` is not completed, stop and tell the developer to finish `atry-cross-review` first.");
+  expect(sync.indexOf("reviews.cross")).toBeLessThan(sync.indexOf("Inspect the git diff"));
+});
