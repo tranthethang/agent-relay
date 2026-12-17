@@ -86,12 +86,24 @@ atry doctor
 `atry doctor` checks Node, git, the CLI version, the installed skills, and
 `PATH`. Each line should end in `ok`.
 
-Other ways to install the skills:
+To install into any skill directory, run `atry skills install --dir <path>`.
 
-- Into any skill directory: `atry skills install --dir <path>`.
-- Without the npm CLI: `npx skills add tranthethang/agent-relay -g --copy`.
-  Add `-a <agent>` to target one agent, for example `-a antigravity`. The
-  skills still call `atry`, so install the CLI as well.
+The skill bundles follow the standard Agent Skills format (`SKILL.md` and
+`references/`), so you can also install them with `npx`. To install them
+globally:
+
+```bash
+npx skills add tranthethang/agent-relay -g --copy
+```
+
+To install them for one agent only, pass `-a <agent>`. For example, for
+Antigravity:
+
+```bash
+npx skills add tranthethang/agent-relay -g --copy -a antigravity
+```
+
+The skills call `atry`, so install the CLI with npm as well.
 
 Upgrades, stale bundles, and dev builds are in
 [installer.md](specs/90-maintainer/10-install/installer.md).
