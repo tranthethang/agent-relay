@@ -5,7 +5,7 @@ import { assertNoShellSnippet, preflightBody, requiredVersion, skillText } from 
 const text = skillText("atry-distill");
 
 test("distill exports the manifest, extracts knowledge, and does not close the run", () => {
-  expect(text).toContain(`requires-atry: ">=${requiredVersion()}"`);
+  expect(text).toContain(`metadata:\n  requires-atry: ">=${requiredVersion()}"`);
   expect(text).toContain(preflightBody());
   expect(text).toContain("references/writing.md");
   expect(text).toContain("references/templates.md");

@@ -5,7 +5,7 @@ import { assertNoShellSnippet, preflightBody, requiredVersion, skillText } from 
 const text = skillText("atry-lite");
 
 test("lite includes synced preflight and required version", () => {
-  expect(text).toContain(`requires-atry: ">=${requiredVersion()}"`);
+  expect(text).toContain(`metadata:\n  requires-atry: ">=${requiredVersion()}"`);
   expect(text).toContain(preflightBody());
   expect(assertNoShellSnippet(text)).toBeUndefined();
 });

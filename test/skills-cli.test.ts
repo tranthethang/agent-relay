@@ -142,7 +142,10 @@ test("a higher requires-atry floor makes status exit 1 and print the exact insta
     expect((await install(dir)).code).toBe(0);
     const skill = join(dir, "atry-plan", "SKILL.md");
     const text = await readFile(skill, "utf8");
-    await writeFile(skill, text.replace(/^requires-atry: .*$/m, "requires-atry: \">=99.1.0\""));
+    await writeFile(
+      skill,
+      text.replace(/^(\s*)requires-atry: .*$/m, "$1requires-atry: \">=99.1.0\""),
+    );
     const result = await runCli(["skills", "status", "--dir", dir], dir);
     expect(result.code).toBe(1);
     expect(result.stdout).toContain("atry-plan: mismatch");
@@ -156,7 +159,10 @@ test("status reports stale for old content and for a changed reference file", as
     expect((await install(dir)).code).toBe(0);
     const skill = join(dir, "atry-plan", "SKILL.md");
     const original = await readFile(skill, "utf8");
-    await writeFile(skill, original.replace(/^requires-atry: .*$/m, "requires-atry: \">=0.1.0\""));
+    await writeFile(
+      skill,
+      original.replace(/^(\s*)requires-atry: .*$/m, "$1requires-atry: \">=0.1.0\""),
+    );
     const old = await runCli(["skills", "status", "--dir", dir], dir);
     expect(old.code).toBe(1);
     expect(old.stdout).toContain("atry-plan: stale");
@@ -243,7 +249,7 @@ test("skill helpers cover an empty bundle, a missing floor, and each directory c
     await mkdir(join(source, "atry-plan"), { recursive: true });
     await writeFile(
       join(source, "atry-plan", "SKILL.md"),
-      "name: atry-plan\nrequires-atry: \">=0.1.0\"\n",
+      "---\nname: atry-plan\nmetadata:\n  requires-atry: \">=0.1.0\"\n---\n",
     );
     await mkdir(join(dir, "empty"), { recursive: true });
     expect(() => bundledSkillNames(join(dir, "empty"))).toThrow("bundled skills are missing");
@@ -260,7 +266,7 @@ test("skill helpers cover an empty bundle, a missing floor, and each directory c
     expect(bundleHash(join(source, "atry-plan"))).not.toBe(before);
     const bare = join(dir, "bare");
     await mkdir(join(bare, "atry-plan"), { recursive: true });
-    await writeFile(join(bare, "atry-plan", "SKILL.md"), "name: atry-plan\n");
+    await writeFile(join(bare, "atry-plan", "SKILL.md"), "---\nname: atry-plan\n---\n");
     const mismatch = statusSkills({ dir: bare, root: source, installed: "1.2.3-dev" });
     expect(mismatch.ok).toBe(false);
     expect(skillsStatusText(mismatch)).toContain("install:");
@@ -288,7 +294,7 @@ test("direct skill helpers handle valid, malformed, and pre-release version floo
     const source = join(dir, "source");
     const skill = join(source, "atry-plan", "SKILL.md");
     await mkdir(join(source, "atry-plan"), { recursive: true });
-    await writeFile(skill, "name: atry-plan\nrequires-atry: \">=1.2.0\"\n");
+    await writeFile(skill, "---\nname: atry-plan\nmetadata:\n  requires-atry: \">=1.2.0\"\n---\n");
     expect(parseSkillTool(" cursor ")).toBe("cursor");
     expect(() => parseSkillTool("unknown")).toThrow("unknown tool");
     const installed = installSkills({ tool: "cursor", dir: join(dir, "installed"), root: source });
@@ -300,12 +306,57 @@ test("direct skill helpers handle valid, malformed, and pre-release version floo
     );
 
     const copied = join(installed.dir, "atry-plan", "SKILL.md");
-    await writeFile(copied, "name: atry-plan\nrequires-atry: \"not-a-range\"\n");
+    await writeFile(
+      copied,
+      "---\nname: atry-plan\nmetadata:\n  requires-atry: \"not-a-range\"\n---\n",
+    );
     const malformed = statusSkills({ dir: installed.dir, root: source, installed: "1.2.1" });
     expect(malformed.dirs[0]?.bundles[0]?.status).toBe("mismatch");
     expect(skillsStatusText(malformed)).toContain("(not-a-range)");
-    await writeFile(copied, "name: atry-plan\nrequires-atry: \">=1.2.0\"\n");
+    await writeFile(copied, "---\nname: atry-plan\nmetadata:\n  requires-atry: \">=1.2.0\"\n---\n");
     expect(statusSkills({ dir: installed.dir, root: source, installed: "1.2.1" }).ok).toBe(true);
+  });
+});
+
+test("requiredRange reads metadata.requires-atry, falls back to top-level, and ignores body text", async () => {
+  await withDir(async (dir) => {
+    const source = join(dir, "source");
+    const installed = join(dir, "installed");
+    await mkdir(join(source, "atry-plan"), { recursive: true });
+    await mkdir(join(installed, "atry-plan"), { recursive: true });
+
+    const sourceSkill = join(source, "atry-plan", "SKILL.md");
+    const installedSkill = join(installed, "atry-plan", "SKILL.md");
+
+    // Legacy top-level requires-atry fallback
+    await writeFile(sourceSkill, "---\nname: atry-plan\nrequires-atry: \">=1.2.0\"\n---\n");
+    await writeFile(installedSkill, "---\nname: atry-plan\nrequires-atry: \">=1.2.0\"\n---\n");
+    const legacy = statusSkills({ dir: installed, root: source, installed: "1.2.1" });
+    expect(legacy.ok).toBe(true);
+    expect(legacy.dirs[0]?.bundles[0]?.required).toBe(">=1.2.0");
+
+    // metadata.requires-atry takes precedence over top-level requires-atry
+    await writeFile(
+      installedSkill,
+      "---\nname: atry-plan\nrequires-atry: \">=99.0.0\"\nmetadata:\n  author: relay\n  requires-atry: \">=1.2.0\"\nlicense: MIT\n  requires-atry: \">=99.0.0\"\n---\n",
+    );
+    const precedence = statusSkills({ dir: installed, root: source, installed: "1.2.1" });
+    expect(precedence.dirs[0]?.bundles[0]?.status).toBe("stale");
+    expect(precedence.dirs[0]?.bundles[0]?.required).toBe(">=1.2.0");
+
+    // Body text cannot spoof requires-atry when front matter is missing or omits it
+    await writeFile(
+      installedSkill,
+      "---\nname: atry-plan\n# comment\n---\n\nmetadata:\n  requires-atry: \">=1.2.0\"\n",
+    );
+    const missingInFrontMatter = statusSkills({ dir: installed, root: source, installed: "1.2.1" });
+    expect(missingInFrontMatter.dirs[0]?.bundles[0]?.status).toBe("mismatch");
+    expect(missingInFrontMatter.dirs[0]?.bundles[0]?.required).toBeUndefined();
+
+    await writeFile(installedSkill, "metadata:\n  requires-atry: \">=1.2.0\"\n");
+    const noFrontMatter = statusSkills({ dir: installed, root: source, installed: "1.2.1" });
+    expect(noFrontMatter.dirs[0]?.bundles[0]?.status).toBe("mismatch");
+    expect(noFrontMatter.dirs[0]?.bundles[0]?.required).toBeUndefined();
   });
 });
 

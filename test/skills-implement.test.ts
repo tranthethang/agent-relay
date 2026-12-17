@@ -4,7 +4,7 @@ import { assertNoShellSnippet, preflightBody, requiredVersion, skillText } from 
 const text = skillText("atry-implement");
 
 test("implement asks before approve and uses task verbs", () => {
-  expect(text).toContain(`requires-atry: ">=${requiredVersion()}"`);
+  expect(text).toContain(`metadata:\n  requires-atry: ">=${requiredVersion()}"`);
   expect(text).toContain(preflightBody());
   expect(text).toContain("atry next <run> --json");
   expect(text).toContain("`decision.onYes`");

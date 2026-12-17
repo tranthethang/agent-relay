@@ -27,7 +27,7 @@ graph TD
 `skillMinimumVersion` in `scripts/maint/next-version.ts` is the only place that holds the skill CLI floor.
 `npm run sync` writes it into three targets:
 
-- The `requires-atry` line in each of the nine `skills/*/SKILL.md` files.
+- The `metadata.requires-atry` line in each of the nine `skills/*/SKILL.md` files. `atry skills status` reads `metadata.requires-atry` first and falls back to top-level `requires-atry` for older installed bundles.
 - The `atry preflight --requires` line in `.github/actions/smoke/action.yml`.
 - Each floor string and each `installed` value in `evals/scenarios.json`.
 

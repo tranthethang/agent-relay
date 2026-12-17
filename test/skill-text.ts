@@ -38,9 +38,21 @@ const skillNames = [
 ] as const;
 
 export function requiresAtryValue(text: string): string {
-  const match = /^requires-atry:\s*"([^"]+)"$/m.exec(text);
-  if (match?.[1] === undefined) throw new Error("requires-atry missing");
-  return match[1];
+  const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)?.[1];
+  if (frontMatter === undefined) throw new Error("requires-atry missing");
+  let inMetadata = false;
+  for (const line of frontMatter.split(/\r?\n/)) {
+    if (line.trim() === "" || line.trimStart().startsWith("#")) continue;
+    if (/^[^\s]/.test(line)) {
+      inMetadata = /^metadata:\s*(?:#.*)?$/.test(line);
+      continue;
+    }
+    if (inMetadata) {
+      const match = /^\s+requires-atry:\s*"([^"]+)"/.exec(line);
+      if (match?.[1] !== undefined) return match[1];
+    }
+  }
+  throw new Error("requires-atry missing");
 }
 
 export function sharedRequires(texts: readonly string[]): string {

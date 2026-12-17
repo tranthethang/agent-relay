@@ -9,7 +9,7 @@ const lenses = readFileSync(
 );
 
 test("brainstorm stays read-only until the user allows notes", () => {
-  expect(text).toContain(`requires-atry: ">=${requiredVersion()}"`);
+  expect(text).toContain(`metadata:\n  requires-atry: ">=${requiredVersion()}"`);
   expect(text).toContain(preflightBody());
   expect(text).toContain("atry brainstorm new --slug <slug>");
   expect(text).toContain("atry brainstorm done <dir>");

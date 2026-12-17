@@ -1,7 +1,8 @@
 ---
 name: atry-cross-review
 description: "Give an independent review of an agent-relay change. Use this when a self review is done and the user wants a second review of the run. Do not use it to implement the change, to skip the self review, or to close the run without a decision."
-requires-atry: ">=0.12.3"
+metadata:
+  requires-atry: ">=0.12.3"
 ---
 
 # Cross-Review
@@ -18,7 +19,7 @@ This stage reviews the plan, the implement files, and the latest self-review. It
 <!-- BEGIN PREFLIGHT -->
 
 Run `atry preflight --requires "<requires-atry>"` before any other command in this skill.
-Copy the `requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
+Copy the `metadata.requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.

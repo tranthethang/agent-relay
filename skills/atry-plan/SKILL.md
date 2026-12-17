@@ -1,7 +1,8 @@
 ---
 name: atry-plan
 description: "Write an agent-relay plan for a run before any implement work. Use this when the user asks to plan a change, to split that work into tasks, or to record the plan. Do not use it to implement those tasks, to review the code, or to edit product files before approval."
-requires-atry: ">=0.12.3"
+metadata:
+  requires-atry: ">=0.12.3"
 ---
 
 # Plan
@@ -19,7 +20,7 @@ Show that list, ask the developer to confirm, and add confirmed paths to task `f
 <!-- BEGIN PREFLIGHT -->
 
 Run `atry preflight --requires "<requires-atry>"` before any other command in this skill.
-Copy the `requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
+Copy the `metadata.requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.

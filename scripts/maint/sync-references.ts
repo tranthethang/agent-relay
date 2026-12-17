@@ -337,7 +337,7 @@ function floorTargets(root: string, dirs: readonly string[], floor: string) {
   const range = `>=${floor}`;
   const targets: { file: string; rewrite: (text: string) => string }[] = dirs.map((dir) => ({
     file: join(dir, "SKILL.md"),
-    rewrite: (text) => text.replace(/^requires-atry: ".*"$/m, `requires-atry: "${range}"`),
+    rewrite: (text) => text.replace(/^([ \t]+requires-atry:\s*)"[^"]*"/m, `$1"${range}"`),
   }));
   targets.push(
     {

@@ -4,7 +4,7 @@ import { assertNoShellSnippet, preflightBody, requiredVersion, skillText } from 
 const text = skillText("atry-plan");
 
 test("plan uses run new, plan new, and plan done", () => {
-  expect(text).toContain(`requires-atry: ">=${requiredVersion()}"`);
+  expect(text).toContain(`metadata:\n  requires-atry: ">=${requiredVersion()}"`);
   expect(text).toContain(preflightBody());
   expect(text).toContain("atry run new --slug <slug> --title <title>");
   expect(text).toContain("atry plan new <run>");
