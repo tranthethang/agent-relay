@@ -338,11 +338,20 @@ test("requiredRange reads metadata.requires-atry, falls back to top-level, and i
     // metadata.requires-atry takes precedence over top-level requires-atry
     await writeFile(
       installedSkill,
-      "---\nname: atry-plan\nrequires-atry: \">=99.0.0\"\nmetadata:\n  author: relay\n  requires-atry: \">=1.2.0\"\nlicense: MIT\n  requires-atry: \">=99.0.0\"\n---\n",
+      "---\nname: atry-plan\nrequires-atry: \">=99.0.0\"\nmetadata:\n  author: relay\n  requires-atry: \">=1.2.0\"\n---\n",
     );
     const precedence = statusSkills({ dir: installed, root: source, installed: "1.2.1" });
     expect(precedence.dirs[0]?.bundles[0]?.status).toBe("stale");
     expect(precedence.dirs[0]?.bundles[0]?.required).toBe(">=1.2.0");
+
+    // Indented requires-atry under a non-metadata key after metadata ends is ignored
+    await writeFile(
+      installedSkill,
+      "---\nname: atry-plan\nmetadata:\n  author: relay\nlicense: MIT\n  requires-atry: \">=1.2.0\"\n---\n",
+    );
+    const nonMetadata = statusSkills({ dir: installed, root: source, installed: "1.2.1" });
+    expect(nonMetadata.dirs[0]?.bundles[0]?.status).toBe("mismatch");
+    expect(nonMetadata.dirs[0]?.bundles[0]?.required).toBeUndefined();
 
     // Body text cannot spoof requires-atry when front matter is missing or omits it
     await writeFile(
