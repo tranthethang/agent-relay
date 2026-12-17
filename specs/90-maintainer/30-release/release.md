@@ -21,7 +21,7 @@ The workflow refuses when `Z` would pass `99`. It refuses when the new version i
 
 Open the Actions tab. Run [`.github/workflows/release.yml`](../../../.github/workflows/release.yml) on `main`. Leave `major` false unless `X` must rise.
 
-The job installs dependencies first, because the version script imports `src/core/error.ts`, which imports `zod`. It sets `TZ=Asia/Ho_Chi_Minh` and computes the version with `scripts/maint/next-version.ts`. It checks `requires-atry` against that version. It runs `npm test` first, because the tests expect the dev build and `package.json` at `0.0.0`. It then sets `npm version <v> --no-git-tag-version` before the build, so the bundle and `dist/package.json` hold the release version. It checks format and types, builds, and inspects the tarball. It packs the tarball, installs it into a temporary prefix, and runs the smoke checks in [`.github/actions/smoke/action.yml`](../../../.github/actions/smoke/action.yml) against it. A failure there pushes no tag and publishes nothing. It then pushes tag `v<v>` and publishes. It does not commit to the repo.
+The job installs dependencies first, because the version script imports `src/core/error.ts`, which imports `zod`. It sets `TZ=Asia/Ho_Chi_Minh` and computes the version with `scripts/maint/next-version.ts`. It checks `metadata.requires-atry` against that version. It runs `npm test` first, because the tests expect the dev build and `package.json` at `0.0.0`. It then sets `npm version <v> --no-git-tag-version` before the build, so the bundle and `dist/package.json` hold the release version. It checks format and types, builds, and inspects the tarball. It packs the tarball, installs it into a temporary prefix, and runs the smoke checks in [`.github/actions/smoke/action.yml`](../../../.github/actions/smoke/action.yml) against it. A failure there pushes no tag and publishes nothing. It then pushes tag `v<v>` and publishes. It does not commit to the repo.
 
 npm does not let a published version be replaced. The pre-publish smoke is the gate that keeps a broken build off the registry; the later `smoke` job checks only what the registry serves.
 
@@ -40,7 +40,7 @@ Record these before you call a release done:
 
 The P1 and P2 runs closed with warnings. Those warnings are historical. Do not use them as release evidence, and do not treat the fake 9/9 result as proof of behavior.
 
-A release does not bump `requires-atry`. A skill change that needs a newer CLI bumps it. The shared value lives in `scripts/maint/next-version.ts` as `skillMinimumVersion`; the tests refuse a skill whose `requires-atry` is a different range. The workflow refuses when `requires-atry` is higher than the new version.
+A release does not bump `requires-atry`. A skill change that needs a newer CLI bumps it. The shared value lives in `scripts/maint/next-version.ts` as `skillMinimumVersion`; the tests and `assertRequires` require `metadata.requires-atry` in front matter and refuse a skill whose `metadata.requires-atry` is missing or a different range (`atry skills status` keeps a fallback to top-level `requires-atry` for older installed bundles). The workflow refuses when `metadata.requires-atry` is higher than the new version.
 
 ## Trusted publishing
 

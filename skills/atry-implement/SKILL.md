@@ -1,7 +1,8 @@
 ---
 name: atry-implement
 description: "Carry out an approved agent-relay plan with atry. Use this when the user asks to implement a run, to build the planned tasks, or to code from that plan. Do not use it to invent a new plan, to review the result, or to close the run."
-requires-atry: ">=0.12.3"
+metadata:
+  requires-atry: ">=0.12.3"
 ---
 
 # Implement
@@ -17,7 +18,7 @@ This stage implements an existing plan, one task at a time. It does not plan aga
 <!-- BEGIN PREFLIGHT -->
 
 Run `atry preflight --requires "<requires-atry>"` before any other command in this skill.
-Copy the `requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
+Copy the `metadata.requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.
@@ -76,17 +77,18 @@ Add `--model <model>` to a `stage` command when you know the model.
    Why: An edit outside `files` escapes the plan review and shows up as a scope warning.
 8. Fill `20-implement/<task>.md` with the edit tool. Read `references/example-implement.md` first.
 9. Record the files, the assumptions, and the risks in that file.
-10. Run `git status` in the tree you edited. Commit there before `atry task done`.
+10. Run the project tests and verify each item in `10-plan/<task>.md` `## Acceptance`.
+11. Run `git status` in the tree you edited. Commit there before `atry task done`.
     Why: `integrate` merges commits, so an uncommitted edit in a task worktree never reaches the run branch.
-11. Run `atry task done <run> <task>`. Add `--session <tag>` when you hold a claim.
-12. When `task done` refuses, read the paths in the message. A refused run names
+12. Run `atry task done <run> <task>`. Add `--session <tag>` when you hold a claim.
+13. When `task done` refuses, read the paths in the message. A refused run names
     the dirty worktree; commit there and retry.
-13. When `strict.scope` is true, ask the user before you pass `--allow-extra <reason>`.
+14. When `strict.scope` is true, ask the user before you pass `--allow-extra <reason>`.
     When it is false, continue after the warning and check the recorded extras.
-14. Put that reason in the task report.
-15. When a task is not feasible, run `atry task skip <run> <task> --reason <text>`.
-16. Add `--session <tag>` to `task skip` when you hold a claim.
-17. Run `atry release <run> <task> --session <tag>` only when you stop without done or skip.
+15. Put that reason in the task report.
+16. When a task is not feasible, run `atry task skip <run> <task> --reason <text>`.
+17. Add `--session <tag>` to `task skip` when you hold a claim.
+18. Run `atry release <run> <task> --session <tag>` only when you stop without done or skip.
 
 `task done` and `task skip` drop the claim lock. Do not call `release` after them.
 `atry task start` does not create a task worktree. Use `atry claim` when the run

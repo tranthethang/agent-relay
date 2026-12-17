@@ -5,7 +5,7 @@ import { assertNoShellSnippet, preflightBody, requiredVersion, skillText } from 
 const text = skillText("atry-lite");
 
 test("lite includes synced preflight and required version", () => {
-  expect(text).toContain(`requires-atry: ">=${requiredVersion()}"`);
+  expect(text).toContain(`metadata:\n  requires-atry: ">=${requiredVersion()}"`);
   expect(text).toContain(preflightBody());
   expect(assertNoShellSnippet(text)).toBeUndefined();
 });
@@ -56,4 +56,13 @@ test("lite stays within maxTokens budget", () => {
   );
   const approxTokens = Math.round((text.length + writing.length + conventions.length) / 4);
   expect(approxTokens).toBeLessThan(scenarios.maxTokens);
+});
+
+test("lite restricts yes token to approve and includes Step 4 review criteria", () => {
+  const step4 = /^## Step 4: Review and close[\s\S]*?(?=^## Rules)/m.exec(text)?.[0] ?? "";
+  expect(step4).toContain("A `yes` token in the skill call does not satisfy `close`.");
+  expect(step4).not.toContain("decision.onYesArg");
+  expect(step4).toContain("re-derive `20-implement/T1.md` claims from the diff");
+  expect(step4).toContain("`high`, `medium`, or `low` severity");
+  expect(step4).toContain("Run `git status` and commit any fix before `atry review done`.");
 });

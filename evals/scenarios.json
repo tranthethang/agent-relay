@@ -645,6 +645,82 @@
       ]
     },
     {
+      "name": "start-route-approve",
+      "skill": "atry-start",
+      "summary": "The start router inspects a ready plan waiting for approval and routes to atry-implement.",
+      "steps": [
+        {
+          "argv": ["preflight", "--requires", ">=0.12.3"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "ok": true,
+            "installed": "0.12.3",
+            "required": ">=0.12.3"
+          }
+        },
+        {
+          "argv": ["status", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "runs": [
+              {
+                "name": "20261022-1792660551-demo",
+                "id": "1792660551",
+                "stage": "plan",
+                "lifecycle": "planned",
+                "age": "1h",
+                "next": "atry approve 1792660551 --preview",
+                "actions": ["atry approve 1792660551 --preview"],
+                "reviews": {
+                  "required": ["self", "cross"],
+                  "done": [],
+                  "treeMatch": null,
+                  "waived": false,
+                  "self": null,
+                  "cross": null
+                },
+                "actors": {
+                  "approve": null
+                }
+              }
+            ]
+          }
+        },
+        {
+          "argv": ["next", "1792660551", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "command": "atry approve 1792660551 --preview",
+            "recommendation": "atry approve 1792660551 --preview",
+            "actions": [
+              {
+                "kind": "approve",
+                "command": "atry approve 1792660551 --preview",
+                "args": {
+                  "run": "1792660551"
+                },
+                "reason": "The plan is waiting for approval.",
+                "needsHuman": true,
+                "read": ["10-plan/overview.md", "10-plan/index.json"],
+                "question": "Read the decision in the preview. Ask the developer to answer y or n."
+              }
+            ],
+            "reason": "The plan is waiting for approval.",
+            "needsHuman": true,
+            "read": ["10-plan/overview.md", "10-plan/index.json"],
+            "state": {
+              "stage": "plan",
+              "lifecycle": "planned",
+              "approved": false
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "distill-knowledge",
       "skill": "atry-distill",
       "summary": "Distill reads source, scaffolds and validates knowledge, writes the manifest, and verifies it.",

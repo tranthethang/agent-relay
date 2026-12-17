@@ -101,17 +101,35 @@ export function nextVersion(input: {
   return { version, tag: `v${version}` };
 }
 
+function metadataRequires(text: string): string | undefined {
+  const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text)?.[1];
+  if (frontMatter === undefined) return undefined;
+  let inMetadata = false;
+  for (const line of frontMatter.split(/\r?\n/)) {
+    if (line.trim() === "" || line.trimStart().startsWith("#")) continue;
+    if (/^[^\s]/.test(line)) {
+      inMetadata = /^metadata:\s*(?:#.*)?$/.test(line);
+      continue;
+    }
+    if (inMetadata) {
+      const match = /^\s+requires-atry:\s*"([^"]+)"/.exec(line);
+      if (match !== null) return match[1];
+    }
+  }
+  return undefined;
+}
+
 export function assertRequires(root: string, version: string): void {
   const skills = join(root, "skills");
   for (const entry of readdirSync(skills, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const name = entry.name;
     const text = readFileSync(join(skills, name, "SKILL.md"), "utf8");
-    const match = /^requires-atry:\s*"([^"]+)"$/m.exec(text);
-    if (match?.[1] === undefined) {
+    const required = metadataRequires(text);
+    if (required === undefined) {
       throw new RelayError("validation", "requires-atry missing", name);
     }
-    if (!requiresFits(match[1], version)) {
+    if (!requiresFits(required, version)) {
       throw new RelayError(
         "validation",
         `requires-atry is higher than ${version}; the shared minimum is ${skillMinimumRange}`,

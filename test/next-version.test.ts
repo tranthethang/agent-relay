@@ -104,8 +104,16 @@ test("assertRequires checks requires-atry across skills", async () => {
   await withTempDir(async (dir) => {
     const skills = join(dir, "skills", "test-skill");
     await mkdir(skills, { recursive: true });
-    await writeFile(join(skills, "SKILL.md"), "requires-atry: \">=0.10.0\"\n");
+    await writeFile(
+      join(skills, "SKILL.md"),
+      "---\nname: test-skill\nmetadata:\n  requires-atry: \">=0.10.0\"\n---\n",
+    );
     expect(() => assertRequires(dir, "0.1.0")).toThrow(/requires-atry is higher than 0.1.0/);
+    await writeFile(
+      join(skills, "SKILL.md"),
+      "---\nname: test-skill\nrequires-atry: \">=0.10.0\"\n---\n",
+    );
+    expect(() => assertRequires(dir, "0.1.0")).toThrow(/requires-atry missing/);
     await writeFile(join(skills, "SKILL.md"), "no requires\n");
     expect(() => assertRequires(dir, "0.1.0")).toThrow(/requires-atry missing/);
   });
@@ -385,7 +393,10 @@ test("assertRequires passes for a temp root with a valid skill entry", async () 
   await withTempDir(async (dir) => {
     const skill = join(dir, "skills", "my-skill");
     await mkdir(skill, { recursive: true });
-    await writeFile(join(skill, "SKILL.md"), "requires-atry: \">=0.1.0\"\n");
+    await writeFile(
+      join(skill, "SKILL.md"),
+      "---\nname: my-skill\nmetadata:\n  requires-atry: \">=0.1.0\"\n---\n",
+    );
     await writeFile(join(dir, "skills", "notes.txt"), "skip\n");
     expect(() => assertRequires(dir, "0.10.0")).not.toThrow();
   });

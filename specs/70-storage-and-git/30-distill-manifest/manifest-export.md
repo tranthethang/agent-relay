@@ -142,12 +142,40 @@ atry distill knowledge done <run>
 ```
 
 - `atry distill source <run>`: Collects plan, implement reports, review findings, candidate `scope` paths, `ruleFiles` (sorted repo-relative paths of detected root rule files `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `CONTRIBUTING.md`, without file contents), and derived `origin` metadata across all run lifecycles (including `planned`, `abandoned`, and cleaned-up worktrees).
-- `atry distill knowledge new <run>`: Allocates the next global 2-digit `id` (`max(existing) + 1`), rejects duplicate `(type, slug)` pairs, derives `origin` from `--evidence` against `events.jsonl` and review JSON, validates and deduplicates optional `--tag` and `--supersedes` values, atomically scaffolds/appends `90-distill/knowledge/index.json`, and creates `{type}_{id}_{slug}.md`.
+- `atry distill knowledge new <run>`: Allocates the next global 2-digit `id` (`max(existing) + 1`), rejects duplicate `(type, slug)` pairs, validates `--evidence` refs, derives `origin` from verified refs against `events.jsonl` and review JSON, validates and deduplicates optional `--tag` and `--supersedes` values, atomically scaffolds/appends `90-distill/knowledge/index.json`, and creates `{type}_{id}_{slug}.md`.
 - `atry distill knowledge done <run>`: Validates `90-distill/knowledge/index.json`, verifies every referenced `.md` file exists under `90-distill/knowledge/` with non-empty non-placeholder content, rejects orphan `.md` files in `90-distill/knowledge/`, and writes each file's `sha256` into `index.json`.
+
+### Evidence Validation and Origin Derivation
+
+Each `--evidence` entry is validated before writing the scaffold or `index.json`:
+
+- A run artifact ref (such as `10-plan/overview.md`, `20-implement/T1.md`, or `30-self-review/01.json`) must resolve under the run directory (path traversal is rejected) and exist as a regular file.
+- A review ref with a `#<id>` fragment (such as `30-self-review/01.json#F1`) must match an existing finding `id` in that review JSON.
+- `events.jsonl#<action-or-ref>` must match at least one event in `events.jsonl` whose `action` or `ref` equals the fragment; empty fragments (such as `events.jsonl#`) are rejected.
+- Any missing or invalid ref fails with a validation error (`RelayError` code `"validation"`, exit code `2`) at field path `evidence[<i>]`.
+
+`origin` is derived from verified `--evidence` refs in priority order:
+
+- `human-decided`: Assigned only when an `--evidence` ref matches a recorded human decision event (`decided`, `approved`, `waived`, or `abandoned`) in `events.jsonl` (including `events.jsonl` when at least one such event exists, or `events.jsonl#<action-or-ref>` matching such an event) or an approved plan artifact (`10-plan/overview.md` or `10-plan/index.json` when `plan` `approved` is recorded). Passing `events.jsonl` on a run with no human decision event does not produce `human-decided`.
+- `review-confirmed`: Assigned when an `--evidence` ref targets an existing review JSON file and no ref qualifies as `human-decided`.
+- `agent-claimed`: Fallback when neither `human-decided` nor `review-confirmed` applies.
 
 ### Knowledge Index Schema
 
-`90-distill/knowledge/index.json` keeps `schema: 1`, `runId` (the run's `id`), and `items[]`. `90-distill/manifest.json` is unchanged, and lifecycle `status` is deferred to the MCP indexer:
+`90-distill/knowledge/index.json` keeps strict validation (`schema: 1`, `runId`, and `items[]`) with optional top-level project identity fields populated on creation and preserved (filling only missing fields) on append. Legacy `index.json` files that omit the optional top-level fields remain valid. `90-distill/manifest.json` is unchanged, and lifecycle `status` is deferred to the MCP indexer.
+
+Top-level fields:
+
+| Field        | Type / Format                  | Notes                                                                                                     |
+| ------------ | ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `schema`     | `1`                            | Schema version literal.                                                                                   |
+| `runId`      | non-empty string               | The run's `id`.                                                                                           |
+| `repo`       | non-empty string, optional     | Normalized `owner/name` from `git remote get-url origin` (HTTPS, SSH, `ssh://`), or `basename(repoRoot)`. |
+| `baseCommit` | non-empty string, optional     | Populated from `run.json` `base`.                                                                         |
+| `createdAt`  | non-empty ISO string, optional | Index creation timestamp; preserved when appending items.                                                 |
+| `items`      | `KnowledgeItem[]`              | Ordered list of knowledge item entries.                                                                   |
+
+Item fields:
 
 | Field        | Type / Format                                            | Notes                                                           |
 | ------------ | -------------------------------------------------------- | --------------------------------------------------------------- |
@@ -157,7 +185,7 @@ atry distill knowledge done <run>
 | `title`      | non-empty string                                         | Human-readable title.                                           |
 | `file`       | `{type}_{id}_{slug}.md`                                  | Relative filename inside `90-distill/knowledge/`.               |
 | `scope`      | `string[]`                                               | Repo-relative paths validated or derived from run artifacts.    |
-| `origin`     | `human-decided` \| `review-confirmed` \| `agent-claimed` | Derived from `--evidence` against `events.jsonl` and reviews.   |
+| `origin`     | `human-decided` \| `review-confirmed` \| `agent-claimed` | Derived from verified `--evidence` refs.                        |
 | `evidence`   | `string[]`                                               | Non-empty list of run artifact or event references.             |
 | `tags`       | `string[]` (`^[a-z0-9]+(-[a-z0-9]+)*$`), optional        | Lowercase kebab-case domain tags; omitted when empty.           |
 | `supersedes` | `string[]` (`<runId>/<type>_<id>_<slug>`), optional      | Directional refs to superseded items; omitted when empty.       |

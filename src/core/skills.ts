@@ -48,7 +48,10 @@ export type SkillsStatusResult = {
   dirs: { dir: string; bundles: SkillStatusRow[] }[];
 };
 
-const requiresPattern = /^requires-atry:\s*"([^"]+)"$/m;
+function extractFrontMatter(text: string): string | undefined {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/.exec(text);
+  return match?.[1];
+}
 
 export function parseSkillTool(value: string): SkillTool {
   const tool = value.trim();
@@ -147,7 +150,26 @@ export function skillsInstallText(result: SkillsInstallResult): string {
 }
 
 function requiredRange(text: string): string | undefined {
-  return requiresPattern.exec(text)?.[1];
+  const frontMatter = extractFrontMatter(text);
+  if (frontMatter === undefined) return undefined;
+  let topLevel: string | undefined;
+  let inMetadata = false;
+  for (const line of frontMatter.split(/\r?\n/)) {
+    if (line.trim() === "" || line.trimStart().startsWith("#")) continue;
+    if (/^[^\s]/.test(line)) {
+      inMetadata = /^metadata:\s*(?:#.*)?$/.test(line);
+      if (!inMetadata && topLevel === undefined) {
+        const match = /^requires-atry:\s*"([^"]+)"/.exec(line);
+        if (match !== null) topLevel = match[1];
+      }
+      continue;
+    }
+    if (inMetadata) {
+      const match = /^\s+requires-atry:\s*"([^"]+)"/.exec(line);
+      if (match !== null) return match[1];
+    }
+  }
+  return topLevel;
 }
 
 function releaseVersion(version: string): string {

@@ -1,5 +1,5 @@
 Run `atry preflight --requires "<requires-atry>"` before any other command in this skill.
-Copy the `requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
+Copy the `metadata.requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.

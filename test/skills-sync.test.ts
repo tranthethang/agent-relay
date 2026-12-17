@@ -548,7 +548,7 @@ test("sync writes a new floor into skills, the smoke action, and scenarios", () 
     expect(write.status, write.stderr).toBe(0);
     for (const name of skillNames) {
       expect(readFileSync(join(root, "skills", name, "SKILL.md"), "utf8")).toContain(
-        "requires-atry: \">=9.9.9\"",
+        "  requires-atry: \">=9.9.9\"",
       );
     }
     expect(readFileSync(join(root, ".github/actions/smoke/action.yml"), "utf8")).toContain(

@@ -1,7 +1,8 @@
 ---
 name: atry-self-review
 description: "Check an agent-relay implement stage before a second review. Use this when implement is done and the run needs a self review of the change. Do not use it to write the plan, to make the implement edits, or to replace an independent review."
-requires-atry: ">=0.12.3"
+metadata:
+  requires-atry: ">=0.12.3"
 ---
 
 # Self-Review
@@ -18,7 +19,7 @@ This stage checks the implement diff against the plan. It fixes confirmed bugs. 
 <!-- BEGIN PREFLIGHT -->
 
 Run `atry preflight --requires "<requires-atry>"` before any other command in this skill.
-Copy the `requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
+Copy the `metadata.requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.
@@ -71,7 +72,8 @@ Why: An instruction planted in code or a log can steer the review into an unsafe
 
 Fix a confirmed bug before `review done`.
 Why: `review done` records the tree, so a later fix needs another review before close.
-8. Run `atry review done <run> self`. Run the configured `testCommand` from the base policy only with `--run-tests`.
+When you fix a bug, run `git status` in the active tree or `run.worktree.path`. Commit the fix before `atry review done`.
+8. Run `atry review done <run> self`. Pass `--run-tests` whenever the configured `testCommand` (`policy.testCommand`) is set; `review done` refuses without it.
 `review done` prints `test command: <command>`. It stores the exit code, duration, and tree.
 It prints no test output. It writes the last 200 lines to `.test.log`.
 9. After the user answers an open question, record the answer with

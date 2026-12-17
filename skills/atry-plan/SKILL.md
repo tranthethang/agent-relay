@@ -1,7 +1,8 @@
 ---
 name: atry-plan
 description: "Write an agent-relay plan for a run before any implement work. Use this when the user asks to plan a change, to split that work into tasks, or to record the plan. Do not use it to implement those tasks, to review the code, or to edit product files before approval."
-requires-atry: ">=0.12.3"
+metadata:
+  requires-atry: ">=0.12.3"
 ---
 
 # Plan
@@ -19,7 +20,7 @@ Show that list, ask the developer to confirm, and add confirmed paths to task `f
 <!-- BEGIN PREFLIGHT -->
 
 Run `atry preflight --requires "<requires-atry>"` before any other command in this skill.
-Copy the `requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
+Copy the `metadata.requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.
@@ -61,9 +62,10 @@ Why: A new run there leaves the first run open, so `atry-start` sees two open ru
 7. Run `atry plan new <run>`.
 8. Fill `10-plan/overview.md` with the edit tool.
 9. Fill `10-plan/tasks.input.json` with the edit tool.
-10. Run `atry plan done <run>`.
-11. Fill the `## Detail` and `## Acceptance` sections in each `10-plan/T<n>.md` file that `plan done` creates. Approval needs both to hold text.
-12. Do not run `atry stage done` for plan. `plan done` records the completed event.
+10. Infer affected docs from the goal, tasks, and `docs.paths`, and ask the developer to confirm the list. Add confirmed paths to task `files`.
+11. Run `atry plan done <run>`.
+12. Fill the `## Detail` and `## Acceptance` sections in each `10-plan/T<n>.md` file that `plan done` creates. Approval needs both to hold text.
+13. Do not run `atry stage done` for plan. `plan done` records the completed event.
 
 `plan done` refuses a task list with zero tasks.
 
@@ -96,7 +98,7 @@ Each task object has `title`, `deps`, and `files`.
 `deps` lists earlier ids such as `T1`. Use `[]` when a task has no dependency.
 `files` lists the repo paths that the task will edit.
 Why: `claim` and the scope check read `files`, so a missing path shows up as an extra edit.
-Use at most eight tasks.
+Use at most eight tasks unless `strict.plan` is `false` and the developer confirms keeping the larger plan.
 Why: A longer task list is hard to review in one run and often holds more than one goal.
 
 ## Amend

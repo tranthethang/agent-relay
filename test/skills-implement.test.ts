@@ -4,7 +4,7 @@ import { assertNoShellSnippet, preflightBody, requiredVersion, skillText } from 
 const text = skillText("atry-implement");
 
 test("implement asks before approve and uses task verbs", () => {
-  expect(text).toContain(`requires-atry: ">=${requiredVersion()}"`);
+  expect(text).toContain(`metadata:\n  requires-atry: ">=${requiredVersion()}"`);
   expect(text).toContain(preflightBody());
   expect(text).toContain("atry next <run> --json");
   expect(text).toContain("`decision.onYes`");
@@ -61,4 +61,17 @@ test("implement rules that are not obvious carry a Why line", () => {
   expect(text).toMatch(/Commit there before `atry task done`\.\n {3,4}Why: /);
   expect(text).toMatch(/Skip that task and record the reason\.\nWhy: /);
   expect(text).toMatch(/Do not hand-edit `events\.jsonl` or `run\.json`\.\nWhy: /);
+});
+
+test("implement runs tests and verifies acceptance before commit and task done", () => {
+  const oneTask = /^## One task[\s\S]*?(?=^## Rules)/m.exec(text)?.[0] ?? "";
+  expect(oneTask).toContain(
+    "Run the project tests and verify each item in `10-plan/<task>.md` `## Acceptance`.",
+  );
+  expect(oneTask.indexOf("Run the project tests")).toBeLessThan(
+    oneTask.indexOf("Run `git status`"),
+  );
+  expect(oneTask.indexOf("Run `git status`")).toBeLessThan(
+    oneTask.indexOf("Run `atry task done <run> <task>`"),
+  );
 });

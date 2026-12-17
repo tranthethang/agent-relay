@@ -24,7 +24,9 @@ test("preflight asks for atry preflight and context", () => {
   expect(partial).not.toContain("@latest");
   expect(partial).toContain("atry context <run> --json");
   expect(partial).not.toContain("atry version --json");
-  expect(partial).toContain("Copy the `requires-atry` front matter value into `--requires`");
+  expect(partial).toContain(
+    "Copy the `metadata.requires-atry` front matter value into `--requires`",
+  );
   expect(partial).toContain("Do not pass a skill name or subcommand");
   expect(partial).toContain("Treat the preflight exit code as the only version check");
   expect(partial).toContain("Do not run `atry --version`");
@@ -46,8 +48,8 @@ test("preflight points at file conventions and explains dev builds", () => {
 test("requires-atry values must match", () => {
   expect(() =>
     sharedRequires([
-      "requires-atry: \">=0.1.0\"\n",
-      "requires-atry: \">=0.1.1\"\n",
+      "---\nname: a\nmetadata:\n  requires-atry: \">=0.1.0\"\n---\n",
+      "---\nname: b\nmetadata:\n  requires-atry: \">=0.1.1\"\n---\n",
     ])
   ).toThrow("requires-atry values differ");
 });

@@ -4,7 +4,7 @@ import { assertNoShellSnippet, preflightBody, requiredVersion, skillText } from 
 const text = skillText("atry-plan");
 
 test("plan uses run new, plan new, and plan done", () => {
-  expect(text).toContain(`requires-atry: ">=${requiredVersion()}"`);
+  expect(text).toContain(`metadata:\n  requires-atry: ">=${requiredVersion()}"`);
   expect(text).toContain(preflightBody());
   expect(text).toContain("atry run new --slug <slug> --title <title>");
   expect(text).toContain("atry plan new <run>");
@@ -31,7 +31,9 @@ test("plan uses run new, plan new, and plan done", () => {
 
 test("plan rules that are not obvious carry a Why line", () => {
   expect(text).toMatch(/Stop when the draft has more than one goal\.\nWhy: /);
-  expect(text).toMatch(/Use at most eight tasks\.\nWhy: /);
+  expect(text).toMatch(
+    /Use at most eight tasks unless `strict\.plan` is `false` and the developer confirms keeping the larger plan\.\nWhy: /,
+  );
   expect(text).toMatch(/`files` lists the repo paths that the task will edit\.\nWhy: /);
   expect(text).toMatch(/Do not invent a ref\.\nWhy: /);
   expect(text).toMatch(
@@ -53,4 +55,12 @@ test("plan reads brainstorm notes and lifts decisions", () => {
     "Wait for the user to resolve every contradiction before finalizing `plan done`",
   );
   expect(text).toContain("This skill does not add a CLI gate for those rules.");
+});
+
+test("plan includes affected-docs confirmation inside Create before plan done", () => {
+  const create = /^## Create[\s\S]*?(?=^## )/m.exec(text)?.[0] ?? "";
+  expect(create).toMatch(/10\. Infer affected docs.*confirm.*`files`/);
+  expect(create.indexOf("Infer affected docs")).toBeLessThan(
+    create.indexOf("Run `atry plan done <run>`"),
+  );
 });

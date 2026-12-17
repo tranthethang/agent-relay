@@ -1,7 +1,8 @@
 ---
 name: atry-lite
 description: "Fast-track a small, single-goal agent-relay change with atry. Use this for bug fixes, small refactors, or doc edits in one task. Do not use it for multi-task plans, parallel claims, or architecture changes."
-requires-atry: ">=0.12.3"
+metadata:
+  requires-atry: ">=0.12.3"
 ---
 
 # Lite
@@ -17,7 +18,7 @@ This skill fast-tracks one small, single-goal change through a single-task `T1` 
 <!-- BEGIN PREFLIGHT -->
 
 Run `atry preflight --requires "<requires-atry>"` before any other command in this skill.
-Copy the `requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
+Copy the `metadata.requires-atry` front matter value into `--requires`, for example `>=0.10.7`.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.
@@ -73,22 +74,23 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 
 1. Run `atry review new <run> self --tool <tool>`.
    When you know the model, add `--model <model>`.
-2. Diff from `run.base` to HEAD and check `T1` acceptance.
-3. Fix confirmed bugs before `review done`.
+2. Diff from `run.base` to HEAD, re-derive `20-implement/T1.md` claims from the diff, and check `T1` acceptance.
+3. Fix confirmed bugs before `review done`. Run `git status` and commit any fix before `atry review done`.
    Why: `review done` records the tree, so a later fix needs another review before close.
 4. Write `- T1: met` or `- T1: unmet F<k>` under `## Acceptance` in the review markdown.
-5. Record any findings or open questions in both the review markdown and JSON files.
+5. Record findings (`high`, `medium`, or `low` severity) and open questions in both the review markdown and JSON files.
 6. Run `atry review done <run> self --run-tests`.
 7. Run `atry next <run> --json`.
 8. When `next` recommends `review new <run> cross`, hand off to `atry-cross-review`.
    Why: A diff above the `smallChange` policy limit requires an independent cross-review.
 9. When `next` recommends `close`, run `atry close <run> --preview --json` and show `decision.question`.
-10. Ask for `y` or `n`. A `yes` token in the skill call counts as `y`.
-11. On `y`, run `decision.onYes`, or `decision.onYesArg` for a `yes` token. When the field is `null`, stop.
+10. Ask for an explicit `y` or `n` reply. A `yes` token in the skill call does not satisfy `close`.
+11. On `y`, run `decision.onYes`. When the field is `null`, stop.
 12. On `n`, stop and record no event.
 
 ## Rules
 
 Do not edit product files before `atry approve`.
 Do not bypass `atry approve`, `atry review done`, or `atry close`.
+A `yes` token in the skill call applies only to `approve`, never to `close`.
 Do not hand-edit `events.jsonl` or `run.json`.
