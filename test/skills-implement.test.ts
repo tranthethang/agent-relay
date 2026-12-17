@@ -62,3 +62,12 @@ test("implement rules that are not obvious carry a Why line", () => {
   expect(text).toMatch(/Skip that task and record the reason\.\nWhy: /);
   expect(text).toMatch(/Do not hand-edit `events\.jsonl` or `run\.json`\.\nWhy: /);
 });
+
+test("implement runs tests and verifies acceptance before commit and task done", () => {
+  const oneTask = /^## One task[\s\S]*?(?=^## Rules)/m.exec(text)?.[0] ?? "";
+  expect(oneTask).toContain("Run the project tests and verify each item in `10-plan/<task>.md` `## Acceptance`.");
+  expect(oneTask.indexOf("Run the project tests")).toBeLessThan(oneTask.indexOf("Run `git status`"));
+  expect(oneTask.indexOf("Run `git status`")).toBeLessThan(
+    oneTask.indexOf("Run `atry task done <run> <task>`"),
+  );
+});
