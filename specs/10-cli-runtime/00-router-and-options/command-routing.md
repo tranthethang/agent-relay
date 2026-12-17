@@ -23,6 +23,7 @@ Command registration is modularized under `src/cli/`:
 | `review.ts`    | Verification & review       | `review new`, `review done`, `review decide`                                                     |
 | `distill.ts`   | Artifact & knowledge export | `distill`, `distill verify`, `distill source`, `distill knowledge new`, `distill knowledge done` |
 | `policy.ts`    | Repository policy           | `policy init`, `policy check`                                                                    |
+| `docs.ts`      | Docs configuration          | `docs detect`, `docs init`                                                                       |
 | `skills.ts`    | Bundled skills              | `skills install`, `skills status`                                                                |
 | `worktree.ts`  | Worktree management         | `integrate`, `worktree cleanup`                                                                  |
 | `hook.ts`      | Claude Code edit hook       | `hook install`, `hook check`                                                                     |

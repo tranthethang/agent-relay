@@ -42,7 +42,7 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 
 ## Step 2: Plan and approve
 
-1. Run `atry run new --slug <slug> --title <title>`.
+1. Run `atry run new --slug <slug> --title <title>`. Skip this step when a run ID is already given.
 2. Run `atry context <run> --json`. When it has `run.worktree`, edit files and run git in `run.worktree.path`.
 3. Run `atry stage start <run> plan --tool <tool>`.
    When you know the model, add `--model <model>`.
