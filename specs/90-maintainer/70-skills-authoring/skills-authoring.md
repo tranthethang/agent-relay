@@ -116,10 +116,10 @@ after you edit a skill, and replace the rows with its output.
 | self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       |  20497 |   5124 |
 | cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md |  20563 |   5141 |
 | distill      | references/writing.md, references/templates.md, references/file-conventions.md                                                                            |  13502 |   3376 |
-| drift        | references/writing.md, references/file-conventions.md                                                                                                     |  11149 |   2787 |
+| drift        | references/writing.md, references/file-conventions.md                                                                                                     |  11185 |   2796 |
 | lite         | references/writing.md, references/file-conventions.md                                                                                                     |  12514 |   3129 |
 | start        | references/file-conventions.md                                                                                                                            |   6709 |   1677 |
-| total        |                                                                                                                                                           | 126554 |  31639 |
+| total        |                                                                                                                                                           | 126590 |  31648 |
 
 `test/skill-tokens.test.ts` reads `maxTokens` from `evals/scenarios.json`. It
 fails when a stage reaches `maxTokens` minus 50. It also fails when the total

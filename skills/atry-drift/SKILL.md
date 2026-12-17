@@ -48,7 +48,7 @@ Why: `atry docs init` validates paths through the policy schema and preserves ex
 ## Sync
 
 1. Run `atry context <run> --json` to read `run.base`, `plan`, `reviews`, and `events`.
-   When `reviews.cross` is not completed, stop and tell the developer to finish `atry-cross-review` first.
+   Check `events.jsonl` for a `cross-review` `completed` event. When missing, stop and tell the developer to finish `atry-cross-review` first.
 2. Inspect the git diff from `run.base` and the run `events`.
 3. Run `atry docs detect --json` to read `configured`, `paths`, and `candidates`.
 4. When `configured` is `false`, show `candidates`, ask the developer for paths, and run `atry docs init --paths <paths>`.
