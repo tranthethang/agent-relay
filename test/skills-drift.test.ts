@@ -59,6 +59,8 @@ test("drift clarifies write exceptions and verifies cross-review completion", ()
   expect(rules).toContain("Step 10 also skips re-confirmation");
   expect(rules).toContain("`approve` still gates edits");
   const sync = /^## Sync[\s\S]*?(?=^## Citations)/m.exec(text)?.[0] ?? "";
-  expect(sync).toContain("When `reviews.cross` is not completed, stop and tell the developer to finish `atry-cross-review` first.");
+  expect(sync).toContain(
+    "When `reviews.cross` is not completed, stop and tell the developer to finish `atry-cross-review` first.",
+  );
   expect(sync.indexOf("reviews.cross")).toBeLessThan(sync.indexOf("Inspect the git diff"));
 });
