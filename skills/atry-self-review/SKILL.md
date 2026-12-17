@@ -1,7 +1,7 @@
 ---
 name: atry-self-review
 description: "Check an agent-relay implement stage before a second review. Use this when implement is done and the run needs a self review of the change. Do not use it to write the plan, to make the implement edits, or to replace an independent review."
-requires-atry: ">=0.12.2"
+requires-atry: ">=0.12.3"
 ---
 
 # Self-Review

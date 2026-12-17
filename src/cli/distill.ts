@@ -54,10 +54,25 @@ export function registerDistill(program: Command): void {
       [],
     )
     .option("--scope <path>", "repo-relative file path in scope (repeatable)", collectOption, [])
+    .option("--tag <tag>", "lowercase kebab-case domain tag (repeatable)", collectOption, [])
+    .option(
+      "--supersedes <ref>",
+      "superseded knowledge item <runId>/<type>_<id>_<slug> (repeatable)",
+      collectOption,
+      [],
+    )
     .action(
       async (
         run: string | undefined,
-        opts: { type: string; slug: string; title: string; evidence: string[]; scope: string[] },
+        opts: {
+          type: string;
+          slug: string;
+          title: string;
+          evidence: string[];
+          scope: string[];
+          tag: string[];
+          supersedes: string[];
+        },
         command: Command,
       ) => {
         const result = await distillKnowledgeNew(await takeRun(command, run), {
@@ -66,6 +81,8 @@ export function registerDistill(program: Command): void {
           title: opts.title,
           evidence: opts.evidence,
           ...(opts.scope.length > 0 ? { scope: opts.scope } : {}),
+          ...(opts.tag.length > 0 ? { tags: opts.tag } : {}),
+          ...(opts.supersedes.length > 0 ? { supersedes: opts.supersedes } : {}),
         });
         writeResult(result, commandJson(command), distillKnowledgeNewText);
       },

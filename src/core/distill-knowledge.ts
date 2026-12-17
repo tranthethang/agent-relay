@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { mkdir, readdir, readFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { mkdir, readdir, readFile, stat } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { z } from "zod";
 import { loadPlanIndex } from "./claim.js";
 import { fromZod, RelayError } from "./error.js";
@@ -20,6 +20,10 @@ export const knowledgeTypeSchema = z.enum(knowledgeTypes);
 export const knowledgeOriginSchema = z.enum(knowledgeOrigins);
 export const knowledgeSlugSchema = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
 export const knowledgeIdSchema = z.string().regex(/^\d{2,}$/);
+export const knowledgeTagSchema = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+export const knowledgeSupersedesSchema = z
+  .string()
+  .regex(/^\d+\/(?:decision|lesson|gotcha)_\d{2,}_[a-z0-9]+(?:-[a-z0-9]+)*$/);
 
 export const knowledgeItemSchema = z.object({
   id: knowledgeIdSchema,
@@ -30,6 +34,8 @@ export const knowledgeItemSchema = z.object({
   scope: z.array(z.string().min(1)),
   origin: knowledgeOriginSchema,
   evidence: z.array(z.string().min(1)).min(1),
+  tags: z.array(knowledgeTagSchema).min(1).optional(),
+  supersedes: z.array(knowledgeSupersedesSchema).min(1).optional(),
   sha256: z.string().regex(/^[0-9a-f]{64}$/).nullable(),
 }).strict();
 
@@ -112,6 +118,7 @@ export type DistillSourceResult = {
   }>;
   decisions: DistillSourceDecision[];
   candidateScope: string[];
+  ruleFiles: string[];
   origins: {
     humanDecided: string[];
     reviewConfirmed: string[];
@@ -124,6 +131,8 @@ export type KnowledgeNewInput = {
   title: string;
   evidence: string[];
   scope?: string[];
+  tags?: string[];
+  supersedes?: string[];
 };
 
 export type KnowledgeNewResult = {
@@ -143,6 +152,7 @@ export type KnowledgeDoneResult = {
 const knowledgeRelDir = "90-distill/knowledge";
 const knowledgeIndexRel = `${knowledgeRelDir}/index.json`;
 const placeholderMarker = "<!-- TODO:";
+const repoRuleFilenames = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "CONTRIBUTING.md"] as const;
 
 /** Format the canonical Markdown filename for a knowledge item. */
 export function knowledgeFilename(type: KnowledgeType, id: string, slug: string): string {
@@ -180,6 +190,7 @@ export async function distillSource(runDir: string): Promise<DistillSourceResult
 
   const decisions = extractDecisions(events);
   const origins = collectOriginRefs(events, reviews);
+  const ruleFiles = await detectRepoRuleFiles(runDir);
 
   return {
     schema: schemaVersion,
@@ -196,6 +207,7 @@ export async function distillSource(runDir: string): Promise<DistillSourceResult
     reviews: reviewSummaries,
     decisions,
     candidateScope: [...scopeSet].sort(),
+    ruleFiles,
     origins,
   };
 }
@@ -210,6 +222,7 @@ export function distillSourceText(result: DistillSourceResult): string {
     `reviews: ${result.reviews.length}`,
     `decisions: ${result.decisions.length}`,
     `candidate scope: ${result.candidateScope.length}`,
+    `rule files: ${result.ruleFiles.length}`,
   ];
   return `${lines.join("\n")}\n`;
 }
@@ -247,6 +260,22 @@ export async function distillKnowledgeNew(
   const scope = input.scope !== undefined && input.scope.length > 0
     ? validateScopePaths(input.scope)
     : deriveScopeFromEvidence(evidence, planIndex?.tasks ?? [], reviews);
+  const tags = input.tags !== undefined && input.tags.length > 0
+    ? parseUniqueRefs(
+      input.tags,
+      knowledgeTagSchema,
+      "tags",
+      "tag must match ^[a-z0-9]+(-[a-z0-9]+)*$",
+    )
+    : undefined;
+  const supersedes = input.supersedes !== undefined && input.supersedes.length > 0
+    ? parseUniqueRefs(
+      input.supersedes,
+      knowledgeSupersedesSchema,
+      "supersedes",
+      "supersedes ref must match <runId>/<type>_<id>_<slug>",
+    )
+    : undefined;
 
   const item: KnowledgeItem = {
     id,
@@ -257,6 +286,8 @@ export async function distillKnowledgeNew(
     scope,
     origin,
     evidence,
+    ...(tags !== undefined ? { tags } : {}),
+    ...(supersedes !== undefined ? { supersedes } : {}),
     sha256: null,
   };
   index.items.push(item);
@@ -387,6 +418,41 @@ function validateScopePaths(paths: string[]): string[] {
     }
   }
   return out;
+}
+
+function parseUniqueRefs(
+  values: string[],
+  schema: z.ZodType<string>,
+  field: string,
+  message: string,
+): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < values.length; i += 1) {
+    const value = values[i]!.trim();
+    if (!schema.safeParse(value).success) {
+      throw new RelayError("validation", message, `${field}[${i}]`);
+    }
+    if (!seen.has(value)) {
+      seen.add(value);
+      out.push(value);
+    }
+  }
+  return out;
+}
+
+async function detectRepoRuleFiles(runDir: string): Promise<string[]> {
+  const repoRoot = dirname(dirname(runDir));
+  const found: string[] = [];
+  for (const name of repoRuleFilenames) {
+    try {
+      const info = await stat(join(repoRoot, name));
+      if (info.isFile()) found.push(name);
+    } catch (error) {
+      if (!isEnoent(error)) throw error;
+    }
+  }
+  return found.sort();
 }
 
 function deriveScopeFromEvidence(

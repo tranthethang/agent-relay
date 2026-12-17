@@ -54,7 +54,7 @@ atry hook check
 atry distill <run> [--include-test-logs]
 atry distill verify <run>
 atry distill source <run>
-atry distill knowledge new <run> --type <decision|lesson|gotcha> --slug <slug> --title <title> --evidence <ref...> [--scope <path...>]
+atry distill knowledge new <run> --type <decision|lesson|gotcha> --slug <slug> --title <title> --evidence <ref...> [--scope <path...>] [--tag <tag...>] [--supersedes <ref...>]
 atry distill knowledge done <run>
 ```
 
@@ -171,7 +171,7 @@ Open `unverified` assumptions on the latest completed review report `open unveri
 `atry distill verify <run>` reports a manifest that is older than the event log as `stale: yes` with `new events: <n>`.
 It lists `events.jsonl` and `run.json` as `stale: <path>`, not as `mismatched`, and exits 1.
 The `--json` result adds `stale` and `newEvents` and keeps `schema` 1.
-`atry distill source <run>` collects plan, implement, review findings, candidate `scope` paths, and derived `origin` metadata without mutating `events.jsonl`.
-`atry distill knowledge new <run>` scaffolds a knowledge item in `90-distill/knowledge/index.json` and creates `{type}_{id}_{slug}.md`, deriving `origin` from `--evidence`.
+`atry distill source <run>` collects plan, implement, review findings, candidate `scope` paths, detected repo root `ruleFiles` paths, and derived `origin` metadata without mutating `events.jsonl`.
+`atry distill knowledge new <run>` scaffolds a knowledge item in `90-distill/knowledge/index.json` and creates `{type}_{id}_{slug}.md`, deriving `origin` from `--evidence` and recording optional `--tag` and `--supersedes` metadata.
 `atry distill knowledge done <run>` validates `90-distill/knowledge/index.json`, rejects missing, placeholder, or orphan `.md` files, and records each file's `sha256`.
 See `specs/70-storage-and-git/30-distill-manifest/manifest-export.md`.
