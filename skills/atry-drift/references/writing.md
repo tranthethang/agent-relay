@@ -29,7 +29,7 @@ Use these terms only for these meanings:
 - `stage`: plan, implement, self-review, or cross-review for one run.
 - `stage folder`: `10-plan`, `20-implement`, `30-self-review`, `40-cross-review`, or `90-distill`.
 - `task`: one item in `10-plan/index.json`.
-- `task breakdown`: the files under `20-implement/`.
+- `task breakdown`: the `10-plan/T<n>.md` files; `20-implement/T<n>.md` holds task reports.
 - `claim`: the `atry claim` lock on a task.
 - `review`: one review pair in a review stage folder.
 - `distill`: the manifest from `atry distill`.

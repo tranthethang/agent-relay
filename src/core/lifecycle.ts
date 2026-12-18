@@ -283,7 +283,7 @@ function closeDecision(
   return {
     question,
     onYes: `${command} --via confirm${flags}`,
-    onYesArg: `${command} --via arg${flags}`,
+    onYesArg: null,
     onNo: null,
   };
 }

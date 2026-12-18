@@ -180,9 +180,9 @@ test("with no API key set the entry point prints every row as skipped and exits 
   const rows = result.stdout.split("\n").filter((l) =>
     l.startsWith("| claude-code") || l.startsWith("| codex")
   );
-  expect(rows).toHaveLength(10);
+  expect(rows).toHaveLength(16);
   expect(rows.every((l) => l.includes("| skipped |"))).toBe(true);
-  expect(JSON.parse(await readFile(join(out, "report.json"), "utf8")).rows).toHaveLength(10);
+  expect(JSON.parse(await readFile(join(out, "report.json"), "utf8")).rows).toHaveLength(16);
 });
 
 test("a usage error exits 2", () => {

@@ -69,6 +69,23 @@ test("sync:check passes on a clean tree", () => {
     ),
   );
   expect(
+    readFileSync(
+      new URL("../skills/atry-lite/references/reviewer-conduct.md", import.meta.url),
+      "utf8",
+    ),
+  ).toBe(conduct);
+  expect(
+    readFileSync(
+      new URL("../skills/atry-lite/references/review-checklist.md", import.meta.url),
+      "utf8",
+    ),
+  ).toBe(
+    readFileSync(
+      new URL("../skills/atry-self-review/references/review-checklist.md", import.meta.url),
+      "utf8",
+    ),
+  );
+  expect(
     readFileSync(new URL("../scripts/maint/sync-references.ts", import.meta.url), "utf8"),
   ).not.toContain("review-walkthrough-template.md");
 });
@@ -547,9 +564,9 @@ test("sync writes a new floor into skills, the smoke action, and scenarios", () 
     const write = runSync(["--root", root], repo);
     expect(write.status, write.stderr).toBe(0);
     for (const name of skillNames) {
-      expect(readFileSync(join(root, "skills", name, "SKILL.md"), "utf8")).toContain(
-        "  requires-atry: \">=9.9.9\"",
-      );
+      const skillText = readFileSync(join(root, "skills", name, "SKILL.md"), "utf8");
+      expect(skillText).toContain("  requires-atry: \">=9.9.9\"");
+      expect(skillText).toContain("atry preflight --requires \">=9.9.9\"");
     }
     expect(readFileSync(join(root, ".github/actions/smoke/action.yml"), "utf8")).toContain(
       "atry preflight --requires \">=9.9.9\"",

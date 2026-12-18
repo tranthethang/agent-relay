@@ -22,7 +22,9 @@ export function preflightBody(): string {
   return readFileSync(
     new URL("../specs/80-skills-integration/00-skill-bridge/preflight.md", import.meta.url),
     "utf8",
-  ).trim();
+  )
+    .trim()
+    .replaceAll("<requires-atry>", skillMinimumRange);
 }
 
 const skillNames = [

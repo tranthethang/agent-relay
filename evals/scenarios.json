@@ -239,7 +239,7 @@
             "decision": {
               "question": "open items. Close 1792660551?",
               "onYes": "atry close 1792660551 --via confirm --ack-warnings --ack-open",
-              "onYesArg": "atry close 1792660551 --via arg --ack-warnings --ack-open",
+              "onYesArg": null,
               "onNo": null
             }
           }
