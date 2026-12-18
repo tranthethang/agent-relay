@@ -170,7 +170,7 @@ test("close --preview recommends n for a missing review and y after self-review"
       decision: {
         question: `missing self review. Close ${name}?`,
         onYes: `atry close ${name} --via confirm --ack-warnings`,
-        onYesArg: `atry close ${name} --via arg --ack-warnings`,
+        onYesArg: null,
         onNo: null,
       },
     });
@@ -194,7 +194,7 @@ test("close --preview recommends n for a missing review and y after self-review"
       decision: {
         question: `Close ${name}?`,
         onYes: `atry close ${name} --via confirm`,
-        onYesArg: `atry close ${name} --via arg`,
+        onYesArg: null,
         onNo: null,
       },
     });
@@ -406,7 +406,7 @@ test("close --preview names run.json drift after the cache is rebuilt", async ()
       decision: {
         question: `run.json drifted 1 times. Close ${name}?`,
         onYes: `atry close ${name} --via confirm --ack-warnings`,
-        onYesArg: `atry close ${name} --via arg --ack-warnings`,
+        onYesArg: null,
         onNo: null,
       },
     });

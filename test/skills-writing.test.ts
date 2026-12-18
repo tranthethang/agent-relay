@@ -18,6 +18,8 @@ test("glossary uses v2 terms and drops decide and stamp", () => {
   expect(glossary).toContain("`stage folder`");
   expect(glossary).toContain("`events`");
   expect(glossary).toContain("`10-plan/`");
+  expect(glossary).toContain("`10-plan/T<n>.md`");
+  expect(glossary).toContain("`20-implement/T<n>.md`");
   expect(glossary).not.toMatch(/`decide`/);
   expect(glossary).not.toMatch(/`stamp`/);
 });

@@ -313,10 +313,10 @@ test("brainstorm creation rejects a duplicate and a missing directory", async ()
       message: "brainstorm already exists",
     });
     await expect(resolveBrainstorm(join(dir, ".agent-relay"), "missing-name")).rejects
-      .toMatchObject({ message: "invalid brainstorm name" });
+      .toMatchObject({ message: "brainstorm or run not found" });
     await writeFile(join(dir, ".agent-relay", "brainstorms", "20261019-file-note"), "x");
     await expect(resolveBrainstorm(join(dir, ".agent-relay"), "20261019-file-note")).rejects
-      .toMatchObject({ message: "brainstorm not found" });
+      .toMatchObject({ message: "brainstorm or run not found" });
     expect(created.path).toContain("coverage-notes");
     await expect(createBrainstorm({ cwd: dir, slug: "Bad Slug" })).rejects.toThrow();
   });

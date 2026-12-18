@@ -60,6 +60,13 @@ test("lite stays within maxTokens budget", () => {
 
 test("lite restricts yes token to approve and includes Step 4 review criteria", () => {
   const step4 = /^## Step 4: Review and close[\s\S]*?(?=^## Rules)/m.exec(text)?.[0] ?? "";
+  expect(step4).toContain("references/review-checklist.md");
+  expect(step4).toContain("references/reviewer-conduct.md");
+  expect(step4).toContain("atry review decide <run> Q<n> <answer>");
+  expect(step4).toContain("`close` refuses while a `high` finding is `open`.");
+  expect(text).toContain("atry claim <run> T1 --session <tag>");
+  expect(text).toContain("atry integrate <run> T1");
+  expect(text).toContain("--allow-extra <reason>");
   expect(step4).toContain("A `yes` token in the skill call does not satisfy `close`.");
   expect(step4).not.toContain("decision.onYesArg");
   expect(step4).toContain("re-derive `20-implement/T1.md` claims from the diff");

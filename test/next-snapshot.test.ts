@@ -325,7 +325,7 @@ test("approve and close previews snapshot their prompt text", async () => {
         "decision": {
           "onNo": null,
           "onYes": "atry close <run> --via confirm --ack-warnings",
-          "onYesArg": "atry close <run> --via arg --ack-warnings",
+          "onYesArg": null,
           "question": "missing self review. Close <run>?",
         },
         "reasons": [
@@ -361,7 +361,7 @@ test("approve and close previews snapshot their prompt text", async () => {
         "decision": {
           "onNo": null,
           "onYes": "atry close <run> --via confirm",
-          "onYesArg": "atry close <run> --via arg",
+          "onYesArg": null,
           "question": "Close <run>?",
         },
         "reasons": [],

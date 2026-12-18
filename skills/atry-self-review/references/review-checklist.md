@@ -9,8 +9,8 @@ Shared checklist for `atry-self-review` and `atry-cross-review`. Check each item
 3. Edge cases and error paths: check empty input, a missing file, and a non-zero exit.
 4. Input handling and secrets: paths stay under the repo, and no secret is in logs or files.
    Why: A path outside the repo or a leaked token causes damage that a revert cannot undo.
-5. Locks and concurrency: each state change holds the run lock.
-   Why: Two sessions that write without the lock can lose or reorder events.
+5. Locks and concurrency: each shared-state write serializes concurrent access.
+   Why: Concurrent writes without synchronization can lose or reorder updates.
 6. Spec and doc drift: specs and the README match the code.
 7. Scope: edits stay inside task `files`, or the extra path has a reason.
    Why: An unplanned edit escapes the review that the plan set up for it.

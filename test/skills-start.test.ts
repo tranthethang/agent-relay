@@ -30,7 +30,6 @@ test("start inspects status and next and routes across all bundled skills", () =
   expect(text).toContain(".agent-relay not found");
   expect(text).toContain("integrate");
   expect(text).toContain("review done");
-  expect(text).toContain("decide");
   for (const name of skillNames.filter((skill) => skill !== "atry-start")) {
     expect(text).toContain(`\`${name}\``);
   }
@@ -47,10 +46,7 @@ test("start routes close and decide to the review skills", () => {
   expect(close).toContain("latest completed review");
   expect(close).toContain("`atry-self-review`");
   expect(close).toContain("`atry-cross-review`");
-  expect(text).toContain("the action has `args.review`, route by that review kind");
-  expect(text).toContain(
-    "When `args.review` is absent, recommend the skill of the latest review that has open items.",
-  );
+  expect(text).not.toContain("args.review");
 });
 
 test("start stays concise and within the skill token budget", () => {

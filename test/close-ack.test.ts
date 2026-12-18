@@ -50,7 +50,7 @@ test("a soft close refuses warnings until --ack-warnings and keeps them", async 
       decision: {
         question: "missing cross review. Close " + name + "?",
         onYes: `atry close ${name} --via confirm --ack-warnings`,
-        onYesArg: `atry close ${name} --via arg --ack-warnings`,
+        onYesArg: null,
         onNo: null,
       },
     });
@@ -131,9 +131,7 @@ test("a soft close needs --ack-open for an open question even with --ack-warning
     expect(decided.decision.onYes).toBe(
       `atry close ${name} --via confirm --ack-warnings --ack-open`,
     );
-    expect(decided.decision.onYesArg).toBe(
-      `atry close ${name} --via arg --ack-warnings --ack-open`,
-    );
+    expect(decided.decision.onYesArg).toBeNull();
     const unopened = await runCli(
       ["close", run.path, "--via", "confirm", "--ack-warnings"],
       dir,
@@ -141,7 +139,7 @@ test("a soft close needs --ack-open for an open question even with --ack-warning
     expect(unopened.code).toBe(4);
     expect(unopened.stderr).toBe("open: latest review has open questions\n");
 
-    const closed = await runCli(decisionArgs(decided, "onYesArg"), dir);
+    const closed = await runCli(decisionArgs(decided, "onYes"), dir);
     expect(closed.code, closed.stderr).toBe(0);
     const events = (await readFile(join(run.path, "events.jsonl"), "utf8")).trim().split("\n")
       .map((line) => JSON.parse(line) as { action: string; reason?: string });

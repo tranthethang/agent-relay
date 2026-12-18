@@ -1,7 +1,7 @@
 import { mkdir, realpath, rm, stat } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
-import { findRelayDir, listRunNames, runIdFromName } from "./discover.js";
+import { findRelayDir, listRunNames, resolveRun, runIdFromName } from "./discover.js";
 import { RelayError } from "./error.js";
 import { type EventLine, eventLineSchema } from "./event.js";
 import { atomicWrite, isEnoent } from "./files.js";
@@ -10,7 +10,6 @@ import { reduceEvents } from "./reduce.js";
 import { runJsonSchema } from "./run.js";
 import {
   brainstormDirNamePattern,
-  runDirNamePattern,
   runIdSchema,
   schemaVersion,
   slugSchema,
@@ -80,7 +79,9 @@ export async function createRun(input: {
   const head = await gitHead(input.cwd);
   const settings = await worktreeSettings(input.cwd, head);
   const relayDir = await ensureRelay(input.cwd);
-  const from = input.from === undefined ? undefined : await resolveFrom(relayDir, input.from);
+  const from = input.from === undefined
+    ? undefined
+    : await resolveFrom(relayDir, input.from, input.cwd);
   const { id, name, runDir } = await reserveRunDir(relayDir, ymd, slug, nowMs);
   let worktree: WorktreeRecord | undefined;
   let worktreeCreated = false;
@@ -207,19 +208,36 @@ async function reserveRunDir(
   }
 }
 
-export async function resolveFrom(relayDir: string, token: string): Promise<string> {
+export async function resolveFrom(
+  relayDir: string,
+  token: string,
+  cwd = dirname(relayDir),
+): Promise<string> {
   const name = basename(token);
-  if (!brainstormDirNamePattern.test(name)) {
-    throw new RelayError("validation", "invalid brainstorm name", "from");
+  if (brainstormDirNamePattern.test(name)) {
+    const brainstormDir = join(relayDir, "brainstorms", name);
+    if (await isEntry(brainstormDir, "dir")) {
+      return `brainstorms/${name}`;
+    }
   }
-  const brainstormDir = join(relayDir, "brainstorms", name);
-  if (await isEntry(brainstormDir, "dir")) {
-    return `brainstorms/${name}`;
+  try {
+    const runDir = await resolveRun(relayDir, token, cwd);
+    if (
+      await realpath(dirname(runDir)) === await realpath(relayDir)
+      && await isEntry(join(runDir, "run.json"), "file")
+    ) {
+      return basename(runDir);
+    }
+    throw new RelayError("not_found", "brainstorm or run not found", "from");
+  } catch (error) {
+    if (error instanceof RelayError && error.code === "ambiguous") {
+      throw new RelayError("ambiguous", error.message, "from");
+    }
+    if (error instanceof RelayError && error.code === "not_found") {
+      throw new RelayError("not_found", "brainstorm or run not found", "from");
+    }
+    throw error;
   }
-  if (runDirNamePattern.test(name) && await isEntry(join(relayDir, name, "run.json"), "file")) {
-    return name;
-  }
-  throw new RelayError("not_found", "brainstorm not found", "from");
 }
 
 export async function resolveBrainstorm(relayDir: string, token: string): Promise<string> {

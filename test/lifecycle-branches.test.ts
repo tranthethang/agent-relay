@@ -377,7 +377,7 @@ test("text helpers print optional lines only when present", () => {
       decision: {
         question: "Close it?",
         onYes: "atry close r --via confirm",
-        onYesArg: "atry close r --via arg",
+        onYesArg: null,
         onNo: null,
       },
     }),

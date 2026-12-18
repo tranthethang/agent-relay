@@ -119,6 +119,111 @@ test("atry run new links --from and skips a taken id", async () => {
     ], dir);
     expect(missingRun.code).toBe(3);
     expect(missingRun.stderr).toContain("from:");
+    expect(missingRun.stderr).toContain("brainstorm or run not found");
+
+    const fromById = await runCli([
+      "run",
+      "new",
+      "--slug",
+      "from-by-id",
+      "--title",
+      "From by ID",
+      "--from",
+      first.id,
+      "--json",
+    ], dir);
+    expect(fromById.code, fromById.stderr).toBe(0);
+    expect((JSON.parse(fromById.stdout) as { from?: string }).from).toBe(
+      `20261017-${first.id}-alpha-run`,
+    );
+
+    const fromBySlug = await runCli([
+      "run",
+      "new",
+      "--slug",
+      "from-by-slug",
+      "--title",
+      "From by slug",
+      "--from",
+      "alpha-run",
+      "--json",
+    ], dir);
+    expect(fromBySlug.code, fromBySlug.stderr).toBe(0);
+    expect((JSON.parse(fromBySlug.stdout) as { from?: string }).from).toBe(
+      `20261017-${first.id}-alpha-run`,
+    );
+
+    const invalidToken = await runCli([
+      "run",
+      "new",
+      "--slug",
+      "invalid-from",
+      "--title",
+      "Invalid from",
+      "--from",
+      "not_a_valid_token",
+    ], dir);
+    expect(invalidToken.code).toBe(3);
+    expect(invalidToken.stderr).toContain("brainstorm or run not found");
+    expect(invalidToken.stderr).not.toContain("invalid brainstorm name");
+
+    await mkdir(join(dir, ".agent-relay", "20261017-1000000000-empty-run"), {
+      recursive: true,
+    });
+    const noRunJson = await runCli([
+      "run",
+      "new",
+      "--slug",
+      "no-run-json",
+      "--title",
+      "No run json",
+      "--from",
+      "empty-run",
+    ], dir);
+    expect(noRunJson.code).toBe(3);
+    expect(noRunJson.stderr).toContain("brainstorm or run not found");
+
+    const dupSlug = await createRun({
+      cwd: dir,
+      slug: "alpha-run",
+      title: "Duplicate slug",
+      nowMs,
+    });
+    expect(dupSlug.slug).toBe("alpha-run");
+    const ambiguous = await runCli([
+      "run",
+      "new",
+      "--slug",
+      "ambiguous-from",
+      "--title",
+      "Ambiguous from",
+      "--from",
+      "alpha-run",
+    ], dir);
+    expect(ambiguous.code).toBe(3);
+    expect(ambiguous.stderr).toContain("ambiguous");
+
+    await withTempGitRepo(async (otherDir) => {
+      await gitCommit(otherDir);
+      const external = await createRun({
+        cwd: otherDir,
+        slug: "external-run",
+        title: "External run",
+        nowMs,
+      });
+      const outside = await runCli([
+        "run",
+        "new",
+        "--slug",
+        "from-outside",
+        "--title",
+        "From outside",
+        "--from",
+        external.path,
+      ], dir);
+      expect(outside.code).toBe(3);
+      expect(outside.stderr).toContain("brainstorm or run not found");
+    });
   });
 });
 

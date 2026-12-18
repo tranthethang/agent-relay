@@ -218,11 +218,16 @@ function syncOneFile(dest: string, body: string, source: string, checkOnly: bool
 
 function syncReviewTemplates(root: string, checkOnly: boolean): boolean {
   const selfReview = join(root, "skills/atry-self-review/references");
-  const crossReview = join(root, "skills/atry-cross-review/references");
+  const targets = [
+    join(root, "skills/atry-cross-review/references"),
+    join(root, "skills/atry-lite/references"),
+  ];
   let drift = false;
-  for (const name of REVIEW_TEMPLATES) {
-    if (!syncReviewTemplate(join(selfReview, name), join(crossReview, name), checkOnly)) {
-      drift = true;
+  for (const target of targets) {
+    for (const name of REVIEW_TEMPLATES) {
+      if (!syncReviewTemplate(join(selfReview, name), join(target, name), checkOnly)) {
+        drift = true;
+      }
     }
   }
   return drift;
@@ -256,7 +261,8 @@ function reviewTemplateMatches(src: string, dest: string): boolean {
 function syncPreflight(root: string, dirs: readonly string[], checkOnly: boolean): boolean {
   const preflight = join(root, "specs/80-skills-integration/00-skill-bridge/preflight.md");
   if (!existsSync(preflight)) fail(`Error: ${preflight} not found`);
-  const body = trimBlankLines(readFileSync(preflight, "utf8"));
+  const range = `>=${readFloor(root)}`;
+  const body = trimBlankLines(readFileSync(preflight, "utf8")).replaceAll("<requires-atry>", range);
   let drift = false;
   for (const dir of dirs) {
     if (!syncSkillBlock(join(dir, "SKILL.md"), "PREFLIGHT", body, checkOnly)) drift = true;

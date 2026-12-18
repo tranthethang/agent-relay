@@ -54,14 +54,18 @@ test("drift stays within the skill token budget", () => {
 
 test("drift clarifies write exceptions and verifies cross-review completion", () => {
   const rules = /^## Rules[\s\S]*?(?=^## Sync)/m.exec(text)?.[0] ?? "";
-  expect(rules).toContain("Two exceptions apply:");
+  expect(rules).toContain("One exception applies:");
   expect(rules).toContain("`atry docs init` writes `.agent-relay.json`");
-  expect(rules).toContain("Step 10 also skips re-confirmation");
-  expect(rules).toContain("`approve` still gates edits");
+  expect(rules).not.toContain("Step 10");
   const sync = /^## Sync[\s\S]*?(?=^## Citations)/m.exec(text)?.[0] ?? "";
-  expect(sync).toContain("Check `events.jsonl` for a `cross-review` `completed` event.");
+  expect(sync).toContain("paths.plan");
+  expect(sync).toContain("paths.run");
   expect(sync).toContain(
-    "When missing, stop and tell the developer to finish `atry-cross-review` first.",
+    "Check `events.jsonl` for a `closed` lifecycle or a `cross-review` `completed` event.",
+  );
+  expect(sync).toContain(
+    "When neither exists, stop and tell the developer to finish `atry-cross-review` first.",
   );
   expect(sync.indexOf("events.jsonl")).toBeLessThan(sync.indexOf("Inspect the git diff"));
+  expect(text).toContain("exclude them from the docs-only `atry-lite` run");
 });

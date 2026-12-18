@@ -14,12 +14,13 @@ test("plan uses run new, plan new, and plan done", () => {
   expect(text).toContain("atry close <run> --preview");
   expect(text).toContain("tasks.input.json");
   expect(text).not.toContain("the policy at the run base");
-  expect(text).toContain("Read `strict.plan` from `.agent-relay.json` at `HEAD` before `run new`.");
+  expect(text).toContain("Read `strict.plan` from `.agent-relay.json` at `HEAD` before `run new`");
   expect(text).toContain("When `.agent-relay.json` is missing at `HEAD`, use the default `false`.");
   expect(text).toContain(
-    "When the user names a run with empty `tasks` in `atry context` and `10-plan/tasks.input.json` exists, skip steps 1 to 7.",
+    "When the user names a run with empty `tasks` in `atry context` and `10-plan/tasks.input.json` exists, skip steps 1 to 4.",
   );
-  expect(text.indexOf("skip steps 1 to 7")).toBeLessThan(text.indexOf("1. Run `atry run new"));
+  expect(text.indexOf("skip steps 1 to 4")).toBeLessThan(text.indexOf("1. Run `atry run new"));
+  expect(text).toContain("git show HEAD:.agent-relay.json");
   expect(text).toContain(
     "When it is `false`, `plan done` and `plan amend` allow more than eight tasks and print a warning.",
   );
@@ -37,7 +38,7 @@ test("plan rules that are not obvious carry a Why line", () => {
   expect(text).toMatch(/`files` lists the repo paths that the task will edit\.\nWhy: /);
   expect(text).toMatch(/Do not invent a ref\.\nWhy: /);
   expect(text).toMatch(
-    /Refuse `plan done` when an open card lacks a matching overview decision\.\nWhy: /,
+    /Do not run `atry plan done` when an open card lacks a matching overview decision\.\nWhy: /,
   );
 });
 
@@ -46,7 +47,9 @@ test("plan reads brainstorm notes and lifts decisions", () => {
   expect(text).toContain("read `open.json` in that brainstorm directory");
   expect(text).toContain("copy settled brainstorm choices into `## Decisions`");
   expect(text).toContain("resolve every `open.json` entry in overview prose before `plan done`");
-  expect(text).toContain("Refuse `plan done` when an open card lacks a matching overview decision");
+  expect(text).toContain(
+    "Do not run `atry plan done` when an open card lacks a matching overview decision",
+  );
   expect(text).toContain(
     "compare `notes.md` against `10-plan/overview.md` before running `atry plan done`",
   );
@@ -59,7 +62,7 @@ test("plan reads brainstorm notes and lifts decisions", () => {
 
 test("plan includes affected-docs confirmation inside Create before plan done", () => {
   const create = /^## Create[\s\S]*?(?=^## )/m.exec(text)?.[0] ?? "";
-  expect(create).toMatch(/10\. Infer affected docs.*confirm.*`files`/);
+  expect(create).toMatch(/\d+\. Infer affected docs.*confirm.*`files`/);
   expect(create.indexOf("Infer affected docs")).toBeLessThan(
     create.indexOf("Run `atry plan done <run>`"),
   );

@@ -66,9 +66,9 @@ test("implement rules that are not obvious carry a Why line", () => {
 test("implement runs tests and verifies acceptance before commit and task done", () => {
   const oneTask = /^## One task[\s\S]*?(?=^## Rules)/m.exec(text)?.[0] ?? "";
   expect(oneTask).toContain(
-    "Run the project tests and verify each item in `10-plan/<task>.md` `## Acceptance`.",
+    "Run `policy.testCommand` when configured, else the project's test command, and verify each item in `10-plan/<task>.md` `## Acceptance`.",
   );
-  expect(oneTask.indexOf("Run the project tests")).toBeLessThan(
+  expect(oneTask.indexOf("Run `policy.testCommand`")).toBeLessThan(
     oneTask.indexOf("Run `git status`"),
   );
   expect(oneTask.indexOf("Run `git status`")).toBeLessThan(

@@ -79,12 +79,12 @@ An `approve` or `close` action holds `atry approve <run> --preview` or
 object. Both previews also print `question:` and `on yes:` lines after their
 other lines.
 
-| Field      | Type           | Meaning                                                                       |
-| ---------- | -------------- | ----------------------------------------------------------------------------- |
-| `question` | string         | The question for the developer. It states the reason when `onYes` is `null`.  |
-| `onYes`    | string or null | The full command with `--via confirm`. `null` when the run must not go on.    |
-| `onYesArg` | string or null | The same command with `--via arg`, for a skill call that holds a `yes` token. |
-| `onNo`     | null           | Always `null`. A `n` answer stops the skill and records no event.             |
+| Field      | Type           | Meaning                                                                                                                |
+| ---------- | -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `question` | string         | The question for the developer. It states the reason when `onYes` is `null`.                                           |
+| `onYes`    | string or null | The full command with `--via confirm`. `null` when the run must not go on.                                             |
+| `onYesArg` | string or null | For `approve`, the same command with `--via arg` for a skill call that holds a `yes` token. Always `null` for `close`. |
+| `onNo`     | null           | Always `null`. A `n` answer stops the skill and records no event.                                                      |
 
 For close, `onYes` adds `--ack-warnings` when the preview recommends `n` and
 `strict.reviewIntegrity` is `false`. It adds `--ack-open` when the preview
