@@ -84,10 +84,14 @@ Background for run `20261030-preflight-requires-wording`:
 
 ## Tests before you claim done
 
+Format all edited files before running checks (`make fmt` runs `npm run sync` and
+`dprint fmt` for TypeScript, Markdown, and YAML; `npm run check` only checks
+`**/*.ts`, whereas CI runs `make fmt-check` across all `dprint.json` targets):
+
 ```bash
+make fmt-check
 npm test
 npm run check
-npm run sync:check
 npm run evals
 ```
 

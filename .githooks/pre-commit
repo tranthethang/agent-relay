@@ -1,5 +1,8 @@
 #!/bin/sh
 set -e
+unset GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_PREFIX
+export GIT_CONFIG_NOSYSTEM=1
+export GIT_CONFIG_GLOBAL=/dev/null
 npm run build
 npm run coverage:report
 dprint check
