@@ -34,14 +34,28 @@ export function runTestCommand(
   const started = performance.now();
   const { shell, args } = shellCommand(command, platform);
   return new Promise((resolve) => {
-    // Unix: own process group, so a timeout can kill the shell and its children.
-    const child = spawn(shell, args, {
-      cwd,
-      detached: platform !== "win32",
-      windowsHide: true,
-      windowsVerbatimArguments: platform === "win32",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
+    const child = (() => {
+      try {
+        // Unix: own process group, so a timeout can kill the shell and its children.
+        return spawn(shell, args, {
+          cwd,
+          detached: platform !== "win32",
+          windowsHide: true,
+          windowsVerbatimArguments: platform === "win32",
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+      } catch {
+        return undefined;
+      }
+    })();
+    if (child === undefined) {
+      resolve({
+        tests: { exit: 127, ms: Math.max(0, Math.round(performance.now() - started)) },
+        stdout: "",
+        stderr: "",
+      });
+      return;
+    }
     const stdout = new LineTail(tailLimit);
     const stderr = new LineTail(tailLimit);
     let timedOut = false;
@@ -97,10 +111,14 @@ export function killTree(
   if (child.pid === undefined) return;
   if (platform === "win32") {
     const taskkill = String.raw`C:\Windows\System32\taskkill.exe`;
-    spawn(taskkill, ["/pid", String(child.pid), "/t", "/f"], {
-      windowsHide: true,
-      stdio: "ignore",
-    }).on("error", () => child.kill());
+    try {
+      spawn(taskkill, ["/pid", String(child.pid), "/t", "/f"], {
+        windowsHide: true,
+        stdio: "ignore",
+      }).on("error", () => child.kill());
+    } catch {
+      child.kill();
+    }
     return;
   }
   signalGroup(child, "SIGKILL");
