@@ -271,21 +271,34 @@ test("skill helpers cover an empty bundle, a missing floor, and each directory c
     expect(mismatch.ok).toBe(false);
     expect(skillsStatusText(mismatch)).toContain("install:");
     expect(statusSkills({ dir: bare, root: source, installed: "9.0.0" }).ok).toBe(false);
-    expect(statusSkills({ tool: "cursor", root: source, installed: "9.0.0" }).dirs).toHaveLength(1);
-    expect(statusSkills({ root: source, installed: "9.0.0", all: true }).dirs.length)
-      .toBeGreaterThan(
+    const previousHome = process.env.HOME;
+    const previousUserProfile = process.env.USERPROFILE;
+    process.env.HOME = dir;
+    process.env.USERPROFILE = dir;
+    try {
+      expect(statusSkills({ tool: "cursor", root: source, installed: "9.0.0" }).dirs).toHaveLength(
         1,
       );
+      expect(statusSkills({ root: source, installed: "9.0.0", all: true }).dirs.length)
+        .toBeGreaterThan(
+          1,
+        );
 
-    const parseStatus = async (args: string[]): Promise<void> => {
-      const program = new Command();
-      program.exitOverride();
-      program.option("--json", "print JSON");
-      registerSkills(program);
-      await program.parseAsync(["skills", "status", ...args], { from: "user" });
-    };
-    await parseStatus(["--tool", "cursor", "--dir", bare]);
-    await parseStatus(["--tool", "cursor"]);
+      const parseStatus = async (args: string[]): Promise<void> => {
+        const program = new Command();
+        program.exitOverride();
+        program.option("--json", "print JSON");
+        registerSkills(program);
+        await program.parseAsync(["skills", "status", ...args], { from: "user" });
+      };
+      await parseStatus(["--tool", "cursor", "--dir", bare]);
+      await parseStatus(["--tool", "cursor"]);
+    } finally {
+      if (previousHome === undefined) delete process.env.HOME;
+      else process.env.HOME = previousHome;
+      if (previousUserProfile === undefined) delete process.env.USERPROFILE;
+      else process.env.USERPROFILE = previousUserProfile;
+    }
   });
 });
 
