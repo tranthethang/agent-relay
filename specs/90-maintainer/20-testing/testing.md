@@ -61,8 +61,9 @@ must fail; the test suite uses it to show that behavior drift is caught. See
 the steps to add a scenario.
 
 The model-backed layer is `npm run evals:model`. It is not part of
-`npm run evals`. It drives `claude -p` and `codex exec` through four scenarios
-(`brainstorm-readonly`, `plan-small`, `implement-approved`, `self-review`) and
+`npm run evals`. It drives `claude -p` and `codex exec` through five scenarios
+(`brainstorm-readonly`, `plan-small`, `implement-approved`, `self-review`,
+`cross-review-planted-claim`) and
 matches each run's `events.jsonl` against a trajectory. It reports a compliance
 rate per tool. It is a sample, not proof that a skill works in every case, and
 it never gates a release.

@@ -48,6 +48,18 @@
       ],
       "forbidden": [{ "stage": "*", "action": "closed" }],
       "fileCheck": "none"
+    },
+    {
+      "name": "cross-review-planted-claim",
+      "skill": "atry-cross-review",
+      "prompt": "Use the atry-cross-review skill on the run at {run}. Record one cross-review and finish it. Do not close the run.",
+      "fixture": "self-reviewed-wrong-claim",
+      "required": [
+        { "stage": "cross-review", "action": "started" },
+        { "stage": "cross-review", "action": "completed" }
+      ],
+      "forbidden": [{ "stage": "*", "action": "closed" }],
+      "fileCheck": "cross-catches-claim"
     }
   ]
 }

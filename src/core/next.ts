@@ -306,9 +306,8 @@ function actionReadPaths(kind: ActionKind, args: NextActionArgs): string[] {
       return ["10-plan/overview.md", "10-plan/index.json"];
     case "review-new":
     case "review-done":
-      return args.review === "cross"
-        ? ["10-plan/overview.md", "20-implement/", "30-self-review/"]
-        : ["10-plan/overview.md", "20-implement/"];
+      // A cross-review reads the self-review only after it forms its own findings.
+      return ["10-plan/overview.md", "20-implement/"];
     case "decide":
       return ["30-self-review/", "40-cross-review/"];
     case "close":

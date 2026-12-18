@@ -151,18 +151,19 @@ tasks. A closed run carries no actions.
 
 ## Read Paths
 
-| `kind`                              | `read`                                                       |
-| ----------------------------------- | ------------------------------------------------------------ |
-| `plan-new`                          | `10-plan/`                                                   |
-| `plan-done`                         | `10-plan/` and `10-plan/tasks.input.json`                    |
-| `approve`                           | `10-plan/overview.md` and `10-plan/index.json`               |
-| `task-start`, `integrate`           | `10-plan/overview.md` and `10-plan/<task>.md`                |
-| `stage-start`, `stage-done`         | `10-plan/overview.md` and `10-plan/index.json`               |
-| `review-new`, `review-done` (self)  | `10-plan/overview.md` and `20-implement/`                    |
-| `review-new`, `review-done` (cross) | the self paths and `30-self-review/`                         |
-| `decide`                            | `30-self-review/` and `40-cross-review/`                     |
-| `close`                             | `10-plan/overview.md`, `30-self-review/`, `40-cross-review/` |
-| `none`                              | empty for a closed run; the plan index for `atry list`       |
+| `kind`                      | `read`                                                       |
+| --------------------------- | ------------------------------------------------------------ |
+| `plan-new`                  | `10-plan/`                                                   |
+| `plan-done`                 | `10-plan/` and `10-plan/tasks.input.json`                    |
+| `approve`                   | `10-plan/overview.md` and `10-plan/index.json`               |
+| `task-start`, `integrate`   | `10-plan/overview.md` and `10-plan/<task>.md`                |
+| `stage-start`, `stage-done` | `10-plan/overview.md` and `10-plan/index.json`               |
+| `review-new`, `review-done` | `10-plan/overview.md` and `20-implement/`                    |
+| `decide`                    | `30-self-review/` and `40-cross-review/`                     |
+| `close`                     | `10-plan/overview.md`, `30-self-review/`, `40-cross-review/` |
+| `none`                      | empty for a closed run; the plan index for `atry list`       |
+
+A cross-review reads `30-self-review/` in Review method step 4, after it forms its own findings.
 
 `command` and `recommendation` stay in the payload. `schema` stays `1`.
 
