@@ -1,0 +1,12 @@
+{
+  "skills": {
+    "skill-scanner": {
+      "commit": "c6bfe453920f579a497019f3b03e8adbf182c32d",
+      "computedHash": "1f84dfbf0dbde783c525e64d5e7d8a1639add6790f3da62bd4390f0137f66135",
+      "skillPath": "skills/skill-scanner/SKILL.md",
+      "source": "getsentry/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
