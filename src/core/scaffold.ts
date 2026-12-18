@@ -222,7 +222,10 @@ export async function resolveFrom(
   }
   try {
     const runDir = await resolveRun(relayDir, token, cwd);
-    if (await isEntry(join(runDir, "run.json"), "file")) {
+    if (
+      await realpath(dirname(runDir)) === await realpath(relayDir)
+      && await isEntry(join(runDir, "run.json"), "file")
+    ) {
       return basename(runDir);
     }
     throw new RelayError("not_found", "brainstorm or run not found", "from");

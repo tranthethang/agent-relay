@@ -50,7 +50,7 @@ Continue only after the user chooses.
 
 ## Create
 
-When the user names a run with empty `tasks` in `atry context` and `10-plan/tasks.input.json` exists, skip steps 1 to 6.
+When the user names a run with empty `tasks` in `atry context` and `10-plan/tasks.input.json` exists, skip steps 1 to 4.
 Why: A new run there leaves the first run open, so `atry-start` sees two open runs.
 
 1. Run `atry run new --slug <slug> --title <title>` (add `--from <brainstorm>` when brainstorm notes already exist).

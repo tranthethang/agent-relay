@@ -202,6 +202,28 @@ test("atry run new links --from and skips a taken id", async () => {
     ], dir);
     expect(ambiguous.code).toBe(3);
     expect(ambiguous.stderr).toContain("ambiguous");
+
+    await withTempGitRepo(async (otherDir) => {
+      await gitCommit(otherDir);
+      const external = await createRun({
+        cwd: otherDir,
+        slug: "external-run",
+        title: "External run",
+        nowMs,
+      });
+      const outside = await runCli([
+        "run",
+        "new",
+        "--slug",
+        "from-outside",
+        "--title",
+        "From outside",
+        "--from",
+        external.path,
+      ], dir);
+      expect(outside.code).toBe(3);
+      expect(outside.stderr).toContain("brainstorm or run not found");
+    });
   });
 });
 
