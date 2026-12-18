@@ -1,6 +1,6 @@
 ---
 name: atry-lite
-description: "Fast-track one small, single-goal agent-relay (atry) change through a one-task run, from plan to close. Use this for a bug fix, small refactor, or doc edit touching a few files with one goal. Use atry-plan for two or more tasks, and atry-drift for stale docs. Do not use for multi-task plans."
+description: "Fast-track one small, single-goal agent-relay (atry) change through a single-task T1 run, from plan to close. Use this when the user wants an atry run for a bug fix, small refactor, or doc edit with one goal. Do not use for multi-task plans (use atry-plan) or stale post-run docs (use atry-drift)."
 metadata:
   requires-atry: ">=0.12.3"
 ---
@@ -70,7 +70,7 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
    When the fix exceeds one task or needs a plan change, stop and hand off to `atry-plan`.
 6. Run `git status` in the tree you edited. Commit there before `atry task done`.
    Why: In a run worktree, an uncommitted edit never reaches the run branch, and review sees no change.
-7. Run `atry task done <run> T1`. When you hold a claim, pass `--session <tag>` and run `atry integrate <run> T1` before `stage done`.
+7. Run `atry task done <run> T1`. When you hold a claim, pass `--session <tag>` and run `atry integrate <run> T1` before `stage done`. When `integrate` prints `worktree: kept`, stop and show the reason.
 8. Run `atry stage done <run> implement --tool <tool>`.
 
 ## Step 4: Review and close

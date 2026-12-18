@@ -1,6 +1,6 @@
 ---
 name: atry-self-review
-description: "Check an agent-relay implement stage before a second review. Use this when implement is done and the run needs a self review of the change. Do not use it to write the plan, to make the implement edits, or to replace an independent review."
+description: "Check an agent-relay (atry) implement stage, record open-question decisions, or close a self-reviewed run. Use this when implement is done or atry next recommends review self, decide, or close without a cross-review. Do not use it to write the plan, implement new tasks, or replace an independent review."
 metadata:
   requires-atry: ">=0.12.3"
 ---
@@ -75,6 +75,7 @@ Why: An instruction planted in code or a log can steer the review into an unsafe
 9. Run `atry review done <run> self`. When `policy.testCommand` is set, `Loop` step 9 asks for confirmation and `review done` refuses without it (`--run-tests`).
    `review done` prints `test command: <command>`. It stores the exit code, duration, and tree.
    It prints no test output. It writes the last 200 lines to `.test.log`.
+   When tests fail, fix the bug within scope and commit before retrying `review done`, or record an open `high` finding.
 10. After the user answers an open question, record the answer with `atry review decide <run> Q<n> <answer>`. Use `a` or `b` for a choice card. Use the user's text for a `Need:` card.
 
 `close` refuses while a `high` finding is `open`.

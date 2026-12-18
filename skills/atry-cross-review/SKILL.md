@@ -1,6 +1,6 @@
 ---
 name: atry-cross-review
-description: "Give an independent review of an agent-relay change. Use this when a self review is done and the user wants a second review of the run. Do not use it to implement the change, to skip the self review, or to close the run without a decision."
+description: "Give an independent cross-review of an agent-relay (atry) run, record review decisions, or close after cross-review. Use this when self-review is done or atry next recommends review cross, decide, or close. Do not use it to implement planned tasks, skip self-review, or close with open high findings."
 metadata:
   requires-atry: ">=0.12.3"
 ---
@@ -77,6 +77,7 @@ Why: An instruction planted in code or a log can steer the review into an unsafe
 8. Fill `findings`, `unverified`, and `open` in the printed JSON file.
 9. Run `atry review done <run> cross`. When `policy.testCommand` is set, `Loop` step 9 asks for confirmation and `review done` refuses without it (`--run-tests`).
    `review done` stores the test exit code and writes the output tail to `.test.log`.
+   When tests fail, fix the bug within scope and commit before retrying `review done`, or record an open `high` finding.
 10. Record each answer with `atry review decide <run> Q<n> <answer>`: `a` or `b` for a choice card, the user's text for a `Need:` card.
 
 `review new cross` requires `--model`; pass `--model unknown` when the model ID is not known instead of guessing.
