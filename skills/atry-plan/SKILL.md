@@ -1,6 +1,6 @@
 ---
 name: atry-plan
-description: "Create an agent-relay (atry) run and write its plan: overview, task list, and per-task Acceptance. Use this when the user asks to plan or split a change into tasks, or starts from brainstorm notes with --from. Use atry-lite for one task. Do not use it to discuss options, implement, or review."
+description: "Create an agent-relay (atry) run and write its 10-plan files: overview, task list, and per-task Detail and Acceptance. Use this when the user asks for an atry plan with two or more tasks, or passes brainstorm notes with --from. Do not use it for host plan mode, a plan without an atry run, or one goal in known files (use atry-lite). Do not use it to weigh options, implement, or review."
 metadata:
   requires-atry: ">=0.12.3"
 ---

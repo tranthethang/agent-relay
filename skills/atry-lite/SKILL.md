@@ -1,6 +1,6 @@
 ---
 name: atry-lite
-description: "Fast-track one small, single-goal agent-relay (atry) change through a single-task T1 run, from plan to close. Use this when the user wants an atry run for a bug fix, small refactor, or doc edit with one goal. Do not use for multi-task plans (use atry-plan) or stale post-run docs (use atry-drift)."
+description: "Take one small agent-relay (atry) change through a single-task T1 run, from plan to close. Use this when the user wants an atry run for one goal in known files: a bug fix, small refactor, or doc edit. Do not use it for two or more goals or an architecture change (use atry-plan), or to find stale docs after a run (use atry-drift)."
 metadata:
   requires-atry: ">=0.12.3"
 ---

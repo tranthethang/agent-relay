@@ -1,6 +1,6 @@
 ---
 name: atry-brainstorm
-description: "Investigate an agent-relay (atry) question read-only before any run or file change. Use this when the user explores an idea, weighs design options, or lists open questions without edits. Do not use it to create a run, write 10-plan files (use atry-plan), implement code, or review a change."
+description: "Investigate an agent-relay (atry) question read-only and, on request, save brainstorm notes for a later atry-plan --from. Use this when the user asks to brainstorm or compare options before an atry run. Do not use it for design chat outside atry or to route a request (use atry-start). Do not use it to create a run, write 10-plan files, implement, or review."
 metadata:
   requires-atry: ">=0.12.3"
 ---
