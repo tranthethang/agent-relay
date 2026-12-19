@@ -8,12 +8,14 @@ worktrees.
 atry list <run>
 atry claim <run> T1 --session <tag>
 atry release <run> T1 --session <tag>
-atry steal <run> T1 --session <tag> --ttl <minutes>
+atry steal <run> T1 --session <tag> --ttl <minutes> --reason "<text>"
 ```
 
 A claim writes `locks/<task>.lock` and records `claimed` plus `task-started`.
 Release removes the lock when the session matches. `task done` and `task skip`
 also drop the lock when `--session` matches the owner.
+`steal` refuses a `--ttl` below 15 minutes and a blank `--reason`. It records
+the reason on the `stolen` event.
 
 With `worktree.enabled` true, `claim` creates one worktree and one branch for
 the task. The task worktree must be committed before `task done` and

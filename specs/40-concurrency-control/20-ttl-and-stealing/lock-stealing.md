@@ -5,8 +5,12 @@ If an agent process terminates abruptly or fails to make progress, its task clai
 ## Invocation
 
 ```bash
-atry steal <run> <task> --session <tag> --ttl <minutes>
+atry steal <run> <task> --session <tag> --ttl <minutes> --reason "<text>"
 ```
+
+`--ttl` must be at least 15 minutes (`minStealTtlMinutes`). A smaller value exits with a `usage` error.
+Without that floor, `--ttl 0` would take the lock of a session that is still working.
+`--reason` is required. A blank reason exits with a `validation` error.
 
 ## Algorithm
 
@@ -15,4 +19,4 @@ atry steal <run> <task> --session <tag> --ttl <minutes>
 3. Read `locks/<task>.lock`. Age is `Date.now() - Date.parse(lock.ts)`.
 4. If the age is below `ttl` minutes, throw `RelayError("lock", ...)`.
 5. If the age is at least `ttl` minutes, delete the old lock and create a new one for the session.
-6. Append an event with `action: "stolen"` and the current working-tree hash.
+6. Append an event with `action: "stolen"`, the trimmed `reason`, and the current working-tree hash.

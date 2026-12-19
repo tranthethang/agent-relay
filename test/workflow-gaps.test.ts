@@ -269,7 +269,7 @@ test("claim and steal reject an empty session, a bad ttl, and a foreign lock", a
       .toBe(0);
     await expect(claimTask(run, "T1", " ")).rejects.toMatchObject({ fieldPath: "session" });
     await expect(claimTask(run, "nope", "ada")).rejects.toMatchObject({ fieldPath: "task" });
-    await expect(stealTask(run, "T1", "ada", Number.NaN)).rejects.toMatchObject({
+    await expect(stealTask(run, "T1", "ada", Number.NaN, "gone")).rejects.toMatchObject({
       fieldPath: "ttl",
     });
     await expect(assertClaimOwner(run, "T1", "ada")).resolves.toBeUndefined();

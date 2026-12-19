@@ -141,7 +141,7 @@
           "stderr": "locks/T1.lock: lock held by alpha\n"
         },
         {
-          "argv": ["steal", "1792660551", "T1", "--session", "beta", "--ttl", "30"],
+          "argv": ["steal", "1792660551", "T1", "--session", "beta", "--ttl", "30", "--reason", "alpha stopped"],
           "exit": 0,
           "stdout": "task: T1\nstatus: in-progress\nsession: beta\naction: stolen\nimplement: .agent-relay/20261022-1792660551-skill-verification/20-implement/T1.md\n"
         },

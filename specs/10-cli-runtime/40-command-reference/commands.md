@@ -32,7 +32,7 @@ atry task done <run> T1 [--session <tag>] [--allow-extra "<reason>"]
 atry task skip <run> T1 --reason "<text>" [--session <tag>]
 atry claim <run> T1 --session <tag>
 atry release <run> T1 --session <tag> [--force --reason "<text>"]
-atry steal <run> T1 --session <tag> --ttl <minutes>
+atry steal <run> T1 --session <tag> --ttl <minutes> --reason "<text>"
 atry integrate <run> T1
 atry guard <run> <path> [--session <tag>]
 atry list <run>

@@ -2,7 +2,7 @@ import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { readOwner } from "../src/core/lock.js";
-import { gitCommit, runCli, withTempGitRepo } from "./helper.js";
+import { ageLock, gitCommit, runCli, withTempGitRepo } from "./helper.js";
 import { createRun, startImplement, writeTasks } from "./plan-helper.js";
 
 async function staleLock(run: string, task: string, session: string): Promise<void> {
@@ -15,7 +15,7 @@ async function staleLock(run: string, task: string, session: string): Promise<vo
         session,
         pid: 1,
         host: "test",
-        ts: new Date(Date.now() - 120_000).toISOString(),
+        ts: new Date(Date.now() - 30 * 60_000).toISOString(),
       })
     }\n`,
   );
@@ -31,15 +31,17 @@ test("steal keeps an existing guard and removes its own", async () => {
     expect((await runCli(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
     const guard = join(run, "locks", "T1.steal");
     await writeFile(guard, "keep\n");
-    const refused = await runCli(["steal", run, "T1", "--session", "bob", "--ttl", "0"], dir);
+    const steal = ["steal", run, "T1", "--session", "bob", "--ttl", "15", "--reason", "gone"];
+    const refused = await runCli(steal, dir);
     expect(refused.code).toBe(5);
     expect(refused.stderr).toContain("locks/T1.steal");
     expect(await readFile(guard, "utf8")).toBe("keep\n");
     expect((await readOwner(run, "T1")).session).toBe("alice");
 
     await rm(guard);
-    const stolen = await runCli(["steal", run, "T1", "--session", "bob", "--ttl", "0"], dir);
-    expect(stolen.code).toBe(0);
+    await ageLock(run, "T1", 16);
+    const stolen = await runCli(steal, dir);
+    expect(stolen.code, stolen.stderr).toBe(0);
     await expect(access(guard)).rejects.toMatchObject({ code: "ENOENT" });
     expect((await readOwner(run, "T1")).session).toBe("bob");
   });
@@ -57,7 +59,17 @@ test("steal refuses an overlap and removes the guard", async () => {
     await startImplement(dir, run);
     expect((await runCli(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
     await staleLock(run, "T2", "carol");
-    const refused = await runCli(["steal", run, "T2", "--session", "bob", "--ttl", "1"], dir);
+    const refused = await runCli([
+      "steal",
+      run,
+      "T2",
+      "--session",
+      "bob",
+      "--ttl",
+      "15",
+      "--reason",
+      "gone",
+    ], dir);
     expect(refused.code).toBe(5);
     expect(refused.stderr).toContain("T2.files: overlaps T1");
     await expect(access(join(run, "locks", "T2.steal"))).rejects.toMatchObject({ code: "ENOENT" });
@@ -76,7 +88,11 @@ test("two concurrent steals and one wins", async () => {
     const results = await Promise.all(
       Array.from(
         { length: 8 },
-        (_, index) => runCli(["steal", run, "T1", "--session", `s${index}`, "--ttl", "1"], dir),
+        (_, index) =>
+          runCli(
+            ["steal", run, "T1", "--session", `s${index}`, "--ttl", "15", "--reason", "gone"],
+            dir,
+          ),
       ),
     );
     const wins = results.filter((result) => result.code === 0);
