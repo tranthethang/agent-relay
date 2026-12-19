@@ -222,7 +222,9 @@ describe("claim branches", () => {
       fakeLock(done);
       await expect(claimTask(dir, "T1", "s")).rejects.toThrow("claim refused: T1 is done");
       fakeLock(done);
-      await expect(stealTask(dir, "T2", "s", 1)).rejects.toThrow("steal refused: T2 is skipped");
+      await expect(stealTask(dir, "T2", "s", 15, "gone")).rejects.toThrow(
+        "steal refused: T2 is skipped",
+      );
       const partial = state([{ id: "T1", status: "done" }] as RunState["tasks"]);
       fakeLock(partial);
       await expect(claimTask(dir, "T3", "s")).rejects.toThrow("claim refused: T2 is pending");

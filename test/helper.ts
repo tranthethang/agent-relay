@@ -196,3 +196,11 @@ function section(markdown: string, heading: string): string {
   }
   return body.join("\n").trim();
 }
+
+// Moves a task lock's `ts` back, so `atry steal` sees an old lock.
+export async function ageLock(runDir: string, task: string, minutes: number): Promise<void> {
+  const path = join(runDir, "locks", `${task}.lock`);
+  const lock = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
+  lock.ts = new Date(Date.now() - minutes * 60_000).toISOString();
+  await writeFile(path, `${JSON.stringify(lock)}\n`);
+}

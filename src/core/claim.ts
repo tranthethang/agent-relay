@@ -45,8 +45,12 @@ export type ClaimResult = {
   session: string;
   action: "claimed" | "stolen";
   implement: string;
+  reason?: string;
   worktree?: WorktreeRecord;
 };
+
+// A steal below this age would take the lock of a session that is still working.
+export const minStealTtlMinutes = 15;
 
 export type IntegrateResult = {
   schema: 1;
@@ -92,6 +96,7 @@ export function claimText(result: ClaimResult): string {
     `action: ${result.action}`,
     `implement: ${result.implement}`,
   ];
+  if (result.reason !== undefined) lines.push(`reason: ${result.reason}`);
   if (result.worktree !== undefined) {
     lines.push(`worktree: ${result.worktree.path}`, `branch: ${result.worktree.branch}`);
   }
@@ -360,11 +365,17 @@ export async function stealTask(
   task: string,
   session: string,
   ttlMinutes: number,
+  reason: string,
 ): Promise<ClaimResult> {
   requireSession(session);
   if (!Number.isFinite(ttlMinutes) || ttlMinutes < 0) {
     throw new RelayError("usage", "ttl must be a non-negative number", "ttl");
   }
+  if (ttlMinutes < minStealTtlMinutes) {
+    throw new RelayError("usage", `ttl must be at least ${minStealTtlMinutes} minutes`, "ttl");
+  }
+  const text = reason.trim();
+  if (text.length === 0) throw new RelayError("validation", "reason is empty", "reason");
   const id = parseTaskId(task);
   return withRunLock(runDir, async (loaded) => {
     assertImplementing(loaded.run.state, "steal");
@@ -383,6 +394,7 @@ export async function stealTask(
         action: "stolen",
         task: id,
         session,
+        reason: text,
         tree,
       });
       const result: ClaimResult = {
@@ -393,6 +405,7 @@ export async function stealTask(
         session,
         action: "stolen",
         implement,
+        reason: text,
       };
       if (lock.path !== undefined && lock.branch !== undefined) {
         result.worktree = { path: lock.path, branch: lock.branch };

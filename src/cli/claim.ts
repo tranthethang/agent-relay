@@ -53,16 +53,17 @@ export function registerClaim(program: Command): void {
     .argument("<run>", "run id, slug, name, or path")
     .argument("<task>", "task id")
     .requiredOption("--session <tag>", "session tag")
-    .requiredOption("--ttl <minutes>", "lock age in minutes")
+    .requiredOption("--ttl <minutes>", "lock age in minutes, at least 15")
+    .requiredOption("--reason <text>", "why the lock owner is gone")
     .action(async (
       run: string,
       task: string,
-      opts: { session: string; ttl: string },
+      opts: { session: string; ttl: string; reason: string },
       command: Command,
     ) => {
       const runDir = await takeRun(command, run);
       writeResult(
-        await stealTask(runDir, task, opts.session, parseTtl(opts.ttl)),
+        await stealTask(runDir, task, opts.session, parseTtl(opts.ttl), opts.reason),
         commandJson(command),
         claimText,
       );

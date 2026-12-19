@@ -6,7 +6,7 @@ import { expect, test, vi } from "vitest";
 import { claimTask, integrateTask, listTasks, releaseTask, stealTask } from "../src/core/claim.js";
 import { readOwner } from "../src/core/lock.js";
 import { taskWorktreeBase } from "../src/core/worktree.js";
-import { gitCommit, runCli, withTempDir, withTempGitRepo } from "./helper.js";
+import { ageLock, gitCommit, runCli, withTempDir, withTempGitRepo } from "./helper.js";
 import { createRun, startImplement, writeTasks } from "./plan-helper.js";
 
 const execFileAsync = promisify(execFile);
@@ -65,19 +65,41 @@ test("claim release and steal record events and honor the lock", async () => {
     });
     await expect(readOwner(run, "T1")).rejects.toMatchObject({ code: "not_found" });
     expect((await runCli(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
-    const fresh = await runCli(["steal", run, "T1", "--session", "bob", "--ttl", "60"], dir);
-    expect(fresh.code).toBe(5);
-    const stolen = await runCli(
-      ["steal", run, "T1", "--session", "bob", "--ttl", "0", "--json"],
+    const reason = ["--reason", "alice stopped"];
+    const zero = await runCli(
+      ["steal", run, "T1", "--session", "bob", "--ttl", "0", ...reason],
       dir,
     );
-    expect(stolen.code).toBe(0);
+    expect(zero.code).not.toBe(0);
+    expect(zero.stderr).toContain("ttl must be at least 15 minutes");
+    expect((await readOwner(run, "T1")).session).toBe("alice");
+    const fresh = await runCli(
+      ["steal", run, "T1", "--session", "bob", "--ttl", "15", ...reason],
+      dir,
+    );
+    expect(fresh.code).toBe(5);
+    expect(fresh.stderr).toContain("lock held by alice");
+    const bare = await runCli(["steal", run, "T1", "--session", "bob", "--ttl", "15"], dir);
+    expect(bare.code).not.toBe(0);
+    expect(bare.stderr).toContain("--reason");
+    await ageLock(run, "T1", 16);
+    const stolen = await runCli(
+      ["steal", run, "T1", "--session", "bob", "--ttl", "15", ...reason, "--json"],
+      dir,
+    );
+    expect(stolen.code, stolen.stderr).toBe(0);
     expect(JSON.parse(stolen.stdout)).toMatchObject({
       task: "T1",
       session: "bob",
       action: "stolen",
+      reason: "alice stopped",
     });
     expect((await readOwner(run, "T1")).session).toBe("bob");
+    const log = (await readFile(join(run, "events.jsonl"), "utf8")).trim().split("\n");
+    expect(JSON.parse(log.at(-1) ?? "{}")).toMatchObject({
+      action: "stolen",
+      reason: "alice stopped",
+    });
     const forced = await runCli([
       "release",
       run,
@@ -144,9 +166,12 @@ test("direct claim lifecycle reports ownership, release, and stale lock theft", 
     expect((await listTasks(run)).tasks[0].owner).toBeUndefined();
 
     await claimTask(run, "T1", "alice");
-    await expect(stealTask(run, "T1", "bob", -1)).rejects.toThrow("ttl must be");
-    await expect(stealTask(run, "T1", "bob", 60)).rejects.toThrow();
-    const stolen = await stealTask(run, "T1", "bob", 0);
+    await expect(stealTask(run, "T1", "bob", -1, "gone")).rejects.toThrow("ttl must be");
+    await expect(stealTask(run, "T1", "bob", 0, "gone")).rejects.toThrow("at least 15 minutes");
+    await expect(stealTask(run, "T1", "bob", 15, "  ")).rejects.toThrow("reason is empty");
+    await expect(stealTask(run, "T1", "bob", 60, "gone")).rejects.toThrow();
+    await ageLock(run, "T1", 61);
+    const stolen = await stealTask(run, "T1", "bob", 60, "gone");
     expect(stolen).toMatchObject({ action: "stolen", session: "bob" });
     await expect(releaseTask(run, "T1", "bob", true)).rejects.toThrow("reason is empty");
     const forced = await releaseTask(run, "T1", "bob", true, "stale claim");
@@ -435,8 +460,20 @@ test("steal keeps the task worktree on the new lock", async () => {
       expect((await runCli(["claim", run, "T1", "--session", "alice"], repo)).code).toBe(0);
       const taskPath = join(dir, name, "T1");
       const branch = `${name}-T1`;
+      await ageLock(run, "T1", 20);
       const stolen = await runCli(
-        ["steal", run, "T1", "--session", "bob", "--ttl", "0", "--json"],
+        [
+          "steal",
+          run,
+          "T1",
+          "--session",
+          "bob",
+          "--ttl",
+          "15",
+          "--reason",
+          "alice stopped",
+          "--json",
+        ],
         repo,
       );
       expect(stolen.code, stolen.stderr).toBe(0);
@@ -465,7 +502,8 @@ test("direct worktree claim, steal, release, and integrate keep their records co
       const record = claimed.worktree!;
       const runJson = JSON.parse(await readFile(join(run, "run.json"), "utf8"));
       expect(await taskWorktreeBase(run, runJson, "T1")).toMatchObject({ cwd: record.path });
-      const stolen = await stealTask(run, "T1", "bob", 0);
+      await ageLock(run, "T1", 16);
+      const stolen = await stealTask(run, "T1", "bob", 15, "alice stopped");
       expect(stolen.worktree).toEqual(record);
       await writeFile(join(record.path, "local.txt"), "dirty\n");
       const kept = await releaseTask(run, "T1", "bob", false);

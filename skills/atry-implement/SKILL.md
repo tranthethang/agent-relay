@@ -94,7 +94,10 @@ Add `--model <model>` to a `stage` command when you know the model.
 uses a task worktree. A task worktree must be committed before `atry task done`.
 Do not invent a meaning the plan does not state. Skip that task and record the reason.
 Why: A guessed meaning gives code that no reviewer can check against the plan.
-When a lock is stale, ask the user before running `atry steal <run> <task> --session <tag> --ttl <minutes>`.
+When a lock looks stale, show `session` and `ts` from `locks/<task>.lock`, then ask the user.
+On `y`, run `atry steal <run> <task> --session <tag> --ttl <minutes> --reason <text>`.
+Use `--ttl` of 15 or more, and put the user's reason in `--reason`.
+Why: A steal takes a lock that another session may still use.
 
 ## Rules
 

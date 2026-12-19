@@ -85,7 +85,17 @@ test("close requires a run", async () => {
 });
 
 test("claim steal rejects a non-numeric ttl", async () => {
-  const error = await parseError(["steal", "/some/run", "T1", "--session", "s", "--ttl", "abc"]);
+  const error = await parseError([
+    "steal",
+    "/some/run",
+    "T1",
+    "--session",
+    "s",
+    "--ttl",
+    "abc",
+    "--reason",
+    "gone",
+  ]);
   expect(error).toMatchObject({ code: "usage", message: "ttl must be a non-negative number" });
 });
 
