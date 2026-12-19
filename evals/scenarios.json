@@ -143,7 +143,7 @@
         {
           "argv": ["steal", "1792660551", "T1", "--session", "beta", "--ttl", "30", "--reason", "alpha stopped"],
           "exit": 0,
-          "stdout": "task: T1\nstatus: in-progress\nsession: beta\naction: stolen\nimplement: .agent-relay/20261022-1792660551-skill-verification/20-implement/T1.md\n"
+          "stdout": "task: T1\nstatus: in-progress\nsession: beta\naction: stolen\nimplement: .agent-relay/20261022-1792660551-skill-verification/20-implement/T1.md\nreason: alpha stopped\n"
         },
         {
           "argv": ["task", "done", "1792660551", "T1", "--session", "beta"],
