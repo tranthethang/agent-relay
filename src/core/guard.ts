@@ -45,15 +45,20 @@ export function guardExit(result: GuardResult): number {
 }
 
 // Real path of the nearest existing ancestor, with the missing tail joined back.
+// ENOTDIR (a path through a regular file, such as README.md/x) walks up like ENOENT.
 export async function realExisting(path: string): Promise<string> {
   try {
     return await realpath(path);
   } catch (error) {
-    if (!isEnoent(error)) throw error;
+    if (!isEnoent(error) && !isEnotdir(error)) throw error;
     const parent = dirname(path);
     if (parent === path) return path;
     return join(await realExisting(parent), basename(path));
   }
+}
+
+function isEnotdir(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOTDIR";
 }
 
 async function repoRelative(root: string, inputPath: string): Promise<string | null> {

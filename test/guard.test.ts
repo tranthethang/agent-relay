@@ -96,3 +96,25 @@ test("realExisting stops when dirname(path) equals path", async () => {
   vi.mocked(realpath).mockRejectedValue(enoent);
   await expect(realExisting(missing)).resolves.toBe(missing);
 });
+
+test("guard refuses a path through a regular file instead of crashing", async () => {
+  await withTempGitRepo(async (dir) => {
+    await gitCommit(dir);
+    const run = await createRun(dir, "guard-enotdir");
+    await writeTasks(run, [{ title: "Own", files: ["src/own.ts"] }]);
+    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    await startImplement(dir, run);
+    expect((await runCli(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
+    await writeFile(join(dir, "README.md"), "# readme\n");
+
+    const through = await runCli(["guard", run, "README.md/x", "--json"], dir);
+    expect(through.code, through.stderr).toBe(4);
+    expect(JSON.parse(through.stdout)).toMatchObject({ allowed: false, task: null });
+  });
+});
+
+test("realExisting rethrows an error other than ENOENT and ENOTDIR", async () => {
+  const eacces = Object.assign(new Error("EACCES"), { code: "EACCES" });
+  vi.mocked(realpath).mockRejectedValue(eacces);
+  await expect(realExisting(join(process.cwd(), "blocked"))).rejects.toBe(eacces);
+});
