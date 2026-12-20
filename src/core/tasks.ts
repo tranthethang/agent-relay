@@ -34,14 +34,6 @@ export const planIndexSchema = z.object({
 export type TasksInput = z.infer<typeof tasksInputSchema>;
 export type PlanIndex = z.infer<typeof planIndexSchema>;
 
-export function parseTasksInput(value: unknown): TasksInput {
-  return tasksInputSchema.parse(value);
-}
-
-export function parsePlanIndex(value: unknown): PlanIndex {
-  return planIndexSchema.parse(value);
-}
-
 export async function readPlanIndex(runDir: string): Promise<PlanIndex | null> {
   const rel = "10-plan/index.json";
   let value: unknown;

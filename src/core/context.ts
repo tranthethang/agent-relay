@@ -2,11 +2,10 @@ import { basename, join } from "node:path";
 import { rebuildRun } from "./cache.js";
 import { exists } from "./claim.js";
 import { fromZod, RelayError } from "./error.js";
-import { isEnoent, readJson } from "./files.js";
 import { type RunState } from "./reduce.js";
 import { type RunJson } from "./run.js";
 import { type ReviewEvidence, reviewEvidenceFor } from "./status.js";
-import { type PlanIndex, planIndexSchema } from "./tasks.js";
+import { type PlanIndex, readPlanIndex } from "./tasks.js";
 import { schemaVersion, taskIdSchema } from "./vocab.js";
 
 type TaskView = {
@@ -51,7 +50,7 @@ export type ContextResult = {
 
 export async function contextFor(runDir: string, task: string | undefined): Promise<ContextResult> {
   const loaded = await rebuildRun(runDir);
-  const index = await readIndex(runDir);
+  const index = await readPlanIndex(runDir);
   const tasks = mergeTasks(loaded.run.state, index);
   const reviews = {
     self: await reviewEvidenceFor(runDir, loaded.events, "self"),
@@ -169,26 +168,4 @@ function focusedTask(
   const found = tasks.find((item) => item.id === parsed.data);
   if (found === undefined) throw new RelayError("not_found", "task not found", "task");
   return { id: found.id, plan: found.path, implement: found.implement };
-}
-
-async function readIndex(runDir: string): Promise<PlanIndex | null> {
-  let value: unknown;
-  try {
-    value = await readJson(join(runDir, "10-plan", "index.json"));
-  } catch (error) {
-    if (isEnoent(error)) return null;
-    if (error instanceof RelayError && error.message === "invalid JSON") {
-      throw new RelayError("validation", "invalid JSON", "10-plan/index.json");
-    }
-    throw error;
-  }
-  const parsed = planIndexSchema.safeParse(value);
-  if (!parsed.success) {
-    const issue = fromZod(parsed.error);
-    const fieldPath = issue.fieldPath.length === 0
-      ? "10-plan/index.json"
-      : `10-plan/index.json:${issue.fieldPath}`;
-    throw new RelayError(issue.code, issue.message, fieldPath);
-  }
-  return parsed.data;
 }

@@ -4,7 +4,6 @@ import { expect, test, vi } from "vitest";
 import { distillRun } from "../src/core/distill.js";
 import { type EventLine } from "../src/core/event.js";
 import {
-  explainNext,
   explainNextWithChoices,
   formatAge,
   nextActions,
@@ -125,13 +124,19 @@ test("nextText reports an unknown state", () => {
 });
 
 test("explainNext gives a reason for each review command", () => {
-  expect(explainNext(`atry review new ${id} self`).reason).toBe(
+  expect(explainNextWithChoices(`atry review new ${id} self`).reason).toBe(
     "No self-review covers the current tree.",
   );
-  expect(explainNext(`atry review done ${id} self`).reason).toBe("Self-review has started.");
-  expect(explainNext(`atry review new ${id} cross`).reason).toBe("Cross-review has not started.");
-  expect(explainNext(`atry review done ${id} cross`).reason).toBe("Cross-review has started.");
-  expect(explainNext(`atry review new ${id} other`).reason).toBe(
+  expect(explainNextWithChoices(`atry review done ${id} self`).reason).toBe(
+    "Self-review has started.",
+  );
+  expect(explainNextWithChoices(`atry review new ${id} cross`).reason).toBe(
+    "Cross-review has not started.",
+  );
+  expect(explainNextWithChoices(`atry review done ${id} cross`).reason).toBe(
+    "Cross-review has started.",
+  );
+  expect(explainNextWithChoices(`atry review new ${id} other`).reason).toBe(
     "The next command comes from the run state.",
   );
 });
@@ -276,34 +281,36 @@ test("nextText prints state and marks developer decisions", () => {
 });
 
 test("explainNext gives a reason for each lifecycle command", () => {
-  expect(explainNext(`atry stage start ${id} implement`).reason).toBe(
+  expect(explainNextWithChoices(`atry stage start ${id} implement`).reason).toBe(
     "Implement has not started.",
   );
-  expect(explainNext(`atry stage done ${id} implement`).reason).toBe(
+  expect(explainNextWithChoices(`atry stage done ${id} implement`).reason).toBe(
     "Every implement task is done or skipped.",
   );
-  expect(explainNext(`atry approve ${id}`).reason).toBe("The plan is waiting for approval.");
-  expect(explainNext(`atry review decide ${id} 1`).reason).toBe(
+  expect(explainNextWithChoices(`atry approve ${id}`).reason).toBe(
+    "The plan is waiting for approval.",
+  );
+  expect(explainNextWithChoices(`atry review decide ${id} 1`).reason).toBe(
     "A review question is still open.",
   );
 });
 
 test("each action kind gets a question only when a person decides", () => {
-  const approve = explainNext(`atry approve ${id}`).actions[0];
+  const approve = explainNextWithChoices(`atry approve ${id}`).actions[0];
   expect(approve).toMatchObject({
     kind: "approve",
     command: `atry approve ${id} --preview`,
     question: "Read the decision in the preview. Ask the developer to answer y or n.",
   });
-  expect(explainNext(`atry approve ${id} --preview`).actions[0]?.command).toBe(
+  expect(explainNextWithChoices(`atry approve ${id} --preview`).actions[0]?.command).toBe(
     `atry approve ${id} --preview`,
   );
-  expect(explainNext(`atry close ${id}`).actions[0]).toMatchObject({
+  expect(explainNextWithChoices(`atry close ${id}`).actions[0]).toMatchObject({
     kind: "close",
     command: `atry close ${id} --preview`,
     question: "Read the decision in the preview. Ask the developer to answer y or n.",
   });
-  expect(explainNext(`atry review decide ${id} 1`).actions[0]?.question).toBe(
+  expect(explainNextWithChoices(`atry review decide ${id} 1`).actions[0]?.question).toBe(
     "Ask the developer to answer the open review questions.",
   );
   const commands: [string, string][] = [
@@ -318,7 +325,7 @@ test("each action kind gets a question only when a person decides", () => {
     [`atry review done ${id} cross`, "review-done"],
   ];
   for (const [command, kind] of commands) {
-    const action = explainNext(command).actions[0];
+    const action = explainNextWithChoices(command).actions[0];
     expect(action?.kind).toBe(kind);
     expect(action).not.toHaveProperty("question");
     expect(action?.needsHuman).toBe(false);
@@ -326,7 +333,7 @@ test("each action kind gets a question only when a person decides", () => {
       expect(action?.command).toBe(`${command} --tool <tool>`);
     }
   }
-  expect(explainNext(`atry review done ${id} cross`).actions[0]?.command).toBe(
+  expect(explainNextWithChoices(`atry review done ${id} cross`).actions[0]?.command).toBe(
     `atry review done ${id} cross`,
   );
 });

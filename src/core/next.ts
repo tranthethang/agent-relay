@@ -141,10 +141,6 @@ function reviewCommand(
   return `atry review ${verb} ${id} ${kind}`;
 }
 
-export function explainNext(command: string): NextResult {
-  return explainNextWithChoices(command);
-}
-
 function nextImplementingActions(
   id: string,
   state: RunState,

@@ -5,18 +5,18 @@ import { type RunState } from "../src/core/reduce.js";
 import {
   indexForImplement,
   openPlanTasks,
-  parsePlanIndex,
-  parseTasksInput,
+  planIndexSchema,
   readPlanIndex,
+  tasksInputSchema,
 } from "../src/core/tasks.js";
 import { withTempDir } from "./helper.js";
 
 test("parseTasksInput accepts the empty scaffold", () => {
-  expect(parseTasksInput({ schema: 1, tasks: [] }).tasks).toEqual([]);
+  expect(tasksInputSchema.parse({ schema: 1, tasks: [] }).tasks).toEqual([]);
 });
 
 test("parseTasksInput accepts deps and files", () => {
-  const input = parseTasksInput({
+  const input = tasksInputSchema.parse({
     schema: 1,
     tasks: [{ title: "Add the schema", deps: [], files: ["src/core/run.ts"] }],
   });
@@ -25,7 +25,7 @@ test("parseTasksInput accepts deps and files", () => {
 
 test("parseTasksInput rejects a task id before plan done assigns one", () => {
   expect(() =>
-    parseTasksInput({
+    tasksInputSchema.parse({
       schema: 1,
       tasks: [{ id: "T1", title: "Add the schema", deps: [], files: [] }],
     })
@@ -33,7 +33,7 @@ test("parseTasksInput rejects a task id before plan done assigns one", () => {
 });
 
 test("parsePlanIndex requires id and path", () => {
-  const index = parsePlanIndex({
+  const index = planIndexSchema.parse({
     schema: 1,
     tasks: [{
       id: "T1",
@@ -54,7 +54,7 @@ const emptyState: RunState = {
 };
 
 test("openPlanTasks treats a missing state row as pending", () => {
-  const index = parsePlanIndex({
+  const index = planIndexSchema.parse({
     schema: 1,
     tasks: [
       {
@@ -117,7 +117,7 @@ test("readPlanIndex reports a missing file, invalid JSON, and an invalid schema"
 
 test("parsePlanIndex rejects a forward-looking dep shape that is not an id", () => {
   expect(() =>
-    parsePlanIndex({
+    planIndexSchema.parse({
       schema: 1,
       tasks: [{
         id: "T2",

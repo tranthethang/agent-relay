@@ -6,8 +6,6 @@ const part = String.raw`(0|[1-9]\d*)`;
 const rangePattern = new RegExp(String.raw`^>=${part}\.${part}\.${part}$`);
 const versionPattern = new RegExp(String.raw`^${part}\.${part}\.${part}$`);
 
-export const installCommand = "npm i -g @tranthethang/agent-relay@latest";
-
 // The exact install command for a `>=X.Y.Z` range. A caller that must name a
 // version uses this instead of the `@latest` shortcut.
 export function installCommandFor(required: string): string {

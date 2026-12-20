@@ -664,7 +664,7 @@ function tailLines(text: string): string {
   return lines.slice(-200).join("\n");
 }
 
-function latestCompletedReview(events: readonly EventLine[]): EventLine | undefined {
+export function latestCompletedReview(events: readonly EventLine[]): EventLine | undefined {
   for (let index = events.length - 1; index >= 0; index -= 1) {
     const event = events[index];
     if (

@@ -22,7 +22,7 @@ import {
 } from "../src/core/lock.js";
 import { withRunLock } from "../src/core/mutate.js";
 import { indexFromTasks } from "../src/core/plan.js";
-import { brainstormNewText, createBrainstorm, resolveBrainstorm } from "../src/core/scaffold.js";
+import { brainstormNewText, createBrainstorm, resolveFrom } from "../src/core/scaffold.js";
 import { ensurePlanReady, gitCommit, runCli, withTempDir, withTempGitRepo } from "./helper.js";
 import { createRun, writeTasks } from "./plan-helper.js";
 
@@ -285,10 +285,10 @@ test("brainstorm creation rejects a duplicate and a missing directory", async ()
     await expect(createBrainstorm({ cwd: dir, slug: "coverage-notes" })).rejects.toMatchObject({
       message: "brainstorm already exists",
     });
-    await expect(resolveBrainstorm(join(dir, ".agent-relay"), "missing-name")).rejects
+    await expect(resolveFrom(join(dir, ".agent-relay"), "missing-name")).rejects
       .toMatchObject({ message: "brainstorm or run not found" });
     await writeFile(join(dir, ".agent-relay", "brainstorms", "20261019-file-note"), "x");
-    await expect(resolveBrainstorm(join(dir, ".agent-relay"), "20261019-file-note")).rejects
+    await expect(resolveFrom(join(dir, ".agent-relay"), "20261019-file-note")).rejects
       .toMatchObject({ message: "brainstorm or run not found" });
     expect(created.path).toContain("coverage-notes");
     await expect(createBrainstorm({ cwd: dir, slug: "Bad Slug" })).rejects.toThrow();

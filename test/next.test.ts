@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { type EventLine } from "../src/core/event.js";
-import { explainNext, formatAge, nextActions, nextStep } from "../src/core/next.js";
+import { explainNextWithChoices, formatAge, nextActions, nextStep } from "../src/core/next.js";
 import { reduceEvents } from "../src/core/reduce.js";
 import { type PlanIndex } from "../src/core/tasks.js";
 import { gitCommit, reachReview, runCli, withTempDir, withTempGitRepo } from "./helper.js";
@@ -22,15 +22,15 @@ test("formatAge uses minutes, hours, then days", () => {
 });
 
 test("explainNext marks approve, close, and decide as human steps", () => {
-  expect(explainNext("atry approve 1792208725")).toMatchObject({
+  expect(explainNextWithChoices("atry approve 1792208725")).toMatchObject({
     needsHuman: true,
     read: ["10-plan/overview.md", "10-plan/index.json"],
     reason: "The plan is waiting for approval.",
   });
-  expect(explainNext("atry close 1792208725").needsHuman).toBe(true);
-  expect(explainNext("atry review decide 1792208725").needsHuman).toBe(true);
-  expect(explainNext("atry stage start 1792208725 implement").needsHuman).toBe(false);
-  expect(explainNext("none")).toMatchObject({
+  expect(explainNextWithChoices("atry close 1792208725").needsHuman).toBe(true);
+  expect(explainNextWithChoices("atry review decide 1792208725").needsHuman).toBe(true);
+  expect(explainNextWithChoices("atry stage start 1792208725 implement").needsHuman).toBe(false);
+  expect(explainNextWithChoices("none")).toMatchObject({
     needsHuman: false,
     read: [],
     reason: "The run is closed or abandoned.",
@@ -39,10 +39,10 @@ test("explainNext marks approve, close, and decide as human steps", () => {
 
 test("each action carries a kind, args, and its requirement flags", () => {
   const id = "1792208725";
-  const approve = explainNext(`atry approve ${id}`).actions[0];
+  const approve = explainNextWithChoices(`atry approve ${id}`).actions[0];
   expect(approve).toMatchObject({ kind: "approve", args: { run: id } });
 
-  const task = explainNext(`atry task start ${id} T2`).actions[0];
+  const task = explainNextWithChoices(`atry task start ${id} T2`).actions[0];
   expect(task).toMatchObject({
     kind: "task-start",
     args: { run: id, task: "T2" },
@@ -50,7 +50,7 @@ test("each action carries a kind, args, and its requirement flags", () => {
   expect(task?.requiresSession).toBeUndefined();
   expect(task?.read).toEqual(["10-plan/overview.md", "10-plan/T2.md"]);
 
-  const cross = explainNext(`atry review new ${id} cross`).actions[0];
+  const cross = explainNextWithChoices(`atry review new ${id} cross`).actions[0];
   expect(cross).toMatchObject({
     kind: "review-new",
     args: { run: id, review: "cross" },
@@ -59,32 +59,32 @@ test("each action carries a kind, args, and its requirement flags", () => {
   expect(cross?.read).toEqual(["10-plan/overview.md", "20-implement/"]);
   expect(cross?.read).not.toContain("30-self-review/");
 
-  const crossDone = explainNext(`atry review done ${id} cross`).actions[0];
+  const crossDone = explainNextWithChoices(`atry review done ${id} cross`).actions[0];
   expect(crossDone).toMatchObject({ kind: "review-done", args: { run: id, review: "cross" } });
   expect(crossDone?.read).toEqual(["10-plan/overview.md", "20-implement/"]);
   expect(crossDone?.read).not.toContain("30-self-review/");
 
-  const selfDone = explainNext(`atry review done ${id} self`).actions[0];
+  const selfDone = explainNextWithChoices(`atry review done ${id} self`).actions[0];
   expect(selfDone).toMatchObject({ kind: "review-done", args: { run: id, review: "self" } });
   expect(selfDone?.requiresModel).toBeUndefined();
 
-  const stageStart = explainNext(`atry stage start ${id} implement`).actions[0];
+  const stageStart = explainNextWithChoices(`atry stage start ${id} implement`).actions[0];
   expect(stageStart).toMatchObject({
     kind: "stage-start",
     args: { run: id, stage: "implement" },
   });
   expect(stageStart?.read).toEqual(["10-plan/overview.md", "10-plan/index.json"]);
 
-  const close = explainNext(`atry close ${id} --preview`).actions[0];
+  const close = explainNextWithChoices(`atry close ${id} --preview`).actions[0];
   expect(close).toMatchObject({ kind: "close", args: { run: id } });
   expect(close?.read).toContain("30-self-review/");
 
-  const decide = explainNext(`atry review decide ${id} Q1 a`).actions[0];
+  const decide = explainNextWithChoices(`atry review decide ${id} Q1 a`).actions[0];
   expect(decide?.kind).toBe("decide");
   expect(decide?.needsHuman).toBe(true);
   expect(decide?.read).toEqual(["30-self-review/", "40-cross-review/"]);
 
-  const list = explainNext(`atry list ${id}`).actions[0];
+  const list = explainNextWithChoices(`atry list ${id}`).actions[0];
   expect(list).toMatchObject({ kind: "none", args: { run: id } });
   expect(list?.read).toEqual(["10-plan/index.json"]);
 });
@@ -150,19 +150,19 @@ test("nextStep walks the plan state before approve", () => {
     }),
   ).toBe(`atry approve ${id}`);
   expect(nextStep(id, planned, [])).toBe(`atry approve ${id}`);
-  expect(explainNext(`atry approve ${id} --preview`).actions[0]).toMatchObject({
+  expect(explainNextWithChoices(`atry approve ${id} --preview`).actions[0]).toMatchObject({
     kind: "approve",
     reason: "The plan is incomplete.",
   });
-  expect(explainNext(`atry close ${id} --preview`).actions[0]).toMatchObject({
+  expect(explainNextWithChoices(`atry close ${id} --preview`).actions[0]).toMatchObject({
     kind: "close",
     reason: "The run is ready for a developer close decision.",
   });
-  expect(explainNext(`atry plan done ${id}`).actions[0]).toMatchObject({
+  expect(explainNextWithChoices(`atry plan done ${id}`).actions[0]).toMatchObject({
     kind: "plan-done",
     read: ["10-plan/", "10-plan/tasks.input.json"],
   });
-  expect(explainNext(`atry plan new ${id}`).actions[0]).toMatchObject({
+  expect(explainNextWithChoices(`atry plan new ${id}`).actions[0]).toMatchObject({
     kind: "plan-new",
     read: ["10-plan/"],
   });
@@ -423,7 +423,7 @@ test("next commands run after only <tool> and <model> are replaced", async () =>
     const result = await runCli(filled.split(" ").slice(1), dir);
     expect(result.code, result.stderr).toBe(0);
 
-    const cross = explainNext(`atry review new ${run.id} cross`).actions[0];
+    const cross = explainNextWithChoices(`atry review new ${run.id} cross`).actions[0];
     expect(cross).toMatchObject({
       kind: "review-new",
       requiresModel: true,

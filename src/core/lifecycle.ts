@@ -13,6 +13,7 @@ import { readPolicy } from "./policy.js";
 import { type RunState } from "./reduce.js";
 import {
   crossDeltaNeedsSelfReview,
+  latestCompletedReview,
   latestCompletedWithRef,
   parseReviewJson,
   readReviewAt,
@@ -197,7 +198,8 @@ export async function approvePreview(runDir: string): Promise<ApprovePreview> {
 
 export async function closePreview(runDir: string): Promise<ClosePreview> {
   const loaded = await rebuildRun(runDir);
-  const reasons = await closeReasons(runDir, loaded.run.base, loaded.events, "preview");
+  const integrity = await reviewIntegrity(runDir, loaded.run.base, loaded.events);
+  const reasons = await closeReasons(runDir, integrity, loaded.events, "preview");
   const recommend = reasons.length === 0 ? "y" : "n";
   const policy = await readPolicy(runDir, loaded.run.base);
   return {
@@ -247,12 +249,11 @@ function closeDecision(
 
 async function closeReasons(
   runDir: string,
-  base: string,
+  integrity: ReviewIntegrity,
   events: readonly EventLine[],
   mode: "preview" | "warnings",
 ): Promise<string[]> {
   const reasons: string[] = [];
-  const integrity = await reviewIntegrity(runDir, base, events);
   for (const kind of integrity.required) {
     if (!integrity.done.includes(kind)) reasons.push(`missing ${kind} review`);
   }
@@ -391,12 +392,13 @@ export async function closeRun(input: {
     const policy = await readPolicy(input.runDir, loaded.run.base);
     const softClose = !policy.strict.reviewIntegrity && via !== undefined;
     assertCrossDeltaSelfReview(loaded.events);
-    await assertNoOpenHighFindings(input.runDir, loaded.run.base, loaded.events);
+    const integrity = await reviewIntegrity(input.runDir, loaded.run.base, loaded.events);
+    await assertNoOpenHighFindings(input.runDir, integrity, loaded.events);
     if (input.ackOpen !== true) {
       await assertNoOpenQuestions(input.runDir, loaded.events);
     }
     const warnings = softClose
-      ? await closeReasons(input.runDir, loaded.run.base, loaded.events, "warnings")
+      ? await closeReasons(input.runDir, integrity, loaded.events, "warnings")
       : [];
     if (softClose && warnings.length > 0 && input.ackWarnings !== true) {
       throw new RelayError(
@@ -416,7 +418,7 @@ export async function closeRun(input: {
     } else if (!softClose) {
       await assertReviewIntegrity(
         input.runDir,
-        loaded.run.base,
+        integrity,
         loaded.events,
         input.ackFixes === true,
       );
@@ -461,9 +463,10 @@ export async function reviewIntegrity(
   runDir: string,
   base: string,
   events: readonly EventLine[],
+  treeOverride?: string,
 ): Promise<ReviewIntegrity> {
   const policy = await readPolicy(runDir, base);
-  const tree = await workTree(runDir);
+  const tree = treeOverride ?? await workTree(runDir);
   const size = await treeDiffSize(runDir, base, tree);
   const required = size.added + size.deleted < policy.smallChange
     ? ["self"] as const
@@ -480,11 +483,10 @@ export async function reviewIntegrity(
 
 async function assertReviewIntegrity(
   runDir: string,
-  base: string,
+  integrity: ReviewIntegrity,
   events: readonly EventLine[],
   ackFixes: boolean,
 ): Promise<void> {
-  const integrity = await reviewIntegrity(runDir, base, events);
   for (const kind of integrity.required) {
     if (!integrity.done.includes(kind)) {
       throw new RelayError("gate", `required ${kind} review is missing`, `${kind}-review`);
@@ -780,11 +782,10 @@ async function openHighFindings(
 
 async function assertNoOpenHighFindings(
   runDir: string,
-  base: string,
+  integrity: ReviewIntegrity,
   events: readonly EventLine[],
 ): Promise<void> {
-  const { required } = await reviewIntegrity(runDir, base, events);
-  const open = await openHighFindings(runDir, required, events);
+  const open = await openHighFindings(runDir, integrity.required, events);
   if (open.length === 0) return;
   const labels = open.map((item) => `${item.kind} ${item.id}`);
   throw new RelayError(
@@ -809,17 +810,6 @@ function assertCrossDeltaSelfReview(events: readonly EventLine[]): void {
     "cross-review changed code and no later self-review covers it",
     "review.self",
   );
-}
-
-// The folder whose review `completed` event is newest wins. Without events, cross beats self.
-// A `ref` on that event names the exact file, so a later unfinished scaffold cannot hide it.
-function newestCompletedReview(events: readonly EventLine[]): EventLine | undefined {
-  let newest: EventLine | undefined;
-  for (const event of events) {
-    if (event.action !== "completed") continue;
-    if (reviewDirs.some((review) => review.stage === event.stage)) newest = event;
-  }
-  return newest;
 }
 
 async function reviewFromRef(
@@ -876,7 +866,7 @@ async function latestReview(
   runDir: string,
   events: readonly EventLine[],
 ): Promise<{ path: string; open: number; unverifiedOpen: number } | null> {
-  const newest = newestCompletedReview(events);
+  const newest = latestCompletedReview(events);
   if (newest?.ref !== undefined) return reviewFromRef(runDir, newest, newest.ref, events);
   const latest = (await reviewHits(runDir, events)).at(-1);
   if (latest === undefined) return null;

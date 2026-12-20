@@ -3,10 +3,11 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { rebuildRun } from "./cache.js";
 import { findRelayDir, listRunNames } from "./discover.js";
 import { RelayError } from "./error.js";
-import { atomicWrite, isEnoent } from "./files.js";
+import { atomicWrite, isEnoent, readJson } from "./files.js";
 import { gitRoot } from "./git.js";
 import { guardPath, realExisting } from "./guard.js";
 import { readPolicy } from "./policy.js";
+import { runJsonSchema } from "./run.js";
 import { schemaVersion } from "./vocab.js";
 
 export const hookCommand = "atry hook check";
@@ -64,14 +65,17 @@ export async function hookCheck(inputText: string): Promise<HookDecision | null>
     if (error instanceof RelayError && error.code === "not_found") return null;
     throw error;
   }
+  const runNames = await listRunNames(relayDir);
+  if (runNames.length === 0) return null;
+  const root = await gitRoot(relayDir);
+  if (!(await underRoot(root, input.path))) return null;
   const outside: { name: string; strict: boolean }[] = [];
-  for (const name of await listRunNames(relayDir)) {
+  for (const name of runNames) {
     const runDir = join(relayDir, name);
+    if (await isCachedNonImplementing(runDir)) continue;
     const loaded = await rebuildRun(runDir);
     if (loaded.run.state.lifecycle !== "implementing") continue;
-    const root = await gitRoot(runDir);
-    if (!(await underRoot(root, input.path))) continue;
-    if ((await guardPath(runDir, input.path)).allowed) return null;
+    if ((await guardPath(runDir, input.path, undefined, { root, loaded })).allowed) return null;
     const policy = await readPolicy(runDir, loaded.run.base);
     outside.push({ name, strict: policy.strict.scope });
   }
@@ -85,6 +89,16 @@ export async function hookCheck(inputText: string): Promise<HookDecision | null>
         + "Start the task that lists this file, or amend the plan.",
     },
   };
+}
+
+async function isCachedNonImplementing(runDir: string): Promise<boolean> {
+  try {
+    const parsed = runJsonSchema.safeParse(await readJson(join(runDir, "run.json")));
+    return parsed.success && parsed.data.state.lifecycle !== "implementing";
+  } catch (error) {
+    if (isEnoent(error) || error instanceof RelayError) return false;
+    throw error;
+  }
 }
 
 // A path outside the root, or the root itself, is not under it.

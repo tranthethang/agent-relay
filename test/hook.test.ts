@@ -316,3 +316,38 @@ test("installHook names each invalid settings field in process", async () => {
     await expect(installHook(dir, "codex")).rejects.toThrow("supports only claude-code");
   });
 });
+
+test("hook check skips non-implementing runs without reading events.jsonl", async () => {
+  await withTempGitRepo(async (dir) => {
+    await gitCommit(dir);
+    const planned = await createRun(dir, "hook-skip-planned");
+    await writeFile(join(planned, "events.jsonl"), "{\n");
+    const closed = await createRun(dir, "hook-skip-closed");
+    expect((await runCli(["close", closed, "--abandon", "done"], dir)).code).toBe(0);
+    await writeFile(join(closed, "events.jsonl"), "{\n");
+    await implementingRun(dir, "hook-active");
+    vi.mocked(readFile).mockClear();
+    const decision = await hookCheck(hookInput(dir, { file_path: join(dir, "README.md") }));
+    expect(decision?.hookSpecificOutput.permissionDecision).toBe("ask");
+    expect(decision?.hookSpecificOutput.permissionDecisionReason).toContain("hook-active");
+    const readPaths = vi.mocked(readFile).mock.calls.map(([path]) => String(path));
+    expect(readPaths).not.toContain(join(planned, "events.jsonl"));
+    expect(readPaths).not.toContain(join(closed, "events.jsonl"));
+  });
+});
+
+test("hook check falls back when run.json is invalid and rethrows read errors", async () => {
+  await withTempGitRepo(async (dir) => {
+    await gitCommit(dir);
+    const run = await createRun(dir, "hook-bad-cache");
+    await writeFile(join(run, "run.json"), "{", "utf8");
+    await expect(hookCheck(hookInput(dir, { file_path: join(dir, "README.md") }))).rejects.toThrow(
+      "invalid JSON",
+    );
+    const denied = Object.assign(new Error("denied"), { code: "EACCES" });
+    vi.mocked(readFile).mockRejectedValueOnce(denied);
+    await expect(hookCheck(hookInput(dir, { file_path: join(dir, "README.md") }))).rejects.toThrow(
+      "denied",
+    );
+  });
+});

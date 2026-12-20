@@ -22,12 +22,7 @@ import { readJson } from "../src/core/files.js";
 import { readOwner, releaseLock } from "../src/core/lock.js";
 import { withRunLock } from "../src/core/mutate.js";
 import { type RunState } from "../src/core/reduce.js";
-import {
-  createBrainstorm,
-  createRun,
-  resolveBrainstorm,
-  runNewText,
-} from "../src/core/scaffold.js";
+import { createBrainstorm, createRun, resolveFrom, runNewText } from "../src/core/scaffold.js";
 import { gitCommit, withTempGitRepo } from "./helper.js";
 
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -175,7 +170,7 @@ describe("scaffold branches", () => {
     await withDir(async (dir) => {
       const error = codeError("EACCES");
       vi.mocked(fsp.stat).mockRejectedValueOnce(error);
-      await expect(resolveBrainstorm(dir, "20260101-x")).rejects.toBe(error);
+      await expect(resolveFrom(dir, "20260101-x")).rejects.toBe(error);
     });
   });
 });

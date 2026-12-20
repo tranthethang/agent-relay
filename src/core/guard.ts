@@ -1,6 +1,6 @@
 import { realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import { rebuildRun } from "./cache.js";
+import { type RebuildResult, rebuildRun } from "./cache.js";
 import { exitCodes } from "./error.js";
 import { isEnoent, readJson } from "./files.js";
 import { gitRoot } from "./git.js";
@@ -26,14 +26,15 @@ export async function guardPath(
   runDir: string,
   inputPath: string,
   session?: string,
+  preloaded?: { root?: string; loaded?: RebuildResult },
 ): Promise<GuardResult> {
-  const root = await gitRoot(runDir);
+  const root = preloaded?.root ?? await gitRoot(runDir);
   const relativePath = await repoRelative(root, inputPath);
   if (relativePath === null) return { schema: schemaVersion, allowed: false, task: null };
   if (relativePath === runRoot || relativePath.startsWith(`${runRoot}/`)) {
     return { schema: schemaVersion, allowed: true, task: null };
   }
-  const loaded = await rebuildRun(runDir);
+  const loaded = preloaded?.loaded ?? await rebuildRun(runDir);
   const index = planIndexSchema.parse(await readJson(join(runDir, "10-plan", "index.json")));
   const task = coveringTask(index, loaded.run.state.tasks, relativePath, session);
   if (task === null) return { schema: schemaVersion, allowed: false, task: null };

@@ -219,10 +219,6 @@ export async function resolveFrom(
   }
 }
 
-export async function resolveBrainstorm(relayDir: string, token: string): Promise<string> {
-  return resolveFrom(relayDir, token);
-}
-
 async function isEntry(target: string, kind: "dir" | "file"): Promise<boolean> {
   try {
     const info = await stat(target);
