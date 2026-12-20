@@ -19,7 +19,7 @@ root [`README.md`](../../../README.md). Agent constraints for editing the repo a
 | [commands.md](../../10-cli-runtime/40-command-reference/commands.md)                          | Look up every verb, flag, and close gate             |
 | [review-policy.md](../../60-policy-governance/00-policy-spec/review-policy.md)                | See how policy drives reviews and `testCommand`      |
 | [worktree-isolation.md](../../70-storage-and-git/40-worktree-isolation/worktree-isolation.md) | Run `atry` inside an external worktree               |
-| [parallel-tasks.md](../../40-concurrency-control/40-parallel-tasks/parallel-tasks.md)         | Use claim, release, and steal                        |
+| [parallel-tasks.md](../../40-concurrency-control/40-parallel-tasks/parallel-tasks.md)         | Use claim, release, and list                         |
 | [known-limits.md](../../60-policy-governance/10-trust-boundaries/known-limits.md)             | Check what `atry` does not prove or enforce          |
 | [security.md](../40-security/security.md)                                                     | Understand trust boundaries                          |
 | [next-features.md](../90-next-features/next-features.md)                                      | Read planned gaps, intent, and fix direction         |
