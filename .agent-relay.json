@@ -10,5 +10,12 @@
     "scope": true,
     "plan": false,
     "reviewIntegrity": false
+  },
+  "docs": {
+    "paths": [
+      "specs",
+      "README.md",
+      "evals/README.md"
+    ]
   }
 }
