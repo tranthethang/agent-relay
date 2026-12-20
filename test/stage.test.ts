@@ -7,7 +7,7 @@ import {
   ensurePlanReady,
   gitCommit,
   reachReview,
-  runCli,
+  runCliInProcess,
   withTempGitRepo,
   writeReadyPlan,
 } from "./helper.js";
@@ -33,7 +33,7 @@ async function lifecycleOf(run: string): Promise<string> {
 test("atry stage start and done record tool, model, head, and size", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli([
+    const created = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -43,7 +43,7 @@ test("atry stage start and done record tool, model, head, and size", async () =>
       "--json",
     ], dir);
     const run = JSON.parse(created.stdout) as { path: string };
-    const started = await runCli([
+    const started = await runCliInProcess([
       "stage",
       "start",
       run.path,
@@ -61,12 +61,15 @@ test("atry stage start and done record tool, model, head, and size", async () =>
       lifecycle: "planned",
     });
     expect(JSON.parse(started.stdout)).not.toHaveProperty("head");
-    const planDone = await runCli(["stage", "done", run.path, "plan", "--tool", "cursor"], dir);
+    const planDone = await runCliInProcess(
+      ["stage", "done", run.path, "plan", "--tool", "cursor"],
+      dir,
+    );
     expect(planDone.code).toBe(0);
     expect(planDone.stdout).not.toContain("head:");
     await writeReadyPlan(run.path);
-    await runCli(["approve", run.path, "--via", "arg"], dir);
-    const implement = await runCli([
+    await runCliInProcess(["approve", run.path, "--via", "arg"], dir);
+    const implement = await runCliInProcess([
       "stage",
       "start",
       run.path,
@@ -80,7 +83,7 @@ test("atry stage start and done record tool, model, head, and size", async () =>
     await writeFile(join(dir, "note.txt"), "hello\n");
     await execFileAsync("git", ["add", "note.txt"], { cwd: dir });
     await gitCommit(dir, "add note");
-    const done = await runCli([
+    const done = await runCliInProcess([
       "stage",
       "done",
       run.path,
@@ -103,7 +106,10 @@ test("atry stage start and done record tool, model, head, and size", async () =>
     expect(body.head).toMatch(/^[0-9a-f]{40}$/);
     expect(body.size.files).toBe(1);
     expect(body.size.added).toBeGreaterThan(0);
-    const bad = await runCli(["stage", "start", run.path, "implement", "--tool", "claude"], dir);
+    const bad = await runCliInProcess(
+      ["stage", "start", run.path, "implement", "--tool", "claude"],
+      dir,
+    );
     expect(bad.code).toBe(2);
     expect(bad.stderr).toContain("tool:");
   });
@@ -124,29 +130,38 @@ test("implement done refuses a file edited after the last task done", async () =
     await gitCommit(dir);
     const clean = await createRun(dir, "clean-scope");
     await writeReadyPlan(clean);
-    expect((await runCli(["approve", clean, "--via", "arg"], dir)).code).toBe(0);
-    expect((await runCli(["stage", "start", clean, "implement", "--tool", "cursor"], dir)).code)
+    expect((await runCliInProcess(["approve", clean, "--via", "arg"], dir)).code).toBe(0);
+    expect(
+      (await runCliInProcess(["stage", "start", clean, "implement", "--tool", "cursor"], dir)).code,
+    )
       .toBe(0);
     await writeEmptyIndex(clean);
-    expect((await runCli(["stage", "done", clean, "implement", "--tool", "cursor"], dir)).code)
+    expect(
+      (await runCliInProcess(["stage", "done", clean, "implement", "--tool", "cursor"], dir)).code,
+    )
       .toBe(0);
 
     const run = await createRun(dir, "late-edit");
     await writeTasks(run, [{ title: "Kept", files: ["src/kept.ts"] }]);
-    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
     await ensurePlanReady(run);
-    expect((await runCli(["approve", run, "--via", "arg"], dir)).code).toBe(0);
-    expect((await runCli(["stage", "start", run, "implement", "--tool", "cursor"], dir)).code)
+    expect((await runCliInProcess(["approve", run, "--via", "arg"], dir)).code).toBe(0);
+    expect(
+      (await runCliInProcess(["stage", "start", run, "implement", "--tool", "cursor"], dir)).code,
+    )
       .toBe(0);
-    expect((await runCli(["task", "start", run, "T1"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["task", "start", run, "T1"], dir)).code).toBe(0);
     await mkdir(join(dir, "src"), { recursive: true });
     await writeFile(join(dir, "src/kept.ts"), "export const kept = 1;\n");
-    expect((await runCli(["task", "done", run, "T1"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["task", "done", run, "T1"], dir)).code).toBe(0);
     await writeFile(join(dir, "src/later.ts"), "export const later = 1;\n");
-    const refused = await runCli(["stage", "done", run, "implement", "--tool", "cursor"], dir);
+    const refused = await runCliInProcess(
+      ["stage", "done", run, "implement", "--tool", "cursor"],
+      dir,
+    );
     expect(refused.code).toBe(4);
     expect(refused.stderr).toContain("src/later.ts");
-    const allowed = await runCli([
+    const allowed = await runCliInProcess([
       "stage",
       "done",
       run,
@@ -181,45 +196,59 @@ test("implement stays open until every indexed task is done or skipped", async (
       { title: "Second", deps: ["T1"], files: ["src/second.ts"] },
       { title: "Third", deps: ["T2"], files: ["src/third.ts"] },
     ]);
-    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
     await ensurePlanReady(run);
-    expect((await runCli(["approve", run, "--via", "arg"], dir)).code).toBe(0);
-    expect((await runCli(["stage", "start", run, "implement", "--tool", "cursor"], dir)).code)
+    expect((await runCliInProcess(["approve", run, "--via", "arg"], dir)).code).toBe(0);
+    expect(
+      (await runCliInProcess(["stage", "start", run, "implement", "--tool", "cursor"], dir)).code,
+    )
       .toBe(0);
 
-    expect((await runCli(["task", "start", run, "T1"], dir)).code).toBe(0);
-    const busy = await runCli(["stage", "done", run, "implement", "--tool", "cursor"], dir);
+    expect((await runCliInProcess(["task", "start", run, "T1"], dir)).code).toBe(0);
+    const busy = await runCliInProcess(
+      ["stage", "done", run, "implement", "--tool", "cursor"],
+      dir,
+    );
     expect(busy.code).toBe(4);
     expect(busy.stderr).toContain("open tasks: T1, T2, T3");
     expect(await lifecycleOf(run)).toBe("implementing");
-    expect((await runCli(["task", "done", run, "T1"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["task", "done", run, "T1"], dir)).code).toBe(0);
 
-    const next = await runCli(["next", "--json", run], dir);
+    const next = await runCliInProcess(["next", "--json", run], dir);
     expect(JSON.parse(next.stdout)).toMatchObject({
       command: expect.stringContaining("atry task start"),
       reason: "An implement task is still open.",
     });
-    const status = await runCli(["status", "--json", run], dir);
+    const status = await runCliInProcess(["status", "--json", run], dir);
     expect(JSON.parse(status.stdout).next).toContain("atry task start");
-    const list = await runCli(["status", "--json"], dir);
+    const list = await runCliInProcess(["status", "--json"], dir);
     expect(JSON.parse(list.stdout).runs[0].next).toContain("atry task start");
-    const early = await runCli(["stage", "done", run, "implement", "--tool", "cursor"], dir);
+    const early = await runCliInProcess(
+      ["stage", "done", run, "implement", "--tool", "cursor"],
+      dir,
+    );
     expect(early.code).toBe(4);
     expect(early.stderr).toContain("open tasks: T2, T3");
     expect(await readFile(join(run, "events.jsonl"), "utf8")).not.toContain(
       "\"stage\":\"implement\",\"action\":\"completed\"",
     );
 
-    const partial = await runCli(["stage", "done", run, "implement", "--tool", "cursor"], dir);
+    const partial = await runCliInProcess(
+      ["stage", "done", run, "implement", "--tool", "cursor"],
+      dir,
+    );
     expect(partial.code).toBe(4);
     expect(partial.stderr).toContain("open tasks: T2, T3");
 
-    expect((await runCli(["task", "skip", run, "T2", "--reason", "not needed"], dir)).code)
+    expect((await runCliInProcess(["task", "skip", run, "T2", "--reason", "not needed"], dir)).code)
       .toBe(0);
-    expect((await runCli(["task", "skip", run, "T3", "--reason", "not needed"], dir)).code)
+    expect((await runCliInProcess(["task", "skip", run, "T3", "--reason", "not needed"], dir)).code)
       .toBe(0);
-    expect((await runCli(["next", run], dir)).stdout).toContain("atry stage done");
-    const done = await runCli(["stage", "done", run, "implement", "--tool", "cursor"], dir);
+    expect((await runCliInProcess(["next", run], dir)).stdout).toContain("atry stage done");
+    const done = await runCliInProcess(
+      ["stage", "done", run, "implement", "--tool", "cursor"],
+      dir,
+    );
     expect(done.code, done.stderr).toBe(0);
     const events = await readFile(join(run, "events.jsonl"), "utf8");
     expect(events).toContain("\"stage\":\"implement\",\"action\":\"completed\"");
@@ -231,18 +260,23 @@ test("implement done requires a valid index and keeps an empty plan open to comp
     await gitCommit(dir);
     const run = await createRun(dir, "index-gate");
     await writeReadyPlan(run);
-    expect((await runCli(["approve", run, "--via", "arg"], dir)).code).toBe(0);
-    expect((await runCli(["stage", "start", run, "implement", "--tool", "cursor"], dir)).code)
+    expect((await runCliInProcess(["approve", run, "--via", "arg"], dir)).code).toBe(0);
+    expect(
+      (await runCliInProcess(["stage", "start", run, "implement", "--tool", "cursor"], dir)).code,
+    )
       .toBe(0);
     await rm(join(run, "10-plan", "index.json"));
 
-    const missingNext = await runCli(["next", "--json", run], dir);
+    const missingNext = await runCliInProcess(["next", "--json", run], dir);
     expect(missingNext.code).toBe(3);
     expect(missingNext.stderr).toContain("10-plan/index.json");
-    const missingStatus = await runCli(["status", "--json", run], dir);
+    const missingStatus = await runCliInProcess(["status", "--json", run], dir);
     expect(missingStatus.code).toBe(3);
     expect(missingStatus.stderr).toContain("10-plan/index.json");
-    const missing = await runCli(["stage", "done", run, "implement", "--tool", "cursor"], dir);
+    const missing = await runCliInProcess(
+      ["stage", "done", run, "implement", "--tool", "cursor"],
+      dir,
+    );
     expect(missing.code).toBe(3);
     expect(missing.stderr).toContain("10-plan/index.json");
     expect(await lifecycleOf(run)).toBe("implementing");
@@ -252,11 +286,14 @@ test("implement done requires a valid index and keeps an empty plan open to comp
 
     await mkdir(join(run, "10-plan"), { recursive: true });
     await writeFile(join(run, "10-plan", "index.json"), "{", "utf8");
-    const malformed = await runCli(["stage", "done", run, "implement", "--tool", "cursor"], dir);
+    const malformed = await runCliInProcess(
+      ["stage", "done", run, "implement", "--tool", "cursor"],
+      dir,
+    );
     expect(malformed.code).toBe(2);
     expect(malformed.stderr).toContain("10-plan/index.json");
     expect(malformed.stderr).toContain("invalid JSON");
-    const badNext = await runCli(["next", run], dir);
+    const badNext = await runCliInProcess(["next", run], dir);
     expect(badNext.code).toBe(2);
     expect(badNext.stderr).toContain("10-plan/index.json");
     expect(await lifecycleOf(run)).toBe("implementing");
@@ -265,7 +302,7 @@ test("implement done requires a valid index and keeps an empty plan open to comp
       join(run, "10-plan", "index.json"),
       `${JSON.stringify({ schema: 1, tasks: [{ id: "T1" }] })}\n`,
     );
-    const invalid = await runCli(["status", run], dir);
+    const invalid = await runCliInProcess(["status", run], dir);
     expect(invalid.code).toBe(2);
     expect(invalid.stderr).toContain("10-plan/index.json");
     expect(await lifecycleOf(run)).toBe("implementing");
@@ -274,10 +311,13 @@ test("implement done requires a valid index and keeps an empty plan open to comp
     );
 
     await writeEmptyIndex(run);
-    const emptyNext = await runCli(["next", run], dir);
+    const emptyNext = await runCliInProcess(["next", run], dir);
     expect(emptyNext.code).toBe(0);
     expect(emptyNext.stdout).toContain("atry stage done");
-    const empty = await runCli(["stage", "done", run, "implement", "--tool", "cursor"], dir);
+    const empty = await runCliInProcess(
+      ["stage", "done", run, "implement", "--tool", "cursor"],
+      dir,
+    );
     expect(empty.code, empty.stderr).toBe(0);
   });
 });
@@ -287,27 +327,35 @@ test("plan amend adds a new pending task to the implement gate", async () => {
     await gitCommit(dir);
     const run = await createRun(dir, "amend-gate");
     await writeTasks(run, [{ title: "First", files: ["src/first.ts"] }]);
-    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
     await ensurePlanReady(run);
-    expect((await runCli(["approve", run, "--via", "arg"], dir)).code).toBe(0);
-    expect((await runCli(["stage", "start", run, "implement", "--tool", "cursor"], dir)).code)
+    expect((await runCliInProcess(["approve", run, "--via", "arg"], dir)).code).toBe(0);
+    expect(
+      (await runCliInProcess(["stage", "start", run, "implement", "--tool", "cursor"], dir)).code,
+    )
       .toBe(0);
-    expect((await runCli(["task", "start", run, "T1"], dir)).code).toBe(0);
-    expect((await runCli(["task", "done", run, "T1"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["task", "start", run, "T1"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["task", "done", run, "T1"], dir)).code).toBe(0);
     await writeTasks(run, [
       { title: "First", files: ["src/first.ts"] },
       { title: "Second", files: ["src/second.ts"] },
     ]);
-    expect((await runCli(["plan", "amend", run], dir)).code).toBe(0);
-    const refused = await runCli(["stage", "done", run, "implement", "--tool", "cursor"], dir);
+    expect((await runCliInProcess(["plan", "amend", run], dir)).code).toBe(0);
+    const refused = await runCliInProcess(
+      ["stage", "done", run, "implement", "--tool", "cursor"],
+      dir,
+    );
     expect(refused.code).toBe(4);
     expect(refused.stderr).toContain("open tasks: T2");
     expect(await lifecycleOf(run)).toBe("implementing");
     expect(await readFile(join(run, "events.jsonl"), "utf8")).not.toContain(
       "\"stage\":\"implement\",\"action\":\"completed\"",
     );
-    expect((await runCli(["task", "skip", run, "T2", "--reason", "later"], dir)).code).toBe(0);
-    expect((await runCli(["stage", "done", run, "implement", "--tool", "cursor"], dir)).code)
+    expect((await runCliInProcess(["task", "skip", run, "T2", "--reason", "later"], dir)).code)
+      .toBe(0);
+    expect(
+      (await runCliInProcess(["stage", "done", run, "implement", "--tool", "cursor"], dir)).code,
+    )
       .toBe(0);
   });
 });
@@ -315,16 +363,16 @@ test("plan amend adds a new pending task to the implement gate", async () => {
 test("atry stage done measures the repo that holds the run", async () => {
   await withTempGitRepo(async (owner) => {
     await gitCommit(owner);
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "owner", "--title", "Owner", "--json"],
       owner,
     );
     const run = JSON.parse(created.stdout) as { path: string; base: string };
     await withTempGitRepo(async (other) => {
       await gitCommit(other, "other");
-      await runCli(["run", "new", "--slug", "other", "--title", "Other"], other);
+      await runCliInProcess(["run", "new", "--slug", "other", "--title", "Other"], other);
       await reachReview(run.path, other);
-      const review = await runCli([
+      const review = await runCliInProcess([
         "stage",
         "done",
         run.path,
