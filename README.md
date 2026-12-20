@@ -181,6 +181,12 @@ Policy lives in `.agent-relay.json` at the repo root. Create it with
 `atry policy init` and check it with `atry policy check`. It sets the required
 reviews, the test command, docs paths, and strict close.
 
+`atry` no longer creates or manages git worktrees. `atry integrate` and
+`atry worktree cleanup` are removed. A `worktree` key in `.agent-relay.json`
+now fails `atry policy check`; delete it. Run `atry` inside a worktree that
+your IDE, agent, or `git worktree add` created. See
+[worktree-isolation.md](specs/70-storage-and-git/40-worktree-isolation/worktree-isolation.md).
+
 ### More documentation
 
 | Topic                           | Read                                                                                          |

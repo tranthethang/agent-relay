@@ -47,8 +47,8 @@ is not behavioral evidence.
 The real layer is the behavioral check and the release evidence. It drives
 `node dist/atry.js` through `evals/real.ts`. It creates a temporary git
 repository and a temporary `HOME`, then asserts exit codes, JSON fields, file
-contents, and git state. It covers the plan gate, the worktree commit rule,
-stale installed skills, and close acknowledgement. It also does not use a
+contents, and git state. It covers the plan gate, an external git worktree,
+close acknowledgement, review gates, distill, and drift sync. It also does not use a
 model or the network. Build first with `npm run build`, because the layer runs
 the built CLI. The release evidence checklist is in
 [`../30-release/release.md`](../30-release/release.md).

@@ -35,7 +35,7 @@
 | `tool_input.notebook_path` | Edited notebook when `file_path` is absent |
 
 1. No path, no `.agent-relay` folder, or no run in `implementing`: print nothing.
-2. For each implementing run, find its git root: `run.worktree.path` for a worktree run, the repo root otherwise.
+2. For each implementing run, find the git root of the repository that contains its `.agent-relay/`.
    Skip the run when the path is not under that root, or equals it.
    A path outside every such root prints nothing.
 3. `guardPath` allows the path for any remaining run: print nothing.
@@ -48,6 +48,6 @@ The command always exits 0. Any error prints nothing and allows the edit, so a b
 ## Limits
 
 - The root and the path are compared by real path. The path uses its nearest existing ancestor, so a new file in a missing folder is still checked.
-- A worktree run does not guard edits in the main tree.
+- A run inside a git worktree does not guard edits in another checkout of the same repository.
 - `guardPath` matches task files by path as given. A task file reached through a symlinked folder is asked about, as with `atry guard`.
 - Shell commands that write files do not pass through the hook.

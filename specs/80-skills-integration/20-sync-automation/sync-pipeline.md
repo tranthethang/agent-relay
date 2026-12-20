@@ -33,7 +33,7 @@ graph TD
 
 The `PREFLIGHT` block comes from two parts in `specs/80-skills-integration/00-skill-bridge/`.
 `preflight.md` holds the shared lines and one `<run-files>` placeholder line.
-`preflight-run-files.md` holds the three lines on `references/file-conventions.md`, `run.worktree`, and the `claim` `worktree.path`.
+`preflight-run-files.md` holds the line on `references/file-conventions.md`.
 For the read-only `atry-start`, sync removes the placeholder line and writes no `references/file-conventions.md`.
 For the other eight skills, sync puts `preflight-run-files.md` in place of the placeholder.
 
