@@ -1,7 +1,8 @@
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { realpath } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { rebuildRun } from "./cache.js";
 import { exitCodes } from "./error.js";
-import { readJson } from "./files.js";
+import { isEnoent, readJson } from "./files.js";
 import { gitRoot } from "./git.js";
 import { normalizePath, pathsOverlap } from "./overlap.js";
 import { type PlanIndex, planIndexSchema } from "./tasks.js";
@@ -27,7 +28,7 @@ export async function guardPath(
   session?: string,
 ): Promise<GuardResult> {
   const root = await gitRoot(runDir);
-  const relativePath = repoRelative(root, inputPath);
+  const relativePath = await repoRelative(root, inputPath);
   if (relativePath === null) return { schema: schemaVersion, allowed: false, task: null };
   if (relativePath === runRoot || relativePath.startsWith(`${runRoot}/`)) {
     return { schema: schemaVersion, allowed: true, task: null };
@@ -43,11 +44,25 @@ export function guardExit(result: GuardResult): number {
   return result.allowed ? exitCodes.ok : exitCodes.gate;
 }
 
-function repoRelative(root: string, inputPath: string): string | null {
+// Real path of the nearest existing ancestor, with the missing tail joined back.
+export async function realExisting(path: string): Promise<string> {
+  try {
+    return await realpath(path);
+  } catch (error) {
+    if (!isEnoent(error)) throw error;
+    const parent = dirname(path);
+    if (parent === path) return path;
+    return join(await realExisting(parent), basename(path));
+  }
+}
+
+async function repoRelative(root: string, inputPath: string): Promise<string | null> {
   const slashed = inputPath.replaceAll("\\", "/");
   const absolute = resolve(slashed);
-  const rel = relative(root, absolute);
-  if (rel.length === 0 || rel.startsWith("..") || isAbsolute(rel)) return null;
+  const rel = relative(await realpath(root), await realExisting(absolute));
+  if (rel.length === 0 || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    return null;
+  }
   try {
     return normalizePath(rel.split(sep).join("/"));
   } catch {

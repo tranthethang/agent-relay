@@ -59,7 +59,13 @@
    - In strict mode (`strict.reviewIntegrity: true`, or when `--via` is absent), close fails with field `review.unverified` and exit 4 unless reviews are waived.
    - In a soft close (`strict.reviewIntegrity: false` with `--via`), `--ack-warnings` accepts the open `unverified` assumptions.
 
-7. **Preview**:
+7. **Review Test Results**:
+   - When the latest completed review records a `tests` object with `exit !== 0`, `close --preview` reports `failed tests`.
+   - When the latest completed review records a `tests` object whose `tests.tree` differs from the event's `tree`, `close --preview` reports `stale test tree`.
+   - In strict mode (`strict.reviewIntegrity: true`, or when `--via` is absent), close fails with field `review.tests` and exit 4 unless reviews are waived.
+   - In a soft close (`strict.reviewIntegrity: false` with `--via`), `--ack-warnings` accepts failed tests and stale test trees and records them in the `closed` event.
+
+8. **Preview**:
    - `atry close <run> --preview` prints the close readiness status and diagnostic reasons without closing the run.
    - The preview adds `decision` (`{ question: string, onYes: string | null, onYesArg: string | null, onNo: null }`) and prints `question:` and `on yes:` lines after the current lines.
    - `onYes` is `atry close <run> --via confirm`. It adds `--ack-warnings` when the preview recommends `n` and `strict.reviewIntegrity` is `false`. It adds `--ack-open` when the preview lists `open items`. `onYesArg` is the same command with `--via arg`.

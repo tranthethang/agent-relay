@@ -281,6 +281,12 @@ async function closeReasons(
   ) {
     reasons.push("failed tests");
   }
+  if (
+    completed?.tests !== undefined && completed.tests !== "not-configured"
+    && completed.tree !== undefined && completed.tests.tree !== completed.tree
+  ) {
+    reasons.push("stale test tree");
+  }
   const drift = events.filter((event) => event.stage === "run" && event.action === "drifted");
   if (drift.length > 0) reasons.push(`run.json drifted ${drift.length} times`);
   return reasons;
@@ -497,6 +503,19 @@ async function assertReviewIntegrity(
       "latest review has open unverified assumptions",
       "review.unverified",
     );
+  }
+  const { latest: completed } = reviewProgress(events);
+  if (completed?.tests !== undefined && completed.tests !== "not-configured") {
+    if (completed.tests.exit !== 0) {
+      throw new RelayError("gate", "latest review has failed tests", "review.tests");
+    }
+    if (completed.tree !== undefined && completed.tests.tree !== completed.tree) {
+      throw new RelayError(
+        "gate",
+        "latest review tests ran on an older tree",
+        "review.tests",
+      );
+    }
   }
 }
 

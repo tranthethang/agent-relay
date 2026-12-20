@@ -1,8 +1,18 @@
-import { mkdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-import { expect, test } from "vitest";
-import { gitCommit, runCli, withTempGitRepo } from "./helper.js";
+import { mkdir, realpath, symlink, writeFile } from "node:fs/promises";
+import { join, parse } from "node:path";
+import { afterEach, expect, test, vi } from "vitest";
+import { realExisting } from "../src/core/guard.js";
+import { gitCommit, runCli, withTempDir, withTempGitRepo } from "./helper.js";
 import { createRun, startImplement, writeTasks } from "./plan-helper.js";
+
+vi.mock("node:fs/promises", async (importOriginal) => {
+  const real = await importOriginal<typeof import("node:fs/promises")>();
+  return { ...real, realpath: vi.fn(real.realpath) };
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 test("guard allows an in-progress task path and refuses the rest", async () => {
   await withTempGitRepo(async (dir) => {
@@ -43,4 +53,46 @@ test("guard allows an in-progress task path and refuses the rest", async () => {
     expect(runFile.code).toBe(0);
     expect(JSON.parse(runFile.stdout)).toMatchObject({ allowed: true, task: null });
   });
+});
+
+test("guard allows a symlinked repo path and a ..cache filename", async () => {
+  await withTempGitRepo(async (dir) => {
+    await gitCommit(dir);
+    const run = await createRun(dir, "guard-paths");
+    await writeTasks(run, [
+      { title: "Own", files: ["src/own.ts", "..cache"] },
+    ]);
+    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    await startImplement(dir, run);
+    expect((await runCli(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
+    await mkdir(join(dir, "src"), { recursive: true });
+    await writeFile(join(dir, "src/own.ts"), "export {};\n");
+    await writeFile(join(dir, "..cache"), "cache\n");
+
+    await withTempDir(async (other) => {
+      const link = join(other, "repo-link");
+      await symlink(dir, link, "dir");
+      const linked = await runCli(
+        ["guard", run, join(link, "src/own.ts"), "--session", "alice", "--json"],
+        dir,
+      );
+      expect(linked.code, linked.stderr).toBe(0);
+      expect(JSON.parse(linked.stdout)).toMatchObject({ allowed: true, task: "T1" });
+
+      const dotted = await runCli(
+        ["guard", run, "..cache", "--session", "alice", "--json"],
+        dir,
+      );
+      expect(dotted.code, dotted.stderr).toBe(0);
+      expect(JSON.parse(dotted.stdout)).toMatchObject({ allowed: true, task: "T1" });
+    });
+  });
+});
+
+test("realExisting stops when dirname(path) equals path", async () => {
+  const root = parse(process.cwd()).root;
+  const missing = join(root, "missing-drive-folder", "file.ts");
+  const enoent = Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+  vi.mocked(realpath).mockRejectedValue(enoent);
+  await expect(realExisting(missing)).resolves.toBe(missing);
 });

@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import {
   assertClaimOwner,
@@ -13,7 +13,7 @@ import {
 } from "./claim.js";
 import { RelayError } from "./error.js";
 import { type EventLine } from "./event.js";
-import { atomicWrite, isEnoent, readJson } from "./files.js";
+import { atomicWrite, isEnoent, readJson, readText } from "./files.js";
 import { changedPaths, workTree } from "./git.js";
 import { appendEvent, openRun, withRunLock } from "./mutate.js";
 import { normalizePath } from "./overlap.js";
@@ -181,7 +181,7 @@ export async function planFilesState(runDir: string): Promise<PlanFilesState> {
 
 async function readTextOrEmpty(path: string): Promise<string> {
   try {
-    return await readFile(path, "utf8");
+    return await readText(path);
   } catch (error) {
     if (isEnoent(error)) return "";
     throw error;

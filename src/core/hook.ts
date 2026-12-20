@@ -1,11 +1,11 @@
 import { mkdir, readFile, realpath } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { rebuildRun } from "./cache.js";
 import { findRelayDir, listRunNames } from "./discover.js";
 import { RelayError } from "./error.js";
 import { atomicWrite, isEnoent } from "./files.js";
 import { gitRoot } from "./git.js";
-import { guardPath } from "./guard.js";
+import { guardPath, realExisting } from "./guard.js";
 import { readPolicy } from "./policy.js";
 import { schemaVersion } from "./vocab.js";
 
@@ -92,16 +92,6 @@ export async function hookCheck(inputText: string): Promise<HookDecision | null>
 async function underRoot(root: string, path: string): Promise<boolean> {
   const rel = relative(await realpath(root), await realExisting(path));
   return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
-}
-
-// Real path of the nearest existing ancestor, with the missing tail joined back.
-async function realExisting(path: string): Promise<string> {
-  try {
-    return await realpath(path);
-  } catch (error) {
-    if (!isEnoent(error)) throw error;
-    return join(await realExisting(dirname(path)), basename(path));
-  }
 }
 
 function parseHookInput(text: string): { cwd: string; path?: string } {

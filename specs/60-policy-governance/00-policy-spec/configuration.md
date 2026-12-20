@@ -57,6 +57,8 @@ Must be `1`. Any other value fails validation with field `.agent-relay.json:sche
 - Optional. When set, `review done` runs it at the repository root through the platform shell, without the run lock.
 - The completed review event stores `exit`, `ms`, and the tree the tests started on. The last 200 output lines go to `<NN>.test.log`.
 - A non-zero exit does not refuse `review done`. `close --preview` lists `failed tests` for the latest completed review.
+- When `tests.tree` differs from the completed review event's `tree`, `close --preview` lists `stale test tree`.
+- In strict mode (`strict.reviewIntegrity: true`, or when `--via` is absent), `close` refuses failed tests and stale test trees with field `review.tests` and exit 4 unless reviews are waived.
 
 ### `docs.paths`
 
@@ -85,7 +87,7 @@ Controls plan size.
 
 ### `strict.reviewIntegrity`
 
-Controls the review checks at `close`: missing reviews, a tree that differs from the latest review, changes made during the latest review, open unverified assumptions, open items, and failed tests.
+Controls the review checks at `close`: missing reviews, a tree that differs from the latest review, changes made during the latest review, open unverified assumptions, open items, failed tests, and stale test trees.
 
 | Command      | `false` (default)                                                                                                                                                                    | `true`                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |

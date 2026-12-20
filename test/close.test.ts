@@ -832,3 +832,74 @@ test("close ignores a high finding that an older review carried", async () => {
     expect(closed.code, closed.stderr).toBe(0);
   });
 });
+
+test("close refuses failed tests in strict mode and hard close, and accepts them in soft close", async () => {
+  await withTempGitRepo(async (dir) => {
+    await writeFile(
+      join(dir, ".agent-relay.json"),
+      JSON.stringify({
+        schema: 1,
+        requireReviews: ["self"],
+        smallChange: 0,
+        testCommand: "node -e \"process.exit(1)\"",
+        strict: { reviewIntegrity: true },
+      }),
+    );
+    await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
+    await gitCommit(dir, "strict failing tests");
+    const created = await runCli(
+      ["run", "new", "--slug", "strict-failed-tests", "--title", "Failed", "--json"],
+      dir,
+    );
+    const run = (JSON.parse(created.stdout) as { path: string }).path;
+    await reachReview(run, dir);
+    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+    const done = await runCli(["review", "done", run, "self", "--run-tests"], dir);
+    expect(done.code, done.stderr).toBe(0);
+
+    const refused = await runCli(["close", run, "--via", "arg"], dir);
+    expect(refused.code).toBe(4);
+    expect(refused.stderr).toBe("review.tests: latest review has failed tests\n");
+
+    const hardRefused = await runCli(["close", run], dir);
+    expect(hardRefused.code).toBe(4);
+    expect(hardRefused.stderr).toBe("review.tests: latest review has failed tests\n");
+  });
+
+  await withTempGitRepo(async (dir) => {
+    await writeFile(
+      join(dir, ".agent-relay.json"),
+      JSON.stringify({
+        schema: 1,
+        requireReviews: ["self"],
+        smallChange: 0,
+        testCommand: "node -e \"process.exit(1)\"",
+        strict: { reviewIntegrity: false },
+      }),
+    );
+    await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
+    await gitCommit(dir, "soft failing tests");
+    const created = await runCli(
+      ["run", "new", "--slug", "soft-failed-tests", "--title", "Soft failed", "--json"],
+      dir,
+    );
+    const run = (JSON.parse(created.stdout) as { path: string }).path;
+    await reachReview(run, dir);
+    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+    const done = await runCli(["review", "done", run, "self", "--run-tests"], dir);
+    expect(done.code, done.stderr).toBe(0);
+
+    const hardRefused = await runCli(["close", run], dir);
+    expect(hardRefused.code).toBe(4);
+    expect(hardRefused.stderr).toBe("review.tests: latest review has failed tests\n");
+
+    const closed = await runCli(
+      ["close", run, "--via", "arg", "--ack-warnings", "--json"],
+      dir,
+    );
+    expect(closed.code, closed.stderr).toBe(0);
+    const events = (await readFile(join(run, "events.jsonl"), "utf8")).trim().split("\n")
+      .map((line) => JSON.parse(line) as { action: string; reason?: string });
+    expect(events.find((event) => event.action === "closed")?.reason).toContain("failed tests");
+  });
+});

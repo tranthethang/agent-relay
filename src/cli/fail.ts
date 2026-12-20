@@ -1,5 +1,6 @@
 import { CommanderError } from "commander";
-import { errorJson, errorText, exitCodes, RelayError } from "../core/error.js";
+import { ZodError } from "zod";
+import { errorJson, errorText, exitCodes, fromZod, RelayError } from "../core/error.js";
 
 export function reportFailure(error: unknown, json: boolean): number {
   if (error instanceof CommanderError) {
@@ -16,6 +17,11 @@ export function reportFailure(error: unknown, json: boolean): number {
   if (error instanceof RelayError) {
     process.stderr.write(json ? errorJson(error) : errorText(error));
     return error.exitCode;
+  }
+  if (error instanceof ZodError) {
+    const wrapped = fromZod(error);
+    process.stderr.write(json ? errorJson(wrapped) : errorText(wrapped));
+    return wrapped.exitCode;
   }
   const message = error instanceof Error ? error.message : "unknown error";
   const wrapped = new RelayError("usage", message);

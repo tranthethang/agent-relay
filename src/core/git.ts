@@ -61,6 +61,7 @@ export async function workTree(cwd: string): Promise<string> {
     } catch (error) {
       if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
     }
+    await git(root, ["rm", "-rf", "--cached", "--ignore-unmatch", "--", ".agent-relay"], indexEnv);
     // `git add -A` errors when `.agent-relay` is ignored. `git add -A -f` also
     // hashes other ignored files, so update tracked paths and add untracked
     // paths that are not ignored.
@@ -103,10 +104,11 @@ export async function treeStatus(cwd: string): Promise<string> {
 export async function changedPaths(cwd: string, from: string, to: string): Promise<string[]> {
   let text: string;
   try {
+    const { root, env } = await repoDiffContext(cwd);
     text = await git(
-      cwd,
-      ["diff", "--name-only", "--no-renames", "-z", from, to],
-      await objectReadEnv(cwd),
+      root,
+      ["diff", "--name-only", "--no-renames", "-z", from, to, "--", ...outsideRuns],
+      env,
     );
   } catch {
     throw new RelayError("validation", "git diff failed", "base");
@@ -117,7 +119,12 @@ export async function changedPaths(cwd: string, from: string, to: string): Promi
 export async function treeDiffSize(cwd: string, from: string, to: string): Promise<DiffSize> {
   let text: string;
   try {
-    text = await git(cwd, ["diff", "--numstat", from, to], await objectReadEnv(cwd));
+    const { root, env } = await repoDiffContext(cwd);
+    text = await git(
+      root,
+      ["diff", "--numstat", from, to, "--", ...outsideRuns],
+      env,
+    );
   } catch {
     throw new RelayError("validation", "git diff failed", "base");
   }
@@ -155,16 +162,21 @@ function objectWriteEnv(
 }
 
 // Diffs keep the repo object directory. New trees live under .agent-relay/objects.
-async function objectReadEnv(cwd: string): Promise<NodeJS.ProcessEnv | undefined> {
+async function repoDiffContext(
+  cwd: string,
+): Promise<{ root: string; env?: NodeJS.ProcessEnv }> {
   const root = (await git(cwd, ["rev-parse", "--show-toplevel"])).trim();
   const objectDir = join(root, ".agent-relay", "objects");
-  if (!(await directoryExists(objectDir))) return undefined;
+  if (!(await directoryExists(objectDir))) return { root };
   return {
-    ...process.env,
-    GIT_ALTERNATE_OBJECT_DIRECTORIES: appendAlternate(
-      process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES,
-      objectDir,
-    ),
+    root,
+    env: {
+      ...process.env,
+      GIT_ALTERNATE_OBJECT_DIRECTORIES: appendAlternate(
+        process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES,
+        objectDir,
+      ),
+    },
   };
 }
 

@@ -399,3 +399,28 @@ test("atry distill omits files under 90-distill/knowledge/", async () => {
     );
   });
 });
+
+test("atry distill exits with code 2 on a malformed run.json or events.jsonl schema", async () => {
+  await withTempDir(async (dir) => {
+    const run = await syntheticRun(dir, [], false);
+    await writeFile(join(run, "run.json"), "{\"schema\":2}\n");
+    const badRun = await runCli(["distill", run, "--json"], dir);
+    expect(badRun.code).toBe(2);
+    expect(JSON.parse(badRun.stderr)).toMatchObject({
+      schema: 1,
+      error: { code: "validation" },
+    });
+
+    const badEventsRun = await syntheticRun(dir, [], false);
+    await writeFile(
+      join(badEventsRun, "events.jsonl"),
+      "{\"schema\":2,\"ts\":\"2026-10-24T01:00:00Z\"}\n",
+    );
+    const badEvents = await runCli(["distill", badEventsRun, "--json"], dir);
+    expect(badEvents.code).toBe(2);
+    expect(JSON.parse(badEvents.stderr)).toMatchObject({
+      schema: 1,
+      error: { code: "validation" },
+    });
+  });
+});

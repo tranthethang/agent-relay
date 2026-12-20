@@ -523,6 +523,26 @@ test("closePreview reports missing reviews, a large change, tests, and decided q
       tests: { exit: 1, ms: 1, tree: tree! },
     }]);
     expect((await closePreview(runDir)).reasons).toEqual(["failed tests"]);
+    await expect(closeRun({ runDir })).rejects.toMatchObject({
+      code: "gate",
+      fieldPath: "review.tests",
+      message: "latest review has failed tests",
+    });
+    await addEvents(runDir, [{
+      stage: "self-review",
+      action: "completed",
+      tree,
+      tests: { exit: 0, ms: 1, tree: "0".repeat(40) },
+    }]);
+    expect((await closePreview(runDir)).reasons).toEqual(["stale test tree"]);
+    await expect(closeRun({ runDir })).rejects.toMatchObject({
+      code: "gate",
+      fieldPath: "review.tests",
+      message: "latest review tests ran on an older tree",
+    });
+    expect(
+      (await closeRun({ runDir, via: "confirm", ackWarnings: true })).lifecycle,
+    ).toBe("closed");
     await addEvents(runDir, [{
       stage: "self-review",
       action: "completed",

@@ -222,6 +222,8 @@ test("hook check still checks a new file in a missing dir and a symlinked prefix
       await symlink(dir, link, "dir");
       const linked = await hookCheck(hookInput(dir, { file_path: join(link, "README.md") }));
       expect(linked?.hookSpecificOutput.permissionDecision).toBe("ask");
+      const linkedOwn = await hookCheck(hookInput(dir, { file_path: join(link, "src", "own.ts") }));
+      expect(linkedOwn).toBeNull();
     });
   });
 });

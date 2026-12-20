@@ -178,3 +178,45 @@ test("approve --preview onYes and onYesArg approve the run when run as given", a
     });
   }
 });
+
+test("approve --preview and approve succeed on CRLF plan Markdown files", async () => {
+  await withTempGitRepo(async (dir) => {
+    await gitCommit(dir);
+    const run = await createRun(dir, "approve-crlf");
+    await writeReadyPlan(run);
+    await writeFile(
+      join(run, "10-plan/overview.md"),
+      "# Overview\r\n\r\n## Goal\r\n\r\nShip CRLF.\r\n\r\n## Non-goals\r\n\r\nNone.\r\n\r\n## Constraints\r\n\r\nNode 22.\r\n\r\n## Decisions\r\n\r\n- Use readText.\r\n",
+    );
+    await writeFile(
+      join(run, "10-plan/T1.md"),
+      "# T1: One\r\n\r\n## Detail\r\n\r\nDo it.\r\n\r\n## Acceptance\r\n\r\n- Passes.\r\n",
+    );
+
+    const preview = await runCli(["approve", run, "--preview"], dir);
+    expect(preview.code, preview.stderr).toBe(0);
+    expect(preview.stdout).toContain("ready: yes");
+    expect(preview.stdout).toContain("Goal:\nShip CRLF.");
+    expect(preview.stdout).toContain("Non-goals:\nNone.");
+    expect(preview.stdout).toContain("Constraints:\nNode 22.");
+    expect(preview.stdout).toContain("Decisions:\n- Use readText.");
+
+    const previewJson = JSON.parse(
+      (await runCli(["approve", run, "--preview", "--json"], dir)).stdout,
+    ) as {
+      ready: boolean;
+      taskFiles: { detail: string; acceptance: string; detailOk: boolean; acceptanceOk: boolean }[];
+    };
+    expect(previewJson.ready).toBe(true);
+    expect(previewJson.taskFiles[0]).toMatchObject({
+      detail: "Do it.",
+      acceptance: "- Passes.",
+      detailOk: true,
+      acceptanceOk: true,
+    });
+
+    const approved = await runCli(["approve", run, "--via", "arg"], dir);
+    expect(approved.code, approved.stderr).toBe(0);
+    expect(approved.stdout).toContain("approved: yes");
+  });
+});
