@@ -84,7 +84,11 @@ Before you start the review, read `references/review-checklist.md` and `referenc
    Why: `review done` records the tree, so a later fix needs another review before close.
 4. Write `- T1: met` or `- T1: unmet F<k>` under `## Acceptance` in the review markdown.
 5. Record findings (`high`, `medium`, or `low` severity) and open questions in both the review markdown and JSON files.
-6. Run `atry review done <run> self --run-tests`.
+6. Run `atry next <run> --json` and read the `review done` action.
+   When its `command` contains `--run-tests`, show its `question` and ask the user for `y` or `n`.
+   On `y`, run that `command`. On `n`, stop and record no event.
+   When the `command` has no `--run-tests`, run `atry review done <run> self` with no question.
+   Why: `--run-tests` runs the configured `policy.testCommand`, and `review done` refuses without it.
 7. Run `atry next <run> --json`.
 8. When `next` recommends `decide`, ask the user and record the answer with `atry review decide <run> Q<n> <answer>`.
 9. When `next` recommends `review new <run> cross`, hand off to `atry-cross-review`.
