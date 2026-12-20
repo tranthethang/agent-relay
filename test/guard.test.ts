@@ -12,6 +12,8 @@ vi.mock("node:fs/promises", async (importOriginal) => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  // restoreAllMocks does not reset a vi.fn; mockReset puts back the real realpath.
+  vi.mocked(realpath).mockReset();
 });
 
 test("guard allows an in-progress task path and refuses the rest", async () => {
