@@ -71,8 +71,6 @@ export const policyPresets = {
 
 export type PolicyPreset = keyof typeof policyPresets;
 
-export const policyTemplate: Policy = policyPresets.standard;
-
 export type PolicyInitResult = { schema: 1; path: string; preset: PolicyPreset };
 
 export type PolicyCheckResult = { schema: 1; path: string; policy: Policy };

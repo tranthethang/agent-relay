@@ -1,7 +1,5 @@
-import { execFile } from "node:child_process";
 import { mkdir, rm, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { rebuildRun } from "../src/core/cache.js";
 import {
@@ -12,14 +10,7 @@ import {
   releaseText,
   stealTask,
 } from "../src/core/claim.js";
-import {
-  changedPaths,
-  diffSize,
-  gitHead,
-  gitRoot,
-  treeDiffSize,
-  workTree,
-} from "../src/core/git.js";
+import { changedPaths, gitHead, gitRoot, treeDiffSize, workTree } from "../src/core/git.js";
 import { guardPath, guardText } from "../src/core/guard.js";
 import { approvePreview } from "../src/core/lifecycle.js";
 import {
@@ -34,8 +25,6 @@ import { indexFromTasks } from "../src/core/plan.js";
 import { brainstormNewText, createBrainstorm, resolveBrainstorm } from "../src/core/scaffold.js";
 import { ensurePlanReady, gitCommit, runCli, withTempDir, withTempGitRepo } from "./helper.js";
 import { createRun, writeTasks } from "./plan-helper.js";
-
-const execFileAsync = promisify(execFile);
 
 const task = { title: "One", deps: [] as string[], files: ["src/one.ts"] };
 
@@ -165,22 +154,6 @@ test("git measurement rejects a missing repo and counts binary and empty files",
     await expect(treeDiffSize(dir, head, "not-a-tree")).rejects.toMatchObject({
       message: "git diff failed",
     });
-    await writeFile(join(dir, "empty.txt"), "");
-    await writeFile(join(dir, "binary.bin"), Buffer.from([0, 1]));
-    await writeFile(join(dir, "note.txt"), "abc");
-    const size = await diffSize(dir, head);
-    expect(size.files).toBeGreaterThanOrEqual(3);
-    expect(size.added).toBeGreaterThan(0);
-    await expect(diffSize(dir, "not-a-commit")).rejects.toMatchObject({
-      message: "git diff failed",
-    });
-    await writeFile(join(dir, "blob.bin"), Buffer.from([0, 1, 2]));
-    await execFileAsync("git", ["add", "blob.bin"], { cwd: dir });
-    await gitCommit(dir, "add blob");
-    const blobBase = await gitHead(dir);
-    await writeFile(join(dir, "blob.bin"), Buffer.from([0, 1, 2, 3]));
-    const binary = await diffSize(dir, blobBase);
-    expect(binary.files).toBeGreaterThanOrEqual(1);
     await rm(join(dir, ".git", "index"));
     await expect(workTree(dir)).resolves.toMatch(/^[0-9a-f]{40}$/);
   });

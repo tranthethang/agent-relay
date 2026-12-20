@@ -3,7 +3,7 @@ import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { initPolicy, policyPresets, policyTemplate } from "../src/core/policy.js";
+import { initPolicy, policyPresets } from "../src/core/policy.js";
 import { runCli, withTempDir, withTempGitRepo } from "./helper.js";
 
 const execFileAsync = promisify(execFile);
@@ -13,8 +13,12 @@ test("policy init writes the template at the git root", async () => {
     const result = await runCli(["policy", "init"], dir);
     expect(result.code).toBe(0);
     const text = await readFile(join(dir, ".agent-relay.json"), "utf8");
-    expect(JSON.parse(text)).toEqual(policyTemplate);
-    expect(policyTemplate.strict).toEqual({ scope: false, plan: false, reviewIntegrity: false });
+    expect(JSON.parse(text)).toEqual(policyPresets.standard);
+    expect(policyPresets.standard.strict).toEqual({
+      scope: false,
+      plan: false,
+      reviewIntegrity: false,
+    });
     expect(text.endsWith("}\n")).toBe(true);
     expect(result.stdout).toContain("commit the file to apply it");
   });
@@ -37,7 +41,7 @@ test("policy init from a subdirectory writes at the git root", async () => {
     await mkdir(sub, { recursive: true });
     expect((await runCli(["policy", "init"], sub)).code).toBe(0);
     expect(JSON.parse(await readFile(join(dir, ".agent-relay.json"), "utf8"))).toEqual(
-      policyTemplate,
+      policyPresets.standard,
     );
   });
 });
@@ -191,7 +195,6 @@ test("policy init writes each preset and each one passes policy check", async ()
       expect((await runCli(["policy", "check"], dir)).code).toBe(0);
     });
   }
-  expect(policyTemplate).toEqual(policyPresets.standard);
   expect(policyPresets.lenient).toMatchObject({ requireReviews: ["self"], smallChange: 100 });
   expect(policyPresets.strict.strict).toEqual({ scope: true, plan: true, reviewIntegrity: true });
 });

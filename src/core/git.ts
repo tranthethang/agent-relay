@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
 import { RelayError } from "./error.js";
@@ -132,62 +132,6 @@ export async function treeDiffSize(cwd: string, from: string, to: string): Promi
     deleted += count(del);
   }
   return { files, added, deleted };
-}
-
-export async function diffSize(
-  cwd: string,
-  base: string,
-  ..._previousHead: string[]
-): Promise<DiffSize> {
-  let text: string;
-  let untracked: string;
-  let root: string;
-  try {
-    root = (await git(cwd, ["rev-parse", "--show-toplevel"])).trim();
-    text = await git(root, ["diff", "--numstat", base, "--", ...outsideRuns]);
-    untracked = await git(root, [
-      "ls-files",
-      "--others",
-      "--exclude-standard",
-      "-z",
-      "--",
-      ...outsideRuns,
-    ]);
-  } catch {
-    throw new RelayError("validation", "git diff failed", "base");
-  }
-  let files = 0;
-  let added = 0;
-  let deleted = 0;
-  for (const line of text.split("\n")) {
-    if (line.length === 0) continue;
-    const [add, del] = line.split("\t");
-    files += 1;
-    added += count(add);
-    deleted += count(del);
-  }
-  for (const name of untracked.split("\0")) {
-    if (name.length === 0) continue;
-    files += 1;
-    added += await lineCount(root, name);
-  }
-  return { files, added, deleted };
-}
-
-async function lineCount(cwd: string, name: string): Promise<number> {
-  let body: Buffer;
-  try {
-    body = await readFile(join(cwd, name));
-  } catch {
-    return 0;
-  }
-  if (body.includes(0) || body.length === 0) return 0;
-  let lines = 0;
-  for (const byte of body) {
-    if (byte === 10) lines += 1;
-  }
-  if (body.at(-1) !== 10) lines += 1;
-  return lines;
 }
 
 function count(value: string | undefined): number {
