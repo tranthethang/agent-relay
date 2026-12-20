@@ -101,16 +101,17 @@ test("every bundle carries the file conventions, dev note, and implement paralle
   );
   for (const name of skillNames) {
     const skill = readFileSync(new URL(`../skills/${name}/SKILL.md`, import.meta.url), "utf8");
-    expect(skill, name).toContain(
-      "Read `references/file-conventions.md` before you edit a run file.",
-    );
     expect(skill, name).toContain("ATRY_DEV=1");
     expect(skill, name).toContain("--allow-dev");
-    const bundle = readFileSync(
-      new URL(`../skills/${name}/references/file-conventions.md`, import.meta.url),
-      "utf8",
-    );
-    expect(bundle, name).toContain(conventions.trim());
+    const line = "Read `references/file-conventions.md` before you edit a run file.";
+    const bundleUrl = new URL(`../skills/${name}/references/file-conventions.md`, import.meta.url);
+    if (name === "atry-start") {
+      expect(skill, name).not.toContain(line);
+      expect(existsSync(bundleUrl), name).toBe(false);
+      continue;
+    }
+    expect(skill, name).toContain(line);
+    expect(readFileSync(bundleUrl, "utf8"), name).toContain(conventions.trim());
   }
   const implementBundle = readFileSync(
     new URL("../skills/atry-implement/references/file-conventions.md", import.meta.url),
@@ -328,10 +329,11 @@ test("sync reports missing bundle files and a blank preflight", () => {
     );
     const blank = runSync(["--check", "--root", root], repo);
     expect(blank.status).not.toBe(0);
+    expect(blank.stderr).toContain("has no <run-files> line");
 
     writeFileSync(
       join(root, "specs/80-skills-integration/00-skill-bridge/preflight.md"),
-      "one line",
+      "one line\n<run-files>",
     );
     const skillMd = join(root, "skills/atry-implement/SKILL.md");
     const source = readFileSync(skillMd, "utf8").replace(/\n$/, "");
@@ -398,7 +400,14 @@ test("sync errors on missing convention parts, writing, preflight, or empty skil
     // Add preflight.md
     writeFileSync(
       join(root, "specs/80-skills-integration/00-skill-bridge/preflight.md"),
-      "preflight source\n",
+      "preflight source\n<run-files>\n",
+    );
+    const runNoRunFiles = runSync(["--root", root], repo);
+    expect(runNoRunFiles.status).not.toBe(0);
+    expect(runNoRunFiles.stderr).toContain("preflight-run-files.md not found");
+    writeFileSync(
+      join(root, "specs/80-skills-integration/00-skill-bridge/preflight-run-files.md"),
+      "run files source\n",
     );
     writeFileSync(
       join(root, "specs/80-skills-integration/00-skill-bridge/loop.md"),
@@ -587,6 +596,30 @@ test("sync reports a floor source without skillMinimumVersion", () => {
     const run = runSync(["--check", "--root", root], repo);
     expect(run.status).toBe(1);
     expect(run.stderr).toContain("no skillMinimumVersion in");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("sync gives atry-start the read-only preflight and removes its file-conventions bundle", () => {
+  const root = copyRoot("sync-readonly-");
+  try {
+    const bundle = join(root, "skills/atry-start/references/file-conventions.md");
+    mkdirSync(join(root, "skills/atry-start/references"), { recursive: true });
+    writeFileSync(bundle, "stale\n");
+    const check = runSync(["--check", "--root", root], repo);
+    expect(check.status).not.toBe(0);
+    expect(check.stderr).toContain(`Orphan: ${bundle}`);
+
+    const write = runSync(["--root", root], repo);
+    expect(write.status, write.stderr).toBe(0);
+    expect(existsSync(bundle)).toBe(false);
+    const start = readFileSync(join(root, "skills/atry-start/SKILL.md"), "utf8");
+    expect(start).not.toContain("<run-files>");
+    expect(start).not.toContain("references/file-conventions.md");
+    const lite = readFileSync(join(root, "skills/atry-lite/SKILL.md"), "utf8");
+    expect(lite).toContain("Read `references/file-conventions.md` before you edit a run file.");
+    expect(runSync(["--check", "--root", root], repo).status).toBe(0);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

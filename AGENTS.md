@@ -73,8 +73,11 @@ Background for run `20261030-preflight-requires-wording`:
 ## Editing skills and specs
 
 1. Edit `specs/70-storage-and-git/00-directory-conventions/` for run layout.
-   Edit `specs/80-skills-integration/00-skill-bridge/preflight.md` and
-   `specs/80-skills-integration/00-skill-bridge/writing.md` for shared skill text. Do not hand-edit
+   Edit `specs/80-skills-integration/00-skill-bridge/preflight.md`,
+   `specs/80-skills-integration/00-skill-bridge/preflight-run-files.md`, and
+   `specs/80-skills-integration/00-skill-bridge/writing.md` for shared skill text.
+   `atry-start` is read-only: it gets `preflight.md` without the run-file lines and
+   no `references/file-conventions.md`. Do not hand-edit
    `skills/*/references/file-conventions.md` or `skills/*/references/writing.md`.
 2. Run `npm run sync`. CI fails on drift (`npm run sync:check`).
 3. Skill text calls `atry` verbs. Do not tell the agent to run files under

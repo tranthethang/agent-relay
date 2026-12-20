@@ -48,9 +48,9 @@ test("every atry command named by a skill exists", async () => {
 test("every skill names the file conventions and the dev-build rule", async () => {
   for (const name of skillNames) {
     const text = skillText(name);
-    expect(text, name).toContain(
-      "Read `references/file-conventions.md` before you edit a run file.",
-    );
+    const conventions = "Read `references/file-conventions.md` before you edit a run file.";
+    if (name === "atry-start") expect(text, name).not.toContain(conventions);
+    else expect(text, name).toContain(conventions);
     expect(text, name).toContain("A dev build needs `--allow-dev` or `ATRY_DEV=1`");
   }
   expect(await unknownCommands(skillNames.map((name) => skillText(name)).join("\n"))).toEqual([]);
