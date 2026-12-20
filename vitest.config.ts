@@ -5,6 +5,8 @@ export default defineConfig({
     include: ["test/**/*.test.ts"],
     // CLI tests spawn `node dist/atry.js` many times per test.
     testTimeout: 20_000,
+    // Half the cores: fastest in benchmarks and fewer subprocess timeouts.
+    maxWorkers: "50%",
     coverage: {
       provider: "v8",
       autoAttachSubprocess: true,
