@@ -1,6 +1,6 @@
 ---
 name: atry-self-review
-description: "Check an agent-relay (atry) implement stage, record open-question decisions, or close a self-reviewed run. Use this when implement is done or atry next recommends review self, decide, or close without a cross-review. Do not use it to write the plan, implement new tasks, or replace an independent review."
+description: "Run the self-review stage for an agent-relay (atry) run, record self-review decisions, or close a run with no cross-review. Use this when implement is done, or atry next recommends review self, self-review decide, or close without cross-review. Do not use it to plan, implement tasks, or review or close after cross-review (use atry-cross-review)."
 metadata:
   requires-atry: ">=0.12.3"
 ---

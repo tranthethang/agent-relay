@@ -1,6 +1,6 @@
 ---
 name: atry-drift
-description: "Find docs made stale by one closed or cross-reviewed agent-relay (atry) run, citing doc:line and file:line. After a y reply, fix them in a new docs-only atry-lite run. Use this when the user asks to check or sync docs after an atry run. Do not use it on an open run before cross-review, to edit the source run, for code changes, or for a whole-repo audit."
+description: "Find docs made stale by one closed or cross-reviewed agent-relay (atry) run with doc:line and file:line citations, then prepare a follow-up docs-only run. Use this when the user asks to check or sync docs after a completed atry run. Do not use it before cross-review, to edit the source run, for code changes, or for a whole-repo audit. Use atry-lite to execute a created docs run."
 metadata:
   requires-atry: ">=0.12.3"
 ---
