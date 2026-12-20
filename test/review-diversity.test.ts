@@ -3,13 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { modelLine, modelVendor } from "../src/core/model.js";
 import { diversityWarnings } from "../src/core/review.js";
-import {
-  gitCommit,
-  reachReview,
-  runCliInProcess,
-  withTempGitRepo,
-  writeReadyPlan,
-} from "./helper.js";
+import { gitCommit, reachReview, runCli, withTempGitRepo, writeReadyPlan } from "./helper.js";
 import { createRun } from "./plan-helper.js";
 
 test("model vendor and line use a shared vendor map", () => {
@@ -49,7 +43,7 @@ test("atry review done warns when a cross review matches earlier tools or famili
     await gitCommit(dir);
     const run = await createRun(dir, "review-diversity");
     await reachReview(run, dir);
-    const self = await runCliInProcess([
+    const self = await runCli([
       "review",
       "new",
       run,
@@ -60,11 +54,11 @@ test("atry review done warns when a cross review matches earlier tools or famili
       "claude-opus-4",
     ], dir);
     expect(self.code).toBe(0);
-    const selfDone = await runCliInProcess(["review", "done", run, "self", "--json"], dir);
+    const selfDone = await runCli(["review", "done", run, "self", "--json"], dir);
     expect(selfDone.code).toBe(0);
     expect(selfDone.stderr).toBe("");
     expect(JSON.parse(selfDone.stdout)).not.toHaveProperty("warnings");
-    const cross = await runCliInProcess([
+    const cross = await runCli([
       "review",
       "new",
       run,
@@ -75,7 +69,7 @@ test("atry review done warns when a cross review matches earlier tools or famili
       "claude-opus-5-5",
     ], dir);
     expect(cross.code).toBe(0);
-    const done = await runCliInProcess(["review", "done", run, "cross", "--json"], dir);
+    const done = await runCli(["review", "done", run, "cross", "--json"], dir);
     expect(done.code).toBe(0);
     expect(done.stderr).toContain("warning: cross tool matches implement tool");
     expect(done.stderr).toContain("warning: cross model vendor matches self-review model");
@@ -100,7 +94,7 @@ test("atry review done keeps the implement model when stage done omits it", asyn
         ["stage", "start", run, "implement", "--tool", "codex", "--model", "gpt-5.4"],
       ]
     ) {
-      expect((await runCliInProcess(args, dir)).code).toBe(0);
+      expect((await runCli(args, dir)).code).toBe(0);
     }
     await mkdir(join(run, "10-plan"), { recursive: true });
     await writeFile(
@@ -115,9 +109,9 @@ test("atry review done keeps the implement model when stage done omits it", asyn
         ["review", "new", run, "cross", "--tool", "claude-code", "--model", "gpt-5.5"],
       ]
     ) {
-      expect((await runCliInProcess(args, dir)).code).toBe(0);
+      expect((await runCli(args, dir)).code).toBe(0);
     }
-    const done = await runCliInProcess(["review", "done", run, "cross", "--json"], dir);
+    const done = await runCli(["review", "done", run, "cross", "--json"], dir);
     expect(done.code).toBe(0);
     expect(JSON.parse(done.stdout).warnings).toEqual([
       "cross model vendor matches implement model",
@@ -131,7 +125,7 @@ test("atry review done stays quiet when the cross review differs", async () => {
     await gitCommit(dir);
     const run = await createRun(dir, "review-diverse");
     await reachReview(run, dir);
-    await runCliInProcess([
+    await runCli([
       "review",
       "new",
       run,
@@ -141,8 +135,8 @@ test("atry review done stays quiet when the cross review differs", async () => {
       "--model",
       "claude-sonnet-5-5",
     ], dir);
-    await runCliInProcess(["review", "done", run, "self"], dir);
-    await runCliInProcess([
+    await runCli(["review", "done", run, "self"], dir);
+    await runCli([
       "review",
       "new",
       run,
@@ -152,7 +146,7 @@ test("atry review done stays quiet when the cross review differs", async () => {
       "--model",
       "gpt-5.4",
     ], dir);
-    const done = await runCliInProcess(["review", "done", run, "cross", "--json"], dir);
+    const done = await runCli(["review", "done", run, "cross", "--json"], dir);
     expect(done.code).toBe(0);
     expect(done.stderr).toBe("");
     expect(JSON.parse(done.stdout)).not.toHaveProperty("warnings");

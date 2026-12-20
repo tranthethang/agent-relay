@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "vitest";
 import { reviewMarkdown } from "../src/core/review.js";
-import { gitCommit, reachReview, runCliInProcess, withTempGitRepo } from "./helper.js";
+import { gitCommit, reachReview, runCli, withTempGitRepo } from "./helper.js";
 import { createRun } from "./plan-helper.js";
 
 test("atry review new writes the next pair and a full JSON scaffold", async () => {
@@ -9,7 +9,7 @@ test("atry review new writes the next pair and a full JSON scaffold", async () =
     await gitCommit(dir);
     const run = await createRun(dir, "review-new");
     await reachReview(run, dir);
-    const created = await runCliInProcess(
+    const created = await runCli(
       ["review", "new", run, "self", "--tool", "cursor", "--model", "composer", "--json"],
       dir,
     );
@@ -36,7 +36,7 @@ test("atry review new writes the next pair and a full JSON scaffold", async () =
       unverified: [],
       open: [],
     });
-    const second = await runCliInProcess(["review", "new", run, "self", "--tool", "codex"], dir);
+    const second = await runCli(["review", "new", run, "self", "--tool", "codex"], dir);
     expect(second.code).toBe(0);
     expect(second.stdout).toContain("02.md");
     expect(second.stdout).toContain("02.json");
@@ -56,10 +56,10 @@ test("atry review new refuses before the run is reviewing", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
     const run = await createRun(dir, "review-early");
-    const refused = await runCliInProcess(["review", "new", run, "cross", "--tool", "cursor"], dir);
+    const refused = await runCli(["review", "new", run, "cross", "--tool", "cursor"], dir);
     expect(refused.code).toBe(4);
     expect(refused.stderr).toContain("review refused: run is planned");
-    const bad = await runCliInProcess(["review", "new", run, "other", "--tool", "cursor"], dir);
+    const bad = await runCli(["review", "new", run, "other", "--tool", "cursor"], dir);
     expect(bad.code).toBe(2);
     expect(bad.stderr).toContain("kind: invalid kind");
   });
@@ -70,13 +70,13 @@ test("atry review new rejects an empty model and an unknown tool", async () => {
     await gitCommit(dir);
     const run = await createRun(dir, "review-tool");
     await reachReview(run, dir);
-    const empty = await runCliInProcess(
+    const empty = await runCli(
       ["review", "new", run, "self", "--tool", "cursor", "--model", " "],
       dir,
     );
     expect(empty.code).toBe(2);
     expect(empty.stderr).toContain("model: model is empty");
-    const tool = await runCliInProcess(["review", "new", run, "self", "--tool", "claude"], dir);
+    const tool = await runCli(["review", "new", run, "self", "--tool", "claude"], dir);
     expect(tool.code).toBe(2);
     expect(tool.stderr).toContain("tool: invalid tool");
   });
@@ -87,13 +87,10 @@ test("atry review new requires a model for cross review but defaults self to unk
     await gitCommit(dir);
     const run = await createRun(dir, "review-model-required");
     await reachReview(run, dir);
-    const cross = await runCliInProcess(["review", "new", run, "cross", "--tool", "cursor"], dir);
+    const cross = await runCli(["review", "new", run, "cross", "--tool", "cursor"], dir);
     expect(cross.code).toBe(1);
     expect(cross.stderr).toContain("model: cross review requires --model");
-    const self = await runCliInProcess(
-      ["review", "new", run, "self", "--tool", "cursor", "--json"],
-      dir,
-    );
+    const self = await runCli(["review", "new", run, "self", "--tool", "cursor", "--json"], dir);
     expect(self.code).toBe(0);
     expect(JSON.parse(self.stdout).json).toContain("01.json");
     const jsonPath = JSON.parse(self.stdout).json as string;
