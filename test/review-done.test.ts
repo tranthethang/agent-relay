@@ -9,7 +9,7 @@ import {
   ensurePlanReady,
   gitCommit,
   reachReview,
-  runCli,
+  runCliInProcess,
   withTempGitRepo,
 } from "./helper.js";
 import { createRun } from "./plan-helper.js";
@@ -21,7 +21,15 @@ test("atry review done validates the latest JSON and records head and size", asy
     await gitCommit(dir);
     const run = await createRun(dir, "review-done");
     await reachReview(run, dir);
-    const created = await runCli(["review", "new", run, "self", "--tool", "cursor", "--json"], dir);
+    const created = await runCliInProcess([
+      "review",
+      "new",
+      run,
+      "self",
+      "--tool",
+      "cursor",
+      "--json",
+    ], dir);
     expect(created.code).toBe(0);
     await writeFile(
       join(run, "30-self-review", "01.json"),
@@ -36,8 +44,8 @@ test("atry review done validates the latest JSON and records head and size", asy
         })
       }\n`,
     );
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
-    const done = await runCli(["review", "done", run, "self", "--json"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
+    const done = await runCliInProcess(["review", "done", run, "self", "--json"], dir);
     expect(done.code).toBe(0);
     const body = JSON.parse(done.stdout) as {
       review: string;
@@ -88,8 +96,8 @@ test("atry review done runs the base policy command and writes its output tail",
     await gitCommit(dir);
     const run = await createRun(dir, "review-test-command");
     await reachReview(run, dir);
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
-    const done = await runCli(["review", "done", run, "self", "--run-tests"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
+    const done = await runCliInProcess(["review", "done", run, "self", "--run-tests"], dir);
     expect(done.code).toBe(0);
     expect(done.stderr).toContain("test command: node -e");
     const events = (await readFile(join(run, "events.jsonl"), "utf8"))
@@ -130,8 +138,8 @@ test("atry review done refuses a policy test command without --run-tests", async
     await gitCommit(dir);
     const run = await createRun(dir, "review-test-consent");
     await reachReview(run, dir);
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
-    const refused = await runCli(["review", "done", run, "self"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
+    const refused = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(refused.code).toBe(4);
     expect(refused.stderr).toBe(
       "run-tests: test command: node -e \"process.exit(1)\"; pass --run-tests to run it\n",
@@ -141,7 +149,7 @@ test("atry review done refuses a policy test command without --run-tests", async
       .some((event) => event.stage === "self-review" && event.action === "completed");
     expect(completed).toBe(false);
 
-    const passed = await runCli(["review", "done", run, "self", "--run-tests"], dir);
+    const passed = await runCliInProcess(["review", "done", run, "self", "--run-tests"], dir);
     expect(passed.code).toBe(0);
     expect(passed.stderr).toBe("test command: node -e \"process.exit(1)\"\n");
   });
@@ -162,8 +170,10 @@ test("atry review done runs the policy command at the repo root", async () => {
     await gitCommit(dir);
     const run = await createRun(dir, "review-test-cwd");
     await reachReview(run, dir);
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
-    expect((await runCli(["review", "done", run, "self", "--run-tests"], dir)).code).toBe(0);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
+    expect((await runCliInProcess(["review", "done", run, "self", "--run-tests"], dir)).code).toBe(
+      0,
+    );
     const log = await readFile(join(run, "30-self-review", "01.test.log"), "utf8");
     expect(log).toContain(`stdout (last 200 lines):\n${dir}\n`);
   });
@@ -174,7 +184,7 @@ test("atry review done refuses a tool changed after review new", async () => {
     await gitCommit(dir);
     const run = await createRun(dir, "review-provenance-mismatch");
     await reachReview(run, dir);
-    await runCli(["review", "new", run, "self", "--tool", "cursor", "--model", "m1"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor", "--model", "m1"], dir);
     await writeFile(
       join(run, "30-self-review", "01.json"),
       `${
@@ -188,7 +198,7 @@ test("atry review done refuses a tool changed after review new", async () => {
         })
       }\n`,
     );
-    const done = await runCli(["review", "done", run, "self"], dir);
+    const done = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(done.code).toBe(2);
     expect(done.stderr).toContain("30-self-review/01.json:tool: tool differs from review start");
   });
@@ -199,7 +209,7 @@ test("atry review done requires column-zero question cards to match open items",
     await gitCommit(dir);
     const run = await createRun(dir, "review-question-count");
     await reachReview(run, dir);
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
     await writeFile(
       join(run, "30-self-review", "01.md"),
       "# self\n\n  - Q1: indented\n- Q2: column zero\n\n## Acceptance\n",
@@ -217,7 +227,7 @@ test("atry review done requires column-zero question cards to match open items",
         })
       }\n`,
     );
-    const done = await runCli(["review", "done", run, "self"], dir);
+    const done = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(done.code).toBe(2);
     expect(done.stderr).toContain("review Markdown has 1 question cards but JSON has 0 open items");
     await writeFile(
@@ -233,7 +243,7 @@ test("atry review done requires column-zero question cards to match open items",
         })
       }\n`,
     );
-    expect((await runCli(["review", "done", run, "self"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["review", "done", run, "self"], dir)).code).toBe(0);
   });
 });
 
@@ -242,9 +252,9 @@ test("atry review done records edits made after review new", async () => {
     await gitCommit(dir);
     const run = await createRun(dir, "review-delta");
     await reachReview(run, dir);
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
     await writeFile(join(dir, "source.txt"), "change during review\n");
-    const done = await runCli(["review", "done", run, "self"], dir);
+    const done = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(done.code).toBe(0);
     const events = (await readFile(join(run, "events.jsonl"), "utf8"))
       .trim().split("\n").map((line) =>
@@ -273,11 +283,13 @@ test("atry review done records a delta when a later start has no tree", async ()
     await gitCommit(dir);
     const run = await createRun(dir, "review-delta-start");
     await reachReview(run, dir);
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
     await writeFile(join(dir, "during.txt"), "edited\n");
-    expect((await runCli(["stage", "start", run, "self-review", "--tool", "cursor"], dir)).code)
+    expect(
+      (await runCliInProcess(["stage", "start", run, "self-review", "--tool", "cursor"], dir)).code,
+    )
       .toBe(0);
-    expect((await runCli(["review", "done", run, "self"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["review", "done", run, "self"], dir)).code).toBe(0);
     const events = (await readFile(join(run, "events.jsonl"), "utf8"))
       .trim().split("\n").map((line) =>
         JSON.parse(line) as {
@@ -298,7 +310,7 @@ test("atry close reads the completed review, not a later unfinished scaffold", a
     await gitCommit(dir);
     const run = await createRun(dir, "review-close");
     await reachReview(run, dir);
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
     await writeFile(
       join(run, "30-self-review", "01.md"),
       "# self\n\n- Q1: Keep it?\n  - Need: usage data\n\n## Acceptance\n",
@@ -316,9 +328,9 @@ test("atry close reads the completed review, not a later unfinished scaffold", a
         })
       }\n`,
     );
-    expect((await runCli(["review", "done", run, "self"], dir)).code).toBe(0);
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
-    const refused = await runCli(["close", run], dir);
+    expect((await runCliInProcess(["review", "done", run, "self"], dir)).code).toBe(0);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
+    const refused = await runCliInProcess(["close", run], dir);
     expect(refused.code).toBe(4);
     expect(refused.stderr).toBe("open: latest review has open questions\n");
   });
@@ -329,12 +341,12 @@ test("atry review done names the invalid field and a missing review", async () =
     await gitCommit(dir);
     const run = await createRun(dir, "review-invalid");
     await reachReview(run, dir);
-    const missing = await runCli(["review", "done", run, "cross"], dir);
+    const missing = await runCliInProcess(["review", "done", run, "cross"], dir);
     expect(missing.code).toBe(3);
     expect(missing.stderr).toContain("40-cross-review: review not found");
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
     await writeFile(join(run, "30-self-review", "01.json"), "{}\n");
-    const invalid = await runCli(["review", "done", run, "self"], dir);
+    const invalid = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(invalid.code).toBe(2);
     expect(invalid.stderr).toContain("30-self-review/01.json:");
     await writeFile(
@@ -350,11 +362,11 @@ test("atry review done names the invalid field and a missing review", async () =
         })
       }\n`,
     );
-    const mismatch = await runCli(["review", "done", run, "self"], dir);
+    const mismatch = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(mismatch.code).toBe(2);
     expect(mismatch.stderr).toContain("30-self-review/01.json:kind: kind does not match");
     const early = await createRun(dir, "review-early-done");
-    const refused = await runCli(["review", "done", early, "self"], dir);
+    const refused = await runCliInProcess(["review", "done", early, "self"], dir);
     expect(refused.code).toBe(4);
     expect(refused.stderr).toContain("review refused: run is planned");
   });
@@ -378,7 +390,7 @@ test.skipIf(process.platform === "win32")(
       await gitCommit(dir);
       const run = await createRun(dir, "review-test-signal");
       await reachReview(run, dir);
-      await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+      await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
       const atry = spawn(
         process.execPath,
         [cliPath, "review", "done", run, "self", "--run-tests"],
@@ -426,8 +438,8 @@ async function reviewWithTestCommand(
   await gitCommit(dir);
   const run = await createRun(dir, slug);
   await reachReview(run, dir);
-  await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
-  return { run, done: await runCli(["review", "done", run, "self", "--run-tests"], dir) };
+  await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
+  return { run, done: await runCliInProcess(["review", "done", run, "self", "--run-tests"], dir) };
 }
 
 async function selfReviewEvents(
@@ -493,7 +505,7 @@ test("atry review done refuses a finding id missing from the Markdown and record
     await gitCommit(dir);
     const run = await createRun(dir, "review-finding-id");
     await reachReview(run, dir);
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
     await writeFile(
       join(run, "30-self-review", "01.json"),
       `${
@@ -515,7 +527,7 @@ test("atry review done refuses a finding id missing from the Markdown and record
       }\n`,
     );
     const before = await readFile(join(run, "events.jsonl"), "utf8");
-    const done = await runCli(["review", "done", run, "self"], dir);
+    const done = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(done.code).toBe(2);
     expect(done.stderr).toContain("30-self-review/01.json:findings[0].id");
     expect(await readFile(join(run, "events.jsonl"), "utf8")).toBe(before);
@@ -523,14 +535,14 @@ test("atry review done refuses a finding id missing from the Markdown and record
       join(run, "30-self-review", "01.md"),
       "# self\n\n- F10: x is null\n\n## Acceptance\n",
     );
-    const prefix = await runCli(["review", "done", run, "self"], dir);
+    const prefix = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(prefix.code).toBe(2);
     expect(prefix.stderr).toContain("30-self-review/01.json:findings[0].id");
     await writeFile(
       join(run, "30-self-review", "01.md"),
       "# self\n\n- F1: x is null\n\n## Acceptance\n",
     );
-    const ok = await runCli(["review", "done", run, "self"], dir);
+    const ok = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(ok.code, ok.stderr).toBe(0);
   });
 });
@@ -560,7 +572,7 @@ async function reachReviewWithTasks(run: string, dir: string): Promise<void> {
       ["stage", "done", run, "implement", "--tool", "cursor"],
     ]
   ) {
-    const result = await runCli(args, dir);
+    const result = await runCliInProcess(args, dir);
     expect(result.code, result.stderr).toBe(0);
   }
 }
@@ -571,7 +583,7 @@ test("atry review done checks the Acceptance section for each task that is not s
     const run = await createRun(dir, "review-acceptance");
     await mkdir(join(run, "10-plan"), { recursive: true });
     await reachReviewWithTasks(run, dir);
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
     const finding = {
       id: "F1",
       severity: "medium",
@@ -597,7 +609,7 @@ test("atry review done checks the Acceptance section for each task that is not s
     const before = await readFile(join(run, "events.jsonl"), "utf8");
     const refused = async (body: string, field: string, message: string) => {
       await writeFile(markdown, `# self\n\n## Findings\n\n- F1: x\n\n${body}`);
-      const done = await runCli(["review", "done", run, "self"], dir);
+      const done = await runCliInProcess(["review", "done", run, "self"], dir);
       expect(done.code, done.stderr).toBe(2);
       expect(done.stderr).toContain(`30-self-review/01.json:${field}: `);
       expect(done.stderr).toContain(message);
@@ -632,7 +644,7 @@ test("atry review done checks the Acceptance section for each task that is not s
       markdown,
       "# self\n\n## Findings\n\n- F1: x\n\n## Acceptance\n\n- T1: met\n- T2: unmet F1\n",
     );
-    const done = await runCli(["review", "done", run, "self"], dir);
+    const done = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(done.code, done.stderr).toBe(0);
   });
 });
@@ -642,7 +654,15 @@ test("atry review new scaffolds unverified as an empty array", async () => {
     await gitCommit(dir);
     const run = await createRun(dir, "review-scaffold-unverified");
     await reachReview(run, dir);
-    const created = await runCli(["review", "new", run, "self", "--tool", "cursor", "--json"], dir);
+    const created = await runCliInProcess([
+      "review",
+      "new",
+      run,
+      "self",
+      "--tool",
+      "cursor",
+      "--json",
+    ], dir);
     expect(created.code, created.stderr).toBe(0);
     const body = JSON.parse(created.stdout) as { json: string };
     const scaffold = JSON.parse(await readFile(body.json, "utf8")) as { unverified?: unknown };

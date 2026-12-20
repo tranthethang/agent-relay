@@ -1,14 +1,14 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { gitCommit, reachReview, runCli, withTempGitRepo } from "./helper.js";
+import { gitCommit, reachReview, runCliInProcess, withTempGitRepo } from "./helper.js";
 import { createRun } from "./plan-helper.js";
 
 async function createCompletedReview(dir: string, slug: string): Promise<string> {
   await gitCommit(dir);
   const run = await createRun(dir, slug);
   await reachReview(run, dir);
-  await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+  await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
   await writeFile(
     join(run, "30-self-review", "01.md"),
     "# self\n\n- Q1: Choose?\n  - a. Small\n  - b. Durable\n- Q2: Need data?\n  - Need: sample\n\n## Acceptance\n",
@@ -29,7 +29,7 @@ async function createCompletedReview(dir: string, slug: string): Promise<string>
       })
     }\n`,
   );
-  const done = await runCli(["review", "done", run, "self"], dir);
+  const done = await runCliInProcess(["review", "done", run, "self"], dir);
   if (done.code !== 0) throw new Error(done.stderr);
   return run;
 }
@@ -37,11 +37,11 @@ async function createCompletedReview(dir: string, slug: string): Promise<string>
 test("atry review decide records choice and need answers against the completed review", async () => {
   await withTempGitRepo(async (dir) => {
     const run = await createCompletedReview(dir, "decide-answers");
-    const choice = await runCli(["review", "decide", run, "Q1", "a", "--json"], dir);
+    const choice = await runCliInProcess(["review", "decide", run, "Q1", "a", "--json"], dir);
     expect(choice.code).toBe(0);
-    const need = await runCli(["review", "decide", run, "Q2", "a", "--json"], dir);
+    const need = await runCliInProcess(["review", "decide", run, "Q2", "a", "--json"], dir);
     expect(need.code).toBe(0);
-    const bad = await runCli(["review", "decide", run, "Q3", "a"], dir);
+    const bad = await runCliInProcess(["review", "decide", run, "Q3", "a"], dir);
     expect(bad.code).toBe(2);
     expect(bad.stderr).toContain("question id is outside the open list");
     const events = (await readFile(join(run, "events.jsonl"), "utf8"))
@@ -66,7 +66,7 @@ test("atry review decide records choice and need answers against the completed r
 test("review done refuses a dropped question without a decision", async () => {
   await withTempGitRepo(async (dir) => {
     const run = await createCompletedReview(dir, "decide-dropped");
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
     await writeFile(join(run, "30-self-review", "02.md"), "# self\n\n## Acceptance\n");
     await writeFile(
       join(run, "30-self-review", "02.json"),
@@ -81,7 +81,7 @@ test("review done refuses a dropped question without a decision", async () => {
         })
       }\n`,
     );
-    const done = await runCli(["review", "done", run, "self"], dir);
+    const done = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(done.code).toBe(2);
     expect(done.stderr).toContain("open question was dropped without a decision: Choose?");
   });
@@ -90,9 +90,9 @@ test("review done refuses a dropped question without a decision", async () => {
 test("close accepts open items with recorded decisions", async () => {
   await withTempGitRepo(async (dir) => {
     const run = await createCompletedReview(dir, "decide-close");
-    await runCli(["review", "decide", run, "Q1", "b"], dir);
-    await runCli(["review", "decide", run, "Q2", "Use the sample"], dir);
-    const closed = await runCli(["close", run], dir);
+    await runCliInProcess(["review", "decide", run, "Q1", "b"], dir);
+    await runCliInProcess(["review", "decide", run, "Q2", "Use the sample"], dir);
+    const closed = await runCliInProcess(["close", run], dir);
     expect(closed.code).toBe(0);
     expect(closed.stdout).toContain("closed");
   });
@@ -102,27 +102,27 @@ test("atry review decide handles validation and text formatting", async () => {
   await withTempGitRepo(async (dir) => {
     const run = await createCompletedReview(dir, "decide-errors");
     // decideText output formatting
-    const textResult = await runCli(["review", "decide", run, "Q1", "a"], dir);
+    const textResult = await runCliInProcess(["review", "decide", run, "Q1", "a"], dir);
     expect(textResult.code).toBe(0);
     expect(textResult.stdout).toContain("question: Choose?\nanswer: a\naction: decided\n");
 
     // question already decided
-    const duplicate = await runCli(["review", "decide", run, "Q1", "b"], dir);
+    const duplicate = await runCliInProcess(["review", "decide", run, "Q1", "b"], dir);
     expect(duplicate.code).toBe(2);
     expect(duplicate.stderr).toContain("question already decided");
 
     // invalid question id
-    const badId = await runCli(["review", "decide", run, "invalid", "a"], dir);
+    const badId = await runCliInProcess(["review", "decide", run, "invalid", "a"], dir);
     expect(badId.code).toBe(2);
     expect(badId.stderr).toContain("invalid question id");
 
     // empty answer
-    const emptyAnswer = await runCli(["review", "decide", run, "Q2", "   "], dir);
+    const emptyAnswer = await runCliInProcess(["review", "decide", run, "Q2", "   "], dir);
     expect(emptyAnswer.code).toBe(2);
     expect(emptyAnswer.stderr).toContain("answer is empty");
 
     // invalid choice answer
-    const badChoice = await runCli(["review", "decide", run, "Q2", "a"], dir);
+    const badChoice = await runCliInProcess(["review", "decide", run, "Q2", "a"], dir);
     expect(badChoice.code).toBe(0);
   });
 });
@@ -130,7 +130,7 @@ test("atry review decide handles validation and text formatting", async () => {
 test("atry review decide rejects choice answers other than a or b", async () => {
   await withTempGitRepo(async (dir) => {
     const run = await createCompletedReview(dir, "decide-choice-err");
-    const badChoice = await runCli(["review", "decide", run, "Q1", "c"], dir);
+    const badChoice = await runCliInProcess(["review", "decide", run, "Q1", "c"], dir);
     expect(badChoice.code).toBe(2);
     expect(badChoice.stderr).toContain("choice answer must be a or b");
   });
