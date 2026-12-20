@@ -1,6 +1,6 @@
 ---
 name: atry-start
-description: "Route a user request or active run to the right atry-* skill. Use this when starting or resuming agent-relay work without naming a stage skill. Do not use it to execute a stage, edit files, or mutate run state."
+description: "Pick the next step for agent-relay (atry) work and name the stage skill to run. Use this when the user asks what to run next, where a run stands, or how to resume a run. Do not use it to run a stage, edit files, or change run state."
 metadata:
   requires-atry: ">=0.12.3"
 ---
