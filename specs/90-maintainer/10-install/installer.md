@@ -20,6 +20,10 @@ bundle whose canonical files changed is `updated`, and an identical bundle is
 `unchanged`. The copy overwrites `SKILL.md` and `references/` and keeps extra
 local files. A second install after an upgrade therefore updates the canonical
 files and leaves extra local files alone.
+A file that an older release shipped and this release dropped is listed in
+`retiredBundleFiles` in `src/core/skills.ts`. Install removes it and reports the
+bundle `updated`. While it is still there, `atry skills status` reports the
+bundle `stale`. Today the list holds `atry-start/references/file-conventions.md`.
 
 The release sets the package version before the build. A post-publish job
 installs the published tarball into a temporary prefix and checks `atry

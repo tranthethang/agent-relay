@@ -1,5 +1,6 @@
 import { Command } from "commander";
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -181,6 +182,53 @@ test("status reports stale for old content and for a changed reference file", as
     const healthy = await runCli(["skills", "status", "--dir", dir], dir);
     expect(healthy.code, healthy.stderr).toBe(0);
     expect(healthy.stdout).toContain("atry-plan: ok");
+  });
+});
+
+test("install removes a retired atry-start file that status reports as stale", async () => {
+  await withDir(async (dir) => {
+    expect((await install(dir)).code).toBe(0);
+    const retired = join(dir, "atry-start", "references", "file-conventions.md");
+    await mkdir(join(dir, "atry-start", "references"), { recursive: true });
+    await writeFile(retired, "old bundle\n");
+    const sentinel = join(dir, "atry-start", "local.txt");
+    await writeFile(sentinel, "keep\n");
+
+    const stale = await runCli(["skills", "status", "--dir", dir], dir);
+    expect(stale.code).toBe(1);
+    expect(stale.stdout).toContain("atry-start: stale");
+
+    const updated = await install(dir);
+    expect(updated.code, updated.stderr).toBe(0);
+    const body = JSON.parse(updated.stdout) as InstallBody;
+    expect(body.bundles.filter((bundle) => bundle.status === "updated").map((b) => b.name))
+      .toEqual(["atry-start"]);
+    expect(existsSync(retired)).toBe(false);
+    expect(await readFile(sentinel, "utf8")).toBe("keep\n");
+
+    const healthy = await runCli(["skills", "status", "--dir", dir], dir);
+    expect(healthy.code, healthy.stderr).toBe(0);
+    expect(healthy.stdout).toContain("atry-start: ok");
+  });
+});
+
+test("install keeps a retired path that is back in the source bundle", async () => {
+  await withDir(async (dir) => {
+    const source = join(dir, "bundles");
+    await mkdir(join(source, "atry-start", "references"), { recursive: true });
+    await writeFile(
+      join(source, "atry-start", "SKILL.md"),
+      "---\nname: atry-start\nmetadata:\n  requires-atry: \">=0.1.0\"\n---\n",
+    );
+    await writeFile(join(source, "atry-start", "references", "file-conventions.md"), "back\n");
+    const out = join(dir, "out");
+    expect(installSkills({ tool: "claude-code", dir: out, root: source }).bundles[0]?.status)
+      .toBe("installed");
+    expect(installSkills({ tool: "claude-code", dir: out, root: source }).bundles[0]?.status)
+      .toBe("unchanged");
+    expect(existsSync(join(out, "atry-start", "references", "file-conventions.md"))).toBe(true);
+    const status = statusSkills({ dir: out, root: source, installed: "9.0.0" });
+    expect(status.dirs[0]?.bundles[0]?.status).toBe("ok");
   });
 });
 

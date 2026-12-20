@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
 import { bundledSkillsRoot, packageVersion } from "../version.js";
@@ -111,6 +111,27 @@ export function installedBundleHash(sourceDir: string, installedDir: string): st
   return hashFiles(installedDir, bundleFiles(sourceDir));
 }
 
+// Files that an older release shipped in a bundle and this release does not.
+// `cpSync` keeps old files, so install removes these and status reports them.
+// A path that is back in the source bundle is skipped.
+const retiredBundleFiles: Readonly<Record<string, readonly string[]>> = {
+  "atry-start": ["references/file-conventions.md"],
+};
+
+function retiredFilesIn(sourceDir: string, installedDir: string, name: string): string[] {
+  return (retiredBundleFiles[name] ?? [])
+    .filter((file) => !existsSync(join(sourceDir, ...file.split("/"))))
+    .map((file) => join(installedDir, ...file.split("/")))
+    .filter((path) => existsSync(path));
+}
+
+// Remove retired files from one installed bundle. Returns true when one was removed.
+function removeRetiredFiles(sourceDir: string, installedDir: string, name: string): boolean {
+  const stale = retiredFilesIn(sourceDir, installedDir, name);
+  for (const path of stale) rmSync(path);
+  return stale.length > 0;
+}
+
 export function installSkills(input: {
   tool: SkillTool;
   dir?: string;
@@ -126,8 +147,9 @@ export function installSkills(input: {
       cpSync(from, target, { recursive: true, force: true });
       return { name, path: target, status: "installed" as const };
     }
+    const removed = removeRetiredFiles(from, target, name);
     if (bundleHash(from) === installedBundleHash(from, target)) {
-      return { name, path: target, status: "unchanged" as const };
+      return { name, path: target, status: removed ? "updated" as const : "unchanged" as const };
     }
     cpSync(from, target, { recursive: true, force: true });
     return { name, path: target, status: "updated" as const };
@@ -197,7 +219,8 @@ function checkBundle(
   if (!fits) return { name, path, status: "mismatch", required };
   const sourceDir = join(source, name);
   const matches = existsSync(join(sourceDir, "SKILL.md"))
-    && installedBundleHash(sourceDir, path) === bundleHash(sourceDir);
+    && installedBundleHash(sourceDir, path) === bundleHash(sourceDir)
+    && retiredFilesIn(sourceDir, path, name).length === 0;
   return { name, path, status: matches ? "ok" : "stale", required };
 }
 
