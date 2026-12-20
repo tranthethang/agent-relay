@@ -46,7 +46,7 @@ them on other projects as well.
 
 ## What it does
 
-- Installs nine skill bundles with `atry skills install` or `npx skills add`.
+- Installs nine skill bundles with `npx skills add`.
 - Ships the `atry` CLI on npm.
 - Stores run state in `events.jsonl` and a `run.json` cache.
 - Scaffolds the files an agent fills, then validates them.
@@ -70,34 +70,24 @@ The full list is in [known-limits.md](specs/60-policy-governance/10-trust-bounda
 
 - Node.js 22 or newer.
 - git.
-- A coding agent that loads Agent Skills. `atry skills install --tool` supports
-  `claude-code`, `cowork`, `cursor`, `codex`, `antigravity`, and `kiro`.
+- A coding agent that loads Agent Skills.
 
 ### Install
 
-Install the CLI from npm, then copy the skills into your tool:
+Install the CLI from npm, then install the skills with `npx skills add`:
 
 ```bash
 npm i -g @tranthethang/agent-relay@latest
-atry skills install --tool claude-code
+npx skills add tranthethang/agent-relay -g --copy
 atry doctor
 ```
 
-`atry doctor` checks Node, git, the CLI version, the installed skills, and
-`PATH`. Each line should end in `ok`.
-
-To install into any skill directory, run `atry skills install --dir <path>`.
+`atry doctor` checks Node, git, the CLI version, policy, and `PATH`. Each line
+should end in `ok`.
 
 The skill bundles follow the standard Agent Skills format (`SKILL.md` and
-`references/`), so you can also install them with `npx`. To install them
-globally:
-
-```bash
-npx skills add tranthethang/agent-relay -g --copy
-```
-
-To install them for one agent only, pass `-a <agent>`. For example, for
-Antigravity:
+`references/`). To install them for one agent only, pass `-a <agent>`. For
+example, for Antigravity:
 
 ```bash
 npx skills add tranthethang/agent-relay -g --copy -a antigravity
@@ -105,7 +95,7 @@ npx skills add tranthethang/agent-relay -g --copy -a antigravity
 
 The skills call `atry`, so install the CLI with npm as well.
 
-Upgrades, stale bundles, and dev builds are in
+Upgrades, breaking changes, and dev builds are in
 [installer.md](specs/90-maintainer/10-install/installer.md).
 
 ### Your first run
@@ -179,7 +169,7 @@ atry next <run>              # the next command to run
 atry approve <run> --preview # check the plan before approval
 atry close <run> --preview   # check the gates before close
 atry stats [run]             # stage time, review rounds, waivers, drift
-atry doctor                  # check Node, git, skills, policy, and PATH
+atry doctor                  # check Node, git, version, policy, and PATH
 ```
 
 `atry approve` and `atry close` are for the person who coordinates the run.
@@ -211,7 +201,7 @@ reviews, the test command, strict close, and worktree isolation.
 | `atry: command not found`                           | Check that the npm global `bin` directory is on `PATH`, then run `atry doctor`.               |
 | `atry doctor` reports two different versions        | Another `atry` comes first on `PATH`. Remove it or reorder `PATH`.                            |
 | A skill reports that preflight failed               | The CLI is older than the skill needs. Run `npm i -g @tranthethang/agent-relay@latest`.       |
-| The agent does not see the skills, or uses old ones | Run `atry skills status --tool <tool>`, then `atry skills install --tool <tool>`.             |
+| The agent does not see the skills, or uses old ones | Reinstall with `npx skills add tranthethang/agent-relay -g --copy`.                           |
 | `atry close` refuses to close                       | Run `atry close <run> --preview` to see which gate fails and which flag accepts or waives it. |
 | The agent skipped a stage                           | `atry` cannot stop this. Run `atry next <run>` and ask the agent to use the named skill.      |
 

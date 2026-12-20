@@ -442,57 +442,6 @@ async function worktreeFlow(check: Check, ctx: Context): Promise<void> {
   }
 }
 
-async function staleSkills(check: Check, ctx: Context): Promise<void> {
-  const dir = join(ctx.home, "installed-skills");
-  const install = await cli(check, ctx, [
-    "skills",
-    "install",
-    "--tool",
-    "claude-code",
-    "--dir",
-    dir,
-    "--json",
-  ]);
-  expectExit(check, install, 0, "skills install");
-  const bundles = parseJson(check, install, "skills install").bundles;
-  const expected = (await import("node:fs/promises")).readdir(join(here, "..", "skills"));
-  const names = (await expected).filter((name) => name.startsWith("atry-"));
-  if (!Array.isArray(bundles) || bundles.length !== names.length) {
-    check.failures.push(
-      `skills install: ${JSON.stringify(bundles)} is not ${names.length} bundles`,
-    );
-  }
-
-  const reference = join(dir, "atry-plan", "references", "writing.md");
-  const text = await readFile(reference, "utf8");
-  await writeFile(reference, `${text}\nchanged by the eval\n`);
-
-  const stale = await cli(check, ctx, ["skills", "status", "--dir", dir, "--json"]);
-  expectExit(check, stale, 1, "skills status after an edit");
-  expectField(check, parseJson(check, stale, "skills status"), "ok", false, "skills status");
-  expectText(check, stale, "stale", "skills status after an edit");
-
-  const reinstall = await cli(check, ctx, [
-    "skills",
-    "install",
-    "--tool",
-    "claude-code",
-    "--dir",
-    dir,
-    "--json",
-  ]);
-  expectExit(check, reinstall, 0, "skills install again");
-  const status = await cli(check, ctx, ["skills", "status", "--dir", dir, "--json"]);
-  expectExit(check, status, 0, "skills status after the reinstall");
-  const result = parseJson(check, status, "skills status after the reinstall");
-  expectField(check, result, "ok", true, "skills status after the reinstall");
-  const dirs = result.dirs as { bundles?: { status?: string }[] }[] | undefined;
-  const ok = dirs?.[0]?.bundles?.filter((row) => row.status === "ok").length ?? 0;
-  if (ok !== names.length) {
-    check.failures.push(`skills status: ${ok} ok rows, expected ${names.length}`);
-  }
-}
-
 async function closeAck(check: Check, ctx: Context): Promise<void> {
   await write(
     join(ctx.repo, ".agent-relay.json"),
@@ -918,11 +867,6 @@ const scenarios: Scenario[] = [
     name: "real-worktree-flow",
     summary: "A task worktree needs a commit before done and integrate.",
     run: worktreeFlow,
-  },
-  {
-    name: "real-stale-skills",
-    summary: "An edited installed bundle is stale until the next install.",
-    run: staleSkills,
   },
   {
     name: "real-close-ack",

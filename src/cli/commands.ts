@@ -27,7 +27,6 @@ import { writeResult } from "./output.js";
 import { registerPlan } from "./plan.js";
 import { registerPolicy } from "./policy.js";
 import { registerReview } from "./review.js";
-import { registerSkills } from "./skills.js";
 import { registerStats } from "./stats.js";
 import { registerWorktree } from "./worktree.js";
 
@@ -155,7 +154,6 @@ export function registerCommands(program: Command): void {
   registerDistill(program);
   registerPolicy(program);
   registerDocs(program);
-  registerSkills(program);
   registerWorktree(program);
   registerHook(program);
   registerStats(program);

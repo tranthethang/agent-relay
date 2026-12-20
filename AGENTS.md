@@ -144,8 +144,8 @@ at least 90%. A file at 90.0% branches passes. A file with no branches passes.
 
 1. Run the Release workflow on `main`. Set `major` when the next number would not be higher, such as January after December.
 2. The workflow sets the version before the build, publishes npm dist-tag `latest`, and opens a GitHub Release.
-3. The post-publish smoke job installs the published tarball and runs `atry version`, `atry preflight`, `atry skills install`, and `atry skills status`. The release is complete only after that job passes.
-4. Record the evidence in [`specs/90-maintainer/30-release/release.md`](specs/90-maintainer/30-release/release.md): the four test commands, the real CLI eval, `npm run coverage:report`, `atry skills status`, the smoke result, and a strict close or a reason for each waiver.
+3. The post-publish smoke job installs the published tarball and runs `atry version` and `atry preflight`. The release is complete only after that job passes.
+4. Record the evidence in [`specs/90-maintainer/30-release/release.md`](specs/90-maintainer/30-release/release.md): the four test commands, the real CLI eval, `npm run coverage:report`, the smoke result, and a strict close or a reason for each waiver.
 5. Update [`README.md`](README.md) when install behavior changes.
 
 ## Tone
