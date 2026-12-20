@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { gitCommit, reachReview, runCli, withTempGitRepo } from "./helper.js";
+import { gitCommit, reachReview, runCliInProcess, withTempGitRepo } from "./helper.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -31,16 +31,16 @@ test("a soft close refuses warnings until --ack-warnings and keeps them", async 
     );
     await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
     await gitCommit(dir, "non-strict policy");
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "ack-close", "--title", "Ack close", "--json"],
       dir,
     );
     const run = JSON.parse(created.stdout) as { path: string };
     await reachReview(run.path, dir);
-    await runCli(["review", "new", run.path, "self", "--tool", "cursor"], dir);
-    await runCli(["review", "done", run.path, "self"], dir);
+    await runCliInProcess(["review", "new", run.path, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "done", run.path, "self"], dir);
 
-    const preview = await runCli(["close", run.path, "--preview", "--json"], dir);
+    const preview = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     expect(preview.code).toBe(0);
     const name = basename(run.path);
     expect(JSON.parse(preview.stdout)).toEqual({
@@ -58,14 +58,14 @@ test("a soft close refuses warnings until --ack-warnings and keeps them", async 
     expect(flags).not.toContain("--ack-fixes");
     expect(flags).not.toContain("--waive-review");
 
-    const refused = await runCli(["close", run.path, "--via", "confirm"], dir);
+    const refused = await runCliInProcess(["close", run.path, "--via", "confirm"], dir);
     expect(refused.code).toBe(4);
     expect(refused.stderr).toBe(
       "ack-warnings: soft close has warnings: missing cross review; "
         + "pass --ack-warnings to accept them\n",
     );
 
-    const closed = await runCli(
+    const closed = await runCliInProcess(
       [...decisionArgs(JSON.parse(preview.stdout) as Decided, "onYes"), "--json"],
       dir,
     );
@@ -94,13 +94,13 @@ test("a soft close needs --ack-open for an open question even with --ack-warning
     );
     await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
     await gitCommit(dir, "non-strict policy");
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "soft-open", "--title", "Soft open", "--json"],
       dir,
     );
     const run = JSON.parse(created.stdout) as { path: string };
     await reachReview(run.path, dir);
-    const started = await runCli(
+    const started = await runCliInProcess(
       ["review", "new", run.path, "self", "--tool", "cursor", "--json"],
       dir,
     );
@@ -122,9 +122,9 @@ test("a soft close needs --ack-open for an open question even with --ack-warning
         })
       }\n`,
     );
-    expect((await runCli(["review", "done", run.path, "self"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["review", "done", run.path, "self"], dir)).code).toBe(0);
 
-    const preview = await runCli(["close", run.path, "--preview", "--json"], dir);
+    const preview = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     const name = basename(run.path);
     const decided = JSON.parse(preview.stdout) as Decided & { reasons: string[] };
     expect(decided.reasons).toContain("open items");
@@ -132,14 +132,14 @@ test("a soft close needs --ack-open for an open question even with --ack-warning
       `atry close ${name} --via confirm --ack-warnings --ack-open`,
     );
     expect(decided.decision.onYesArg).toBeNull();
-    const unopened = await runCli(
+    const unopened = await runCliInProcess(
       ["close", run.path, "--via", "confirm", "--ack-warnings"],
       dir,
     );
     expect(unopened.code).toBe(4);
     expect(unopened.stderr).toBe("open: latest review has open questions\n");
 
-    const closed = await runCli(decisionArgs(decided, "onYes"), dir);
+    const closed = await runCliInProcess(decisionArgs(decided, "onYes"), dir);
     expect(closed.code, closed.stderr).toBe(0);
     const events = (await readFile(join(run.path, "events.jsonl"), "utf8")).trim().split("\n")
       .map((line) => JSON.parse(line) as { action: string; reason?: string });
@@ -162,17 +162,17 @@ test("a strict close accepts changes during the latest review with --ack-fixes",
     );
     await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
     await gitCommit(dir, "strict policy");
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "strict-fixes", "--title", "Strict fixes", "--json"],
       dir,
     );
     const run = JSON.parse(created.stdout) as { path: string };
     await reachReview(run.path, dir);
-    await runCli(["review", "new", run.path, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "new", run.path, "self", "--tool", "cursor"], dir);
     await writeFile(join(dir, "fix.txt"), "changed during review\n");
-    expect((await runCli(["review", "done", run.path, "self"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["review", "done", run.path, "self"], dir)).code).toBe(0);
 
-    const preview = await runCli(["close", run.path, "--preview", "--json"], dir);
+    const preview = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     expect(JSON.parse(preview.stdout).reasons).toEqual(["changes made during the latest review"]);
     expect((JSON.parse(preview.stdout) as Decided).decision).toMatchObject({
       onYes: null,
@@ -182,10 +182,10 @@ test("a strict close accepts changes during the latest review with --ack-fixes",
     expect((JSON.parse(preview.stdout) as Decided).decision.question).toContain(
       "strict.reviewIntegrity",
     );
-    const refused = await runCli(["close", run.path], dir);
+    const refused = await runCliInProcess(["close", run.path], dir);
     expect(refused.code).toBe(4);
     expect(refused.stderr).toBe("review.delta: latest review has unacknowledged fixes\n");
-    const acked = await runCli(["close", run.path, "--ack-fixes", "--json"], dir);
+    const acked = await runCliInProcess(["close", run.path, "--ack-fixes", "--json"], dir);
     expect(acked.code).toBe(0);
     expect(JSON.parse(acked.stdout)).toMatchObject({ lifecycle: "closed" });
   });
@@ -204,17 +204,17 @@ test("strict review integrity refuses even with --ack-warnings", async () => {
     );
     await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
     await gitCommit(dir, "strict policy");
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "strict-ack", "--title", "Strict ack", "--json"],
       dir,
     );
     const run = JSON.parse(created.stdout) as { path: string };
     await reachReview(run.path, dir);
 
-    const strictPreview = await runCli(["close", run.path, "--preview"], dir);
+    const strictPreview = await runCliInProcess(["close", run.path, "--preview"], dir);
     expect(strictPreview.stdout).toContain("on yes: none\n");
 
-    const refused = await runCli(
+    const refused = await runCliInProcess(
       ["close", run.path, "--via", "confirm", "--ack-warnings"],
       dir,
     );
@@ -236,13 +236,13 @@ test("a soft close requires --ack-warnings for open unverified assumptions", asy
     );
     await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
     await gitCommit(dir, "non-strict policy");
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "soft-unverified", "--title", "Soft unverified", "--json"],
       dir,
     );
     const run = JSON.parse(created.stdout) as { path: string };
     await reachReview(run.path, dir);
-    const started = await runCli(
+    const started = await runCliInProcess(
       ["review", "new", run.path, "self", "--tool", "cursor", "--json"],
       dir,
     );
@@ -266,10 +266,10 @@ test("a soft close requires --ack-warnings for open unverified assumptions", asy
         })
       }\n`,
     );
-    const done = await runCli(["review", "done", run.path, "self"], dir);
+    const done = await runCliInProcess(["review", "done", run.path, "self"], dir);
     expect(done.code, done.stderr).toBe(0);
 
-    const preview = await runCli(["close", run.path, "--preview", "--json"], dir);
+    const preview = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     expect(preview.code, preview.stderr).toBe(0);
     const previewBody = JSON.parse(preview.stdout) as Decided & {
       recommend: string;
@@ -279,14 +279,14 @@ test("a soft close requires --ack-warnings for open unverified assumptions", asy
     expect(previewBody.reasons).toEqual(["open unverified assumptions"]);
     expect(previewBody.decision.onYes).toContain("--ack-warnings");
 
-    const refused = await runCli(["close", run.path, "--via", "confirm"], dir);
+    const refused = await runCliInProcess(["close", run.path, "--via", "confirm"], dir);
     expect(refused.code).toBe(4);
     expect(refused.stderr).toBe(
       "ack-warnings: soft close has warnings: open unverified assumptions; "
         + "pass --ack-warnings to accept them\n",
     );
 
-    const closed = await runCli(
+    const closed = await runCliInProcess(
       [...decisionArgs(previewBody, "onYes"), "--json"],
       dir,
     );

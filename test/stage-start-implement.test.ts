@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { ensurePlanReady, gitCommit, runCli, withTempGitRepo } from "./helper.js";
+import { ensurePlanReady, gitCommit, runCliInProcess, withTempGitRepo } from "./helper.js";
 import { createRun, writeTasks } from "./plan-helper.js";
 
 const execFileAsync = promisify(execFile);
@@ -22,14 +22,14 @@ async function events(run: string): Promise<Event[]> {
 async function approved(dir: string, slug: string): Promise<string> {
   const run = await createRun(dir, slug);
   await writeTasks(run, [{ title: "Own", files: ["src/own.ts"] }]);
-  expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+  expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
   await ensurePlanReady(run);
-  expect((await runCli(["approve", run, "--via", "arg"], dir)).code).toBe(0);
+  expect((await runCliInProcess(["approve", run, "--via", "arg"], dir)).code).toBe(0);
   return run;
 }
 
 function start(run: string, dir: string) {
-  return runCli(["stage", "start", run, "implement", "--tool", "cursor"], dir);
+  return runCliInProcess(["stage", "start", run, "implement", "--tool", "cursor"], dir);
 }
 
 async function committed(dir: string, name: string): Promise<void> {
@@ -82,10 +82,13 @@ test("a clean start moves base to HEAD and records rebased before started", asyn
     expect(actions.slice(-2)).toEqual(["run:rebased", "implement:started"]);
     expect((await events(run)).find((event) => event.action === "rebased")?.ref).toBe(head);
     await mkdir(join(dir, "src"), { recursive: true });
-    expect((await runCli(["task", "start", run, "T1"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["task", "start", run, "T1"], dir)).code).toBe(0);
     await writeFile(join(dir, "src/own.ts"), "export {};\n");
-    expect((await runCli(["task", "done", run, "T1"], dir)).code).toBe(0);
-    const done = await runCli(["stage", "done", run, "implement", "--tool", "cursor"], dir);
+    expect((await runCliInProcess(["task", "done", run, "T1"], dir)).code).toBe(0);
+    const done = await runCliInProcess(
+      ["stage", "done", run, "implement", "--tool", "cursor"],
+      dir,
+    );
     expect(done.code).toBe(0);
     const completed = (await events(run)).find((event) =>
       event.stage === "implement" && event.action === "completed"
