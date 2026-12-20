@@ -607,13 +607,18 @@ test("sync gives atry-start the read-only preflight and removes its file-convent
     const bundle = join(root, "skills/atry-start/references/file-conventions.md");
     mkdirSync(join(root, "skills/atry-start/references"), { recursive: true });
     writeFileSync(bundle, "stale\n");
+    const scripts = join(root, "skills/atry-start/scripts");
+    mkdirSync(scripts, { recursive: true });
+    writeFileSync(join(scripts, "dummy.sh"), "#!/bin/sh\n");
     const check = runSync(["--check", "--root", root], repo);
     expect(check.status).not.toBe(0);
     expect(check.stderr).toContain(`Orphan: ${bundle}`);
+    expect(check.stderr).toContain(scripts);
 
     const write = runSync(["--root", root], repo);
     expect(write.status, write.stderr).toBe(0);
     expect(existsSync(bundle)).toBe(false);
+    expect(existsSync(scripts)).toBe(false);
     const start = readFileSync(join(root, "skills/atry-start/SKILL.md"), "utf8");
     expect(start).not.toContain("<run-files>");
     expect(start).not.toContain("references/file-conventions.md");
