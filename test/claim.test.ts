@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { claimTask, listTasks, releaseTask, stealTask } from "../src/core/claim.js";
 import { readOwner } from "../src/core/lock.js";
-import { ageLock, gitCommit, runCli, withTempGitRepo } from "./helper.js";
+import { ageLock, gitCommit, runCliInProcess, withTempGitRepo } from "./helper.js";
 import { createRun, startImplement, writeTasks } from "./plan-helper.js";
 
 test("claim release and steal record events and honor the lock", async () => {
@@ -14,15 +14,18 @@ test("claim release and steal record events and honor the lock", async () => {
       { title: "First", files: ["src/core/claim.ts"] },
       { title: "Second", deps: ["T1"], files: ["src/cli/claim.ts"] },
     ]);
-    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
-    const early = await runCli(["claim", run, "T1", "--session", "alice"], dir);
+    expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
+    const early = await runCliInProcess(["claim", run, "T1", "--session", "alice"], dir);
     expect(early.code).toBe(4);
     expect(early.stderr).toContain("claim refused: run is planned");
     await startImplement(dir, run);
-    const blocked = await runCli(["claim", run, "T2", "--session", "alice"], dir);
+    const blocked = await runCliInProcess(["claim", run, "T2", "--session", "alice"], dir);
     expect(blocked.code).toBe(4);
     expect(blocked.stderr).toContain("T2.deps: claim refused: T1 is pending");
-    const claimed = await runCli(["claim", run, "T1", "--session", "alice", "--json"], dir);
+    const claimed = await runCliInProcess(
+      ["claim", run, "T1", "--session", "alice", "--json"],
+      dir,
+    );
     expect(claimed.code).toBe(0);
     expect(JSON.parse(claimed.stdout)).toMatchObject({
       task: "T1",
@@ -31,10 +34,13 @@ test("claim release and steal record events and honor the lock", async () => {
       action: "claimed",
     });
     expect((await readOwner(run, "T1")).session).toBe("alice");
-    const other = await runCli(["release", run, "T1", "--session", "bob"], dir);
+    const other = await runCliInProcess(["release", run, "T1", "--session", "bob"], dir);
     expect(other.code).toBe(5);
     expect(other.stderr).toContain("locks/T1.lock: lock held by alice");
-    const released = await runCli(["release", run, "T1", "--session", "alice", "--json"], dir);
+    const released = await runCliInProcess(
+      ["release", run, "T1", "--session", "alice", "--json"],
+      dir,
+    );
     expect(released.code).toBe(0);
     expect(JSON.parse(released.stdout)).toMatchObject({
       task: "T1",
@@ -42,26 +48,29 @@ test("claim release and steal record events and honor the lock", async () => {
       action: "released",
     });
     await expect(readOwner(run, "T1")).rejects.toMatchObject({ code: "not_found" });
-    expect((await runCli(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
     const reason = ["--reason", "alice stopped"];
-    const zero = await runCli(
+    const zero = await runCliInProcess(
       ["steal", run, "T1", "--session", "bob", "--ttl", "0", ...reason],
       dir,
     );
     expect(zero.code).not.toBe(0);
     expect(zero.stderr).toContain("ttl must be at least 15 minutes");
     expect((await readOwner(run, "T1")).session).toBe("alice");
-    const fresh = await runCli(
+    const fresh = await runCliInProcess(
       ["steal", run, "T1", "--session", "bob", "--ttl", "15", ...reason],
       dir,
     );
     expect(fresh.code).toBe(5);
     expect(fresh.stderr).toContain("lock held by alice");
-    const bare = await runCli(["steal", run, "T1", "--session", "bob", "--ttl", "15"], dir);
+    const bare = await runCliInProcess(
+      ["steal", run, "T1", "--session", "bob", "--ttl", "15"],
+      dir,
+    );
     expect(bare.code).not.toBe(0);
     expect(bare.stderr).toContain("--reason");
     await ageLock(run, "T1", 16);
-    const stolen = await runCli(
+    const stolen = await runCliInProcess(
       ["steal", run, "T1", "--session", "bob", "--ttl", "15", ...reason, "--json"],
       dir,
     );
@@ -78,7 +87,7 @@ test("claim release and steal record events and honor the lock", async () => {
       action: "stolen",
       reason: "alice stopped",
     });
-    const forced = await runCli([
+    const forced = await runCliInProcess([
       "release",
       run,
       "T1",
@@ -95,7 +104,10 @@ test("claim release and steal record events and honor the lock", async () => {
       session: "alice",
       reason: "stale owner",
     });
-    const noReason = await runCli(["release", run, "T1", "--session", "alice", "--force"], dir);
+    const noReason = await runCliInProcess(
+      ["release", run, "T1", "--session", "alice", "--force"],
+      dir,
+    );
     expect(noReason.code).toBe(2);
     const events = await readFile(join(run, "events.jsonl"), "utf8");
     const lines = events.trim().split("\n").map((line) =>
@@ -127,7 +139,7 @@ test("direct claim lifecycle reports ownership, release, and stale lock theft", 
       { title: "First", files: ["src/first.ts"] },
       { title: "Second", deps: ["T1"], files: ["src/second.ts"] },
     ]);
-    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
     await startImplement(dir, run);
 
     await expect(claimTask(run, "T2", "alice")).rejects.toThrow("T1 is pending");
