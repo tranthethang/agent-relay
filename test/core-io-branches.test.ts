@@ -109,6 +109,13 @@ test("gitHead rejects an empty HEAD", async () => {
   });
 });
 
+test("git passes a 64 MiB maxBuffer to execFile", async () => {
+  fakeGit(() => ({ error: null, stdout: "abc\n" }));
+  await gitHead("/nowhere");
+  const options = vi.mocked(childProcess.execFile).mock.calls[0]?.[2];
+  expect(options).toMatchObject({ cwd: "/nowhere", maxBuffer: 64 * 1024 * 1024 });
+});
+
 test("git maps a failure that is not an Error", async () => {
   fakeGit(() => ({ error: "failed", stdout: "" }));
   await expect(gitRoot("/nowhere")).rejects.toBeInstanceOf(RelayError);

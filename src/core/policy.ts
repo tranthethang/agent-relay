@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { z } from "zod";
 import { fromZod, RelayError } from "./error.js";
 import { isEnoent } from "./files.js";
-import { gitRoot } from "./git.js";
+import { gitProgram, gitRoot } from "./git.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -80,7 +80,7 @@ export type PolicyCheckResult = { schema: 1; path: string; policy: Policy };
 export async function readPolicy(cwd: string, base: string): Promise<Policy> {
   let text: string;
   try {
-    const result = await execFileAsync("git", ["show", `${base}:.agent-relay.json`], {
+    const result = await execFileAsync(gitProgram, ["show", `${base}:.agent-relay.json`], {
       cwd,
       // The missing-file check reads git's English message.
       env: { ...process.env, LC_ALL: "C" },

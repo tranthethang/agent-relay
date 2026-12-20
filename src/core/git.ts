@@ -248,7 +248,7 @@ function git(
     const child = execFile(
       gitProgram,
       args,
-      { cwd, ...(env === undefined ? {} : { env }) },
+      { cwd, maxBuffer: 64 * 1024 * 1024, ...(env === undefined ? {} : { env }) },
       (error, stdout) => {
         if (error === null) {
           resolve(stdout);
