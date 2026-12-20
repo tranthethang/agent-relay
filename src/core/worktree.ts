@@ -226,6 +226,43 @@ export async function rollbackWorktree(
   }
 }
 
+// Shared creation flow: collision checks, `git worktree add -b`, relay link, and rollback.
+async function createWorktree(input: {
+  root: string;
+  relayDir: string;
+  dirSetting: string | undefined;
+  mkdirPath: string;
+  path: string;
+  branch: string;
+  head: string;
+}): Promise<void> {
+  const { root, path, branch } = input;
+  if (await pathExists(path)) throw new RelayError("gate", "worktree path already exists", path);
+  if (await branchExists(root, branch)) {
+    throw new RelayError("gate", "worktree branch already exists", branch);
+  }
+  await validateWorktreeDir(root, input.dirSetting);
+  await mkdir(input.mkdirPath, { recursive: true });
+  try {
+    await gitOut(root, ["worktree", "add", "-b", branch, path, input.head]);
+  } catch (error) {
+    if (await branchExists(root, branch)) {
+      await gitOut(root, ["branch", "-D", branch]).catch(() => undefined);
+    }
+    if (await pathExists(path)) {
+      await rm(path, { recursive: true, force: true }).catch(() => undefined);
+    }
+    throw new RelayError("gate", `git worktree add failed: ${gitMessage(error)}`, path);
+  }
+  try {
+    await linkRelay(path, input.relayDir);
+    await excludeRelay(root);
+  } catch (error) {
+    await rollbackWorktree(root, path, branch);
+    throw error;
+  }
+}
+
 // Create `<dir>/<name>` on a new branch `<name>`, link `.agent-relay`, and ignore the link.
 // A failure removes the worktree and the branch again.
 export async function addWorktree(
@@ -238,30 +275,15 @@ export async function addWorktree(
     ? join(dirname(root), `${basename(root)}_work-tree`)
     : resolve(root, settings.dir);
   const path = join(dir, input.name);
-  if (await pathExists(path)) throw new RelayError("gate", "worktree path already exists", path);
-  if (await branchExists(root, input.name)) {
-    throw new RelayError("gate", "worktree branch already exists", input.name);
-  }
-  await validateWorktreeDir(root, settings.dir);
-  await mkdir(dir, { recursive: true });
-  try {
-    await gitOut(root, ["worktree", "add", "-b", input.name, path, input.head]);
-  } catch (error) {
-    if (await branchExists(root, input.name)) {
-      await gitOut(root, ["branch", "-D", input.name]).catch(() => undefined);
-    }
-    if (await pathExists(path)) {
-      await rm(path, { recursive: true, force: true }).catch(() => undefined);
-    }
-    throw new RelayError("gate", `git worktree add failed: ${gitMessage(error)}`, path);
-  }
-  try {
-    await linkRelay(path, relayDir);
-    await excludeRelay(root);
-  } catch (error) {
-    await rollbackWorktree(root, path, input.name);
-    throw error;
-  }
+  await createWorktree({
+    root,
+    relayDir,
+    dirSetting: settings.dir,
+    mkdirPath: dir,
+    path,
+    branch: input.name,
+    head: input.head,
+  });
   return { path, branch: settings.branch };
 }
 
@@ -279,30 +301,15 @@ export async function addTaskWorktree(input: {
     ? join(dirname(input.root), `${basename(input.root)}_work-tree`)
     : resolve(input.root, input.dir);
   const path = join(parent, input.runName, input.task);
-  if (await pathExists(path)) throw new RelayError("gate", "worktree path already exists", path);
-  if (await branchExists(input.root, branch)) {
-    throw new RelayError("gate", "worktree branch already exists", branch);
-  }
-  await validateWorktreeDir(input.root, input.dir);
-  await mkdir(join(parent, input.runName), { recursive: true });
-  try {
-    await gitOut(input.root, ["worktree", "add", "-b", branch, path, input.head]);
-  } catch (error) {
-    if (await branchExists(input.root, branch)) {
-      await gitOut(input.root, ["branch", "-D", branch]).catch(() => undefined);
-    }
-    if (await pathExists(path)) {
-      await rm(path, { recursive: true, force: true }).catch(() => undefined);
-    }
-    throw new RelayError("gate", `git worktree add failed: ${gitMessage(error)}`, path);
-  }
-  try {
-    await linkRelay(path, input.relayDir);
-    await excludeRelay(input.root);
-  } catch (error) {
-    await rollbackWorktree(input.root, path, branch);
-    throw error;
-  }
+  await createWorktree({
+    root: input.root,
+    relayDir: input.relayDir,
+    dirSetting: input.dir,
+    mkdirPath: join(parent, input.runName),
+    path,
+    branch,
+    head: input.head,
+  });
   return { path, branch };
 }
 
@@ -329,8 +336,10 @@ export async function releaseTaskWorktree(
   }
   if (status.length > 0) return { removed: false, reason: "worktree has changes" };
   const link = join(record.path, relayName);
+  let unlinked = false;
   try {
     await unlink(link);
+    unlinked = true;
   } catch (error) {
     if (!isEnoent(error)) {
       const message = error instanceof Error ? error.message : String(error);
@@ -340,6 +349,9 @@ export async function releaseTaskWorktree(
   try {
     await gitOut(root, ["worktree", "remove", record.path]);
   } catch (error) {
+    if (unlinked) {
+      await linkRelay(record.path, join(root, relayName)).catch(() => undefined);
+    }
     return { removed: false, reason: `git worktree remove failed: ${gitMessage(error)}` };
   }
   await gitOut(root, ["branch", "-D", record.branch]).catch(() => undefined);
@@ -532,7 +544,7 @@ async function branchExists(root: string, name: string): Promise<boolean> {
 }
 
 async function gitOut(cwd: string, args: string[]): Promise<string> {
-  return (await execFileAsync(gitProgram, args, { cwd })).stdout;
+  return (await execFileAsync(gitProgram, args, { cwd, maxBuffer: 64 * 1024 * 1024 })).stdout;
 }
 
 function gitMessage(error: unknown): string {
@@ -584,8 +596,11 @@ async function recordWorktreeCleaned(loaded: RebuildResult, runDir: string): Pro
       action: "cleaned",
       actor,
     });
-  } catch {
-    // Swallow write failure to report removal
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    process.stderr.write(
+      `warning: worktree removed but run/cleaned event not recorded: ${message}\n`,
+    );
   }
 }
 

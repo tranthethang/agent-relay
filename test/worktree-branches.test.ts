@@ -5,8 +5,10 @@ import * as os from "node:os";
 import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, expect, test, vi } from "vitest";
+import { rebuildRun } from "../src/core/cache.js";
 import { RelayError } from "../src/core/error.js";
 import {
+  addTaskWorktree,
   addWorktree,
   cleanupWorktree,
   excludeRelay,
@@ -14,6 +16,7 @@ import {
   keepReason,
   linkRelay,
   listWorktrees,
+  releaseTaskWorktree,
   removeMergedWorktree,
   rollbackWorktree,
   runGitCwd,
@@ -26,7 +29,10 @@ import { gitCommit, withTempDir, withTempGitRepo } from "./helper.js";
 type GitResult = { stdout: string; stderr: string };
 type GitHook = (args: string[], cwd: string) => Promise<GitResult> | undefined;
 
-const hooks = vi.hoisted(() => ({ git: null as GitHook | null }));
+const hooks = vi.hoisted(() => ({
+  git: null as GitHook | null,
+  options: [] as unknown[],
+}));
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
@@ -35,8 +41,10 @@ vi.mock("node:child_process", async (importOriginal) => {
   const execFile = Object.assign(
     (...params: Parameters<typeof actual.execFile>) => actual.execFile(...params),
     {
-      [util.promisify.custom]: (file: string, args: string[], options: { cwd: string }) =>
-        hooks.git?.(args, options.cwd) ?? real(file, args, options),
+      [util.promisify.custom]: (file: string, args: string[], options: { cwd: string }) => {
+        hooks.options.push(options);
+        return hooks.git?.(args, options.cwd) ?? real(file, args, options);
+      },
     },
   );
   return { ...actual, execFile };
@@ -66,6 +74,7 @@ const realFs = await vi.importActual<typeof import("node:fs/promises")>("node:fs
 
 afterEach(() => {
   hooks.git = null;
+  hooks.options = [];
   for (const mock of [fsp.lstat, fsp.open, fsp.realpath, fsp.stat, fsp.unlink, os.hostname]) {
     vi.mocked(mock).mockReset();
   }
@@ -623,5 +632,68 @@ test("worktreeSettings leaves dir out when the policy has none", async () => {
     await gitCommit(dir, "policy");
     const settings = await worktreeSettings(dir, await head(dir));
     expect(settings).toEqual({ branch: await baseBranch(dir) });
+  });
+});
+
+test("gitOut passes a 64 MiB maxBuffer to git", async () => {
+  await withTempGitRepo(async (dir) => {
+    await gitCommit(dir);
+    hooks.options = [];
+    await listWorktrees(dir);
+    expect(hooks.options[0]).toMatchObject({ cwd: dir, maxBuffer: 64 * 1024 * 1024 });
+  });
+});
+
+test("releaseTaskWorktree restores the link when git worktree remove fails", async () => {
+  await withTempGitRepo(async (repo) => {
+    await withTempDir(async (outside) => {
+      await gitCommit(repo);
+      const relayDir = join(repo, ".agent-relay");
+      await mkdir(relayDir, { recursive: true });
+      const record = await addTaskWorktree({
+        root: repo,
+        relayDir,
+        dir: outside,
+        runName: "release",
+        task: "T1",
+        head: await head(repo),
+      });
+      hooks.git = (args) =>
+        args[0] === "worktree" && args[1] === "remove"
+          ? Promise.reject(new Error("busy"))
+          : undefined;
+      const link = join(record.path, ".agent-relay");
+      expect(await releaseTaskWorktree(repo, record, repo)).toEqual({
+        removed: false,
+        reason: "git worktree remove failed: unknown error",
+      });
+      expect(await exists(link)).toBe(true);
+
+      // Without a link there is nothing to restore.
+      await fsp.unlink(link);
+      expect(await releaseTaskWorktree(repo, record, repo)).toMatchObject({ removed: false });
+      expect(await exists(link)).toBe(false);
+      hooks.git = null;
+      await rollbackWorktree(repo, record.path, record.branch);
+    });
+  });
+});
+
+test("cleanupWorktree warns on stderr when the cleaned event cannot be written", async () => {
+  await withTempDir(async (dir) => {
+    const runDir = join(dir, runName);
+    await seedRun(runDir, { worktree: { path: join(dir, "gone"), branch: "main" } });
+    await rebuildRun(runDir);
+    const eventsPath = join(runDir, "events.jsonl");
+    await realFs.chmod(eventsPath, 0o444);
+    const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      expect((await cleanupWorktree(runDir)).worktree).toEqual({ removed: true });
+      expect(write.mock.calls.map((call) => String(call[0])).join("")).toContain(
+        "run/cleaned event not recorded",
+      );
+    } finally {
+      await realFs.chmod(eventsPath, 0o644);
+    }
   });
 });
