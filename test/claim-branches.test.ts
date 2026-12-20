@@ -103,7 +103,7 @@ afterEach(() => {
 });
 
 describe("scaffold branches", () => {
-  test("runNewText prints the worktree line", () => {
+  test("runNewText prints the run path", () => {
     const base = {
       schema: 1 as const,
       path: "/r",
@@ -115,7 +115,6 @@ describe("scaffold branches", () => {
       base: "b",
     };
     expect(runNewText(base)).toBe("/r\n");
-    expect(runNewText({ ...base, worktree: { path: "/w" } as never })).toBe("/r\nworktree: /w\n");
   });
 
   test("createBrainstorm refuses a name with a non 8 digit date", async () => {

@@ -12,7 +12,7 @@
 // fail, which shows that a behavior drift is caught.
 
 import { execFile } from "node:child_process";
-import { mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -179,28 +179,10 @@ async function write(path: string, text: string): Promise<void> {
   await writeFile(path, text);
 }
 
-async function fileExists(path: string): Promise<boolean> {
-  try {
-    const info = await stat(path);
-    return info.isFile();
-  } catch {
-    return false;
-  }
-}
-
 async function newRun(check: Check, ctx: Context, slug: string): Promise<string> {
   const result = await cli(check, ctx, ["run", "new", "--slug", slug, "--title", slug, "--json"]);
   expectExit(check, result, 0, `run new ${slug}`);
   return textField(check, parseJson(check, result, `run new ${slug}`), "path", `run new ${slug}`);
-}
-
-// The run worktree holds the change when the policy enables one. With the
-// policy off, the change lands in the main repository.
-async function runTree(ctx: Context, runPath: string): Promise<string> {
-  const value = JSON.parse(await readFile(join(runPath, "run.json"), "utf8")) as {
-    worktree?: { path?: unknown };
-  };
-  return typeof value.worktree?.path === "string" ? value.worktree.path : ctx.repo;
 }
 
 async function writePlan(
@@ -368,77 +350,69 @@ async function planGate(check: Check, ctx: Context): Promise<void> {
   );
 }
 
-async function worktreeFlow(check: Check, ctx: Context): Promise<void> {
+async function externalWorktreeFlow(check: Check, ctx: Context): Promise<void> {
   await write(
     join(ctx.repo, ".agent-relay.json"),
-    `${
-      JSON.stringify({
-        schema: 1,
-        requireReviews: ["self"],
-        smallChange: 0,
-        worktree: { enabled: true },
-      })
-    }\n`,
+    `${JSON.stringify({ schema: 1, requireReviews: ["self"], smallChange: 0 })}\n`,
   );
   await commitAll(ctx, "policy");
-  const runPath = await newRun(check, ctx, "real-worktree");
-  await writePlan(check, ctx, runPath, [["a.txt"], ["b.txt"]]);
-  await approveAndImplement(check, ctx, runPath);
-
-  const claimed = await cli(check, ctx, ["claim", runPath, "T1", "--session", "eval", "--json"]);
-  expectExit(check, claimed, 0, "claim T1");
-  const taskTree = parseJson(check, claimed, "claim T1").worktree as { path?: unknown } | undefined;
-  if (typeof taskTree?.path !== "string") {
-    check.failures.push("claim T1: worktree.path is missing");
-    throw new ScenarioStop();
-  }
-  const taskPath = taskTree.path;
-  await write(join(taskPath, "a.txt"), "first\n");
-
-  const dirtyDone = await cli(check, ctx, [
-    "task",
-    "done",
-    runPath,
-    "T1",
-    "--session",
-    "eval",
-  ]);
-  expectExit(check, dirtyDone, 4, "task done with an uncommitted worktree");
-  expectText(check, dirtyDone, "uncommitted changes", "task done with an uncommitted worktree");
-
-  await commitAll(ctx, "task one", taskPath);
-  expectExit(
-    check,
-    await cli(check, ctx, ["task", "done", runPath, "T1", "--session", "eval"]),
-    0,
-    "task done after the commit",
-  );
-  const integrated = await cli(check, ctx, ["integrate", runPath, "T1", "--json"]);
-  expectExit(check, integrated, 0, "integrate T1");
-  expectField(check, parseJson(check, integrated, "integrate T1"), "merged", true, "integrate T1");
-  const tree = await runTree(ctx, runPath);
-  if ((await readFile(join(tree, "a.txt"), "utf8")) !== "first\n") {
-    check.failures.push("integrate T1: a.txt is not in the run tree");
-  }
-  if (await fileExists(taskPath)) {
-    check.failures.push("integrate T1: the task worktree still exists");
-  }
-
-  const second = await cli(check, ctx, ["claim", runPath, "T2", "--session", "eval-two", "--json"]);
-  expectExit(check, second, 0, "claim T2");
-  const secondTree = parseJson(check, second, "claim T2").worktree as
-    | { path?: unknown }
-    | undefined;
-  if (typeof secondTree?.path !== "string") {
-    check.failures.push("claim T2: worktree.path is missing");
-    throw new ScenarioStop();
-  }
-  await write(join(secondTree.path, "b.txt"), "second\n");
-  const dirtyMerge = await cli(check, ctx, ["integrate", runPath, "T2"]);
-  expectExit(check, dirtyMerge, 4, "integrate a dirty worktree");
-  expectText(check, dirtyMerge, "merged: no", "integrate a dirty worktree");
-  if (await fileExists(join(tree, "b.txt"))) {
-    check.failures.push("integrate a dirty worktree: b.txt reached the run tree");
+  const wtDir = join(dirname(ctx.repo), "ext-wt");
+  await git(ctx, ["worktree", "add", "-b", "ext-worktree-branch", wtDir, "HEAD"]);
+  try {
+    const wtCtx: Context = { ...ctx, repo: wtDir };
+    const runPath = await newRun(check, wtCtx, "real-ext-worktree");
+    await writePlan(check, wtCtx, runPath, [["a.txt"]]);
+    await approveAndImplement(check, wtCtx, runPath);
+    expectExit(
+      check,
+      await cli(check, wtCtx, ["task", "start", runPath, "T1"]),
+      0,
+      "task start in external worktree",
+    );
+    await write(join(wtDir, "a.txt"), "external\n");
+    await write(join(runPath, "20-implement", "T1.md"), "# T1\n\n## Files\n\n- `a.txt`\n");
+    await commitAll(wtCtx, "task one", wtDir);
+    expectExit(
+      check,
+      await cli(check, wtCtx, ["task", "done", runPath, "T1"]),
+      0,
+      "task done in external worktree",
+    );
+    expectExit(
+      check,
+      await cli(check, wtCtx, ["stage", "done", runPath, "implement", "--tool", "cursor"]),
+      0,
+      "stage done implement in external worktree",
+    );
+    const selfNew = await cli(check, wtCtx, [
+      "review",
+      "new",
+      runPath,
+      "self",
+      "--tool",
+      "cursor",
+      "--json",
+    ]);
+    expectExit(check, selfNew, 0, "review new self in external worktree");
+    const review = parseJson(check, selfNew, "review new self");
+    await write(
+      textField(check, review, "markdown", "review new self"),
+      "# self\n\n## Findings\n\n## Acceptance\n\n- T1: met\n",
+    );
+    expectExit(
+      check,
+      await cli(check, wtCtx, ["review", "done", runPath, "self"]),
+      0,
+      "review done self in external worktree",
+    );
+    expectExit(
+      check,
+      await cli(check, wtCtx, ["close", runPath, "--via", "confirm"]),
+      0,
+      "close in external worktree",
+    );
+  } finally {
+    await git(ctx, ["worktree", "remove", "--force", wtDir]);
   }
 }
 
@@ -864,9 +838,9 @@ const scenarios: Scenario[] = [
     run: planGate,
   },
   {
-    name: "real-worktree-flow",
-    summary: "A task worktree needs a commit before done and integrate.",
-    run: worktreeFlow,
+    name: "real-external-worktree",
+    summary: "Running atry inside an externally created git worktree succeeds end-to-end.",
+    run: externalWorktreeFlow,
   },
   {
     name: "real-close-ack",

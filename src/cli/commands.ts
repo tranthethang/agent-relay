@@ -5,6 +5,7 @@ import { contextFor, contextText } from "../core/context.js";
 import { findRelayDir, runIdFromName, runSlugFromName } from "../core/discover.js";
 import { exitCodes, RelayError } from "../core/error.js";
 import { type EventLine } from "../core/event.js";
+import { gitRoot } from "../core/git.js";
 import { reviewIntegrity } from "../core/lifecycle.js";
 import { explainNextWithChoices, nextActions, nextStep, nextText } from "../core/next.js";
 import { planFilesState } from "../core/plan.js";
@@ -15,7 +16,6 @@ import { oneToken, selectRun } from "../core/select.js";
 import { statusDetail, statusDetailText, statusList, statusListText } from "../core/status.js";
 import { indexForImplement } from "../core/tasks.js";
 import { schemaVersion } from "../core/vocab.js";
-import { gitCwd, openTaskWorktrees } from "../core/worktree.js";
 import { packageVersion } from "../version.js";
 import { registerClaim } from "./claim.js";
 import { flagRun, registerDistill } from "./distill.js";
@@ -28,7 +28,6 @@ import { registerPlan } from "./plan.js";
 import { registerPolicy } from "./policy.js";
 import { registerReview } from "./review.js";
 import { registerStats } from "./stats.js";
-import { registerWorktree } from "./worktree.js";
 
 export function registerCommands(program: Command): void {
   program
@@ -89,9 +88,6 @@ export function registerCommands(program: Command): void {
       const index = loaded.run.state.lifecycle === "implementing"
         ? await indexForImplement(runDir, loaded.run.state)
         : null;
-      const integrate = index === null
-        ? []
-        : await openTaskWorktrees(runDir, loaded.run, index.tasks.map((task) => task.id));
       const plan = loaded.run.state.lifecycle === "planned"
         ? await planFilesState(runDir)
         : undefined;
@@ -101,7 +97,6 @@ export function registerCommands(program: Command): void {
         loaded.events,
         reviews,
         index,
-        integrate,
         plan,
       );
       const choices = nextActions(
@@ -111,7 +106,6 @@ export function registerCommands(program: Command): void {
         step,
         reviews,
         index,
-        integrate,
       );
       const testCommand = loaded.run.state.lifecycle === "reviewing"
         ? await baseTestCommand(runDir, loaded.run.base)
@@ -154,7 +148,6 @@ export function registerCommands(program: Command): void {
   registerDistill(program);
   registerPolicy(program);
   registerDocs(program);
-  registerWorktree(program);
   registerHook(program);
   registerStats(program);
   registerDoctor(program);
@@ -189,7 +182,7 @@ export async function reviewsForNext(
 // must not block `next`, so that case offers no test run.
 async function baseTestCommand(runDir: string, base: string): Promise<string | undefined> {
   try {
-    return (await readPolicy(await gitCwd(runDir), base)).testCommand;
+    return (await readPolicy(await gitRoot(runDir), base)).testCommand;
   } catch (error) {
     if (error instanceof RelayError) return undefined;
     throw error;

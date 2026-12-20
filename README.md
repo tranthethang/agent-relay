@@ -179,7 +179,7 @@ Run `atry --help` for every verb.
 
 Policy lives in `.agent-relay.json` at the repo root. Create it with
 `atry policy init` and check it with `atry policy check`. It sets the required
-reviews, the test command, strict close, and worktree isolation.
+reviews, the test command, docs paths, and strict close.
 
 ### More documentation
 
@@ -188,7 +188,7 @@ reviews, the test command, strict close, and worktree isolation.
 | All verbs, flags, close gates   | [commands.md](specs/10-cli-runtime/40-command-reference/commands.md)                          |
 | Review policy and `testCommand` | [review-policy.md](specs/60-policy-governance/00-policy-spec/review-policy.md)                |
 | Every policy option             | [configuration.md](specs/60-policy-governance/00-policy-spec/configuration.md)                |
-| One git worktree per run        | [worktree-isolation.md](specs/70-storage-and-git/40-worktree-isolation/worktree-isolation.md) |
+| Worktree usage (external tools) | [worktree-isolation.md](specs/70-storage-and-git/40-worktree-isolation/worktree-isolation.md) |
 | Parallel tasks and claims       | [parallel-tasks.md](specs/40-concurrency-control/40-parallel-tasks/parallel-tasks.md)         |
 | Claude Code edit hook           | [claude-code-hook.md](specs/80-skills-integration/10-tool-adapters/claude-code-hook.md)       |
 | Trust boundaries                | [security.md](specs/90-maintainer/40-security/security.md), [SECURITY.md](SECURITY.md)        |

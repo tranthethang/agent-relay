@@ -31,7 +31,6 @@ test("atry distill source collects plan, implement, reviews, decisions, and cand
           tasks: [{ id: "T1", status: "done" }],
         }) as Record<string, unknown>),
         from: "brainstorms/20261017-demo",
-        worktree: { path: join(root, "removed-worktree"), branch: "work" },
       },
       [
         createdEvent,

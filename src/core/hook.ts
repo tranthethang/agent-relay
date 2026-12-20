@@ -8,7 +8,6 @@ import { gitRoot } from "./git.js";
 import { guardPath } from "./guard.js";
 import { readPolicy } from "./policy.js";
 import { schemaVersion } from "./vocab.js";
-import { gitCwd, runGitCwd } from "./worktree.js";
 
 export const hookCommand = "atry hook check";
 export const hookMatcher = "Edit|MultiEdit|Write|NotebookEdit";
@@ -70,10 +69,10 @@ export async function hookCheck(inputText: string): Promise<HookDecision | null>
     const runDir = join(relayDir, name);
     const loaded = await rebuildRun(runDir);
     if (loaded.run.state.lifecycle !== "implementing") continue;
-    const root = await gitRoot(await gitCwd(runDir));
+    const root = await gitRoot(runDir);
     if (!(await underRoot(root, input.path))) continue;
     if ((await guardPath(runDir, input.path)).allowed) return null;
-    const policy = await readPolicy(await runGitCwd(runDir, loaded.run), loaded.run.base);
+    const policy = await readPolicy(runDir, loaded.run.base);
     outside.push({ name, strict: policy.strict.scope });
   }
   if (outside.length === 0) return null;

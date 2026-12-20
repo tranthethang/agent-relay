@@ -231,7 +231,6 @@ test("atry context outputs readable text and handles edge cases", async () => {
         slug: "next-state-cli-base",
         title: "v2 P3",
         base: "abc",
-        worktree: { path: "/tmp/wt", branch: "feat" },
         state: {
           lifecycle: "planned",
           stage: "plan",
@@ -254,7 +253,6 @@ test("atry context outputs readable text and handles edge cases", async () => {
     );
     const emptyResult = await contextFor(runDir, undefined);
     expect(emptyResult.brainstorm).toBeNull();
-    expect(emptyResult.run.worktree).toEqual({ path: "/tmp/wt", branch: "feat" });
     expect(emptyResult.tasks[0]?.reason).toBe("not needed");
   });
 });

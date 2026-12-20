@@ -22,16 +22,6 @@ import { brainstormOpenSchema } from "./scaffold.js";
 import { outsidePaths } from "./scope.js";
 import { openPlanTasks, planIndexSchema, readPlanIndex } from "./tasks.js";
 import { schemaVersion, toolSchema, viaSchema } from "./vocab.js";
-import {
-  gitCwd,
-  keepReason,
-  mainRoot,
-  removeMergedWorktree,
-  runGitCwd,
-  validateRunWorktree,
-  type WorktreeRecord,
-  type WorktreeRemoval,
-} from "./worktree.js";
 
 const workflowStages = ["plan", "implement", "self-review", "cross-review"] as const;
 const workflowStageSchema = z.enum(workflowStages);
@@ -77,7 +67,6 @@ export type CloseResult = {
   schema: 1;
   path: string;
   lifecycle: "closed" | "abandoned";
-  worktree?: WorktreeRemoval;
 };
 
 export type ReviewIntegrity = {
@@ -113,12 +102,7 @@ export function approveText(result: ApproveResult): string {
 }
 
 export function closeText(result: CloseResult): string {
-  const lines = [`lifecycle: ${result.lifecycle}`];
-  if (result.worktree?.removed === true) lines.push("worktree: removed");
-  if (result.worktree?.reason !== undefined) {
-    lines.push(`worktree: kept (${result.worktree.reason})`);
-  }
-  return `${lines.join("\n")}\n`;
+  return `lifecycle: ${result.lifecycle}\n`;
 }
 
 export type Decision = {
@@ -145,7 +129,6 @@ export type ClosePreview = {
   schema: 1;
   recommend: "y" | "n";
   reasons: string[];
-  worktree?: { remove: boolean; reason?: string };
   decision: Decision;
 };
 
@@ -174,15 +157,10 @@ export function approvePreviewText(result: ApprovePreview): string {
 
 export function closePreviewText(result: ClosePreview): string {
   const reasons = result.reasons.length === 0 ? "" : `${result.reasons.join("\n")}\n`;
-  let worktree = "";
-  if (result.worktree?.remove === true) worktree = "worktree: close will remove it\n";
-  if (result.worktree?.reason !== undefined) {
-    worktree = `worktree: close will keep it (${result.worktree.reason})\n`;
-  }
   const decision = `question: ${result.decision.question}\non yes: ${
     result.decision.onYes ?? "none"
   }\n`;
-  return `recommend: ${result.recommend}\n${reasons}${worktree}${decision}`;
+  return `recommend: ${result.recommend}\n${reasons}${decision}`;
 }
 
 export { sectionText } from "./plan.js";
@@ -221,24 +199,13 @@ export async function closePreview(runDir: string): Promise<ClosePreview> {
   const loaded = await rebuildRun(runDir);
   const reasons = await closeReasons(runDir, loaded.run.base, loaded.events, "preview");
   const recommend = reasons.length === 0 ? "y" : "n";
-  let worktree: ClosePreview["worktree"];
-  if (loaded.run.worktree !== undefined) {
-    const reason = await keepReason(
-      await mainRoot(runDir),
-      basename(runDir),
-      loaded.run.worktree,
-    );
-    worktree = reason === null ? { remove: true } : { remove: false, reason };
-  }
-  const policy = await readPolicy(await gitCwd(runDir), loaded.run.base);
-  const preview: ClosePreview = {
+  const policy = await readPolicy(runDir, loaded.run.base);
+  return {
     schema: schemaVersion,
     recommend,
     reasons,
-    decision: closeDecision(basename(runDir), recommend, reasons, worktree, policy.strict),
+    decision: closeDecision(basename(runDir), recommend, reasons, policy.strict),
   };
-  if (worktree !== undefined) preview.worktree = worktree;
-  return preview;
 }
 
 // The decision names only flags that `closeRun` accepts. `--ack-fixes` and
@@ -247,19 +214,9 @@ function closeDecision(
   run: string,
   recommend: "y" | "n",
   reasons: readonly string[],
-  worktree: ClosePreview["worktree"],
   strict: { reviewIntegrity: boolean },
 ): Decision {
-  const detail = [
-    ...reasons,
-    ...(worktree === undefined
-      ? []
-      : [
-        worktree.remove
-          ? "worktree: close will remove it"
-          : `worktree: close will keep it (${worktree.reason})`,
-      ]),
-  ].join("; ");
+  const detail = reasons.join("; ");
   const blocked = (why: string): Decision => ({
     question: `${why} ${detail}.`,
     onYes: null,
@@ -405,41 +362,6 @@ async function executeAbandon(
   return { schema: schemaVersion, path: runDir, lifecycle: saved.run.state.lifecycle };
 }
 
-async function cleanupWorktreeOnClose(
-  runDir: string,
-  worktree: WorktreeRecord,
-  saved: { run: RebuildResult["run"]; event: EventLine },
-  loadedEvents: readonly EventLine[],
-  actor: "agent-env" | "unknown",
-): Promise<WorktreeRemoval> {
-  try {
-    const root = await mainRoot(runDir);
-    const removal = await removeMergedWorktree(root, {
-      name: basename(runDir),
-      worktree,
-    });
-    if (removal.removed) {
-      try {
-        await appendEvent(
-          { run: saved.run, events: [...loadedEvents, saved.event], warning: null },
-          runDir,
-          {
-            stage: "run",
-            action: "cleaned",
-            actor,
-          },
-        );
-      } catch {
-        // Swallow event write failure to report removal and preserve closed run
-      }
-    }
-    return removal;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return { removed: false, reason: `worktree cleanup failed: ${message}` };
-  }
-}
-
 export async function closeRun(input: {
   runDir: string;
   via?: string;
@@ -460,7 +382,7 @@ export async function closeRun(input: {
       return executeAbandon(loaded, input.runDir, input.abandon, actor, via);
     }
     assertMove(loaded.run.state, "close");
-    const policy = await readPolicy(await gitCwd(input.runDir), loaded.run.base);
+    const policy = await readPolicy(input.runDir, loaded.run.base);
     const softClose = !policy.strict.reviewIntegrity && via !== undefined;
     assertCrossDeltaSelfReview(loaded.events);
     await assertNoOpenHighFindings(input.runDir, loaded.run.base, loaded.events);
@@ -505,21 +427,11 @@ export async function closeRun(input: {
     if (saved.run.state.lifecycle !== "closed") {
       throw new RelayError("validation", "close did not close the run", "state.lifecycle");
     }
-    const result: CloseResult = {
+    return {
       schema: schemaVersion,
       path: input.runDir,
       lifecycle: saved.run.state.lifecycle,
     };
-    if (loaded.run.worktree !== undefined) {
-      result.worktree = await cleanupWorktreeOnClose(
-        input.runDir,
-        loaded.run.worktree,
-        saved,
-        loaded.events,
-        actor,
-      );
-    }
-    return result;
   });
 }
 
@@ -544,11 +456,9 @@ export async function reviewIntegrity(
   base: string,
   events: readonly EventLine[],
 ): Promise<ReviewIntegrity> {
-  const cwd = await integrityCwd(runDir, events);
-  if (cwd === null) return removedIntegrity(runDir, base, events);
-  const policy = await readPolicy(cwd, base);
-  const tree = await workTree(cwd);
-  const size = await treeDiffSize(cwd, base, tree);
+  const policy = await readPolicy(runDir, base);
+  const tree = await workTree(runDir);
+  const size = await treeDiffSize(runDir, base, tree);
   const required = size.added + size.deleted < policy.smallChange
     ? ["self"] as const
     : policy.requireReviews;
@@ -557,41 +467,6 @@ export async function reviewIntegrity(
     required: [...required],
     done,
     treeMatch: latest === undefined ? null : latest.tree === tree,
-    ...(latest?.delta === undefined ? {} : { delta: latest.delta }),
-    waived: events.some((event) => event.action === "waived"),
-  };
-}
-
-// `null` means `close` removed the worktree of this closed run.
-async function integrityCwd(runDir: string, events: readonly EventLine[]): Promise<string | null> {
-  try {
-    return await gitCwd(runDir);
-  } catch (error) {
-    const removed = error instanceof RelayError && error.fieldPath === "run.json:worktree.path"
-      && events.some((event) => event.action === "closed");
-    if (removed) return null;
-    throw error;
-  }
-}
-
-// A closed run without its worktree has no live tree. Size comes from the latest review tree.
-async function removedIntegrity(
-  runDir: string,
-  base: string,
-  events: readonly EventLine[],
-): Promise<ReviewIntegrity> {
-  const policy = await readPolicy(runDir, base);
-  const { done, latest } = reviewProgress(events);
-  const size = latest?.tree === undefined
-    ? { added: 0, deleted: 0 }
-    : await treeDiffSize(runDir, base, latest.tree);
-  const required = size.added + size.deleted < policy.smallChange
-    ? ["self"] as const
-    : policy.requireReviews;
-  return {
-    required: [...required],
-    done,
-    treeMatch: null,
     ...(latest?.delta === undefined ? {} : { delta: latest.delta }),
     waived: events.some((event) => event.action === "waived"),
   };
@@ -649,10 +524,6 @@ async function prepareImplementStart(
   runDir: string,
   locked: RebuildResult,
 ): Promise<RebuildResult> {
-  if (locked.run.worktree !== undefined) {
-    await validateRunWorktree(runDir, locked.run.worktree);
-    return locked;
-  }
   return rebaseRun(runDir, locked);
 }
 
@@ -681,12 +552,11 @@ async function measureStageCompletion(
   scope?: Awaited<ReturnType<typeof implementScope>>;
 }> {
   if (!sizedStages.has(stage)) return {};
-  const cwd = await runGitCwd(runDir, loaded.run);
-  const measured = await measure(cwd, loaded.run.base);
+  const measured = await measure(runDir, loaded.run.base);
   const scope = stage === "implement"
     ? await implementScope(
       runDir,
-      cwd,
+      runDir,
       loaded.run.base,
       loaded.events,
       measured.tree,
@@ -766,7 +636,7 @@ async function recordStage(
   });
 }
 
-// Without a worktree, implement starts from a clean tree, and `base` moves to HEAD.
+// Implement starts from a clean tree, and `base` moves to HEAD.
 async function rebaseRun(runDir: string, loaded: RebuildResult): Promise<RebuildResult> {
   if ((await treeStatus(runDir)).length > 0) {
     throw new RelayError("gate", "working tree has changes", "tree");

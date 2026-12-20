@@ -312,7 +312,6 @@ test("each action kind gets a question only when a person decides", () => {
     [`atry stage start ${id} implement`, "stage-start"],
     [`atry stage done ${id} implement`, "stage-done"],
     [`atry task start ${id} T1`, "task-start"],
-    [`atry integrate ${id} T1`, "integrate"],
     [`atry review new ${id} self`, "review-new"],
     [`atry review new ${id} cross`, "review-new"],
     [`atry review done ${id} self`, "review-done"],

@@ -1,10 +1,10 @@
 import { execFile } from "node:child_process";
-import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
 import { initPolicy, policyPresets } from "../src/core/policy.js";
-import { runCli, withTempDir, withTempGitRepo } from "./helper.js";
+import { runCli, withTempGitRepo } from "./helper.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -69,14 +69,13 @@ test("policy check reports the field path of a wrong type", async () => {
       JSON.stringify({
         schema: 1,
         requireReviews: ["self"],
-        smallChange: 0,
-        worktree: { enabled: "yes" },
+        smallChange: "zero",
       }),
     );
     const result = await runCli(["policy", "check", "--json"], dir);
     expect(result.code).toBe(2);
     expect(JSON.parse(result.stderr)).toMatchObject({
-      error: { code: "validation", path: ".agent-relay.json:worktree.enabled" },
+      error: { code: "validation", path: ".agent-relay.json:smallChange" },
     });
   });
 });
@@ -89,28 +88,7 @@ test("policy init does not stage the file", async () => {
   });
 });
 
-test("policy check rejects worktree.dir inside the repository", async () => {
-  await withTempGitRepo(async (dir) => {
-    for (const target of [".", "./worktrees", "sub/dir", join(dir, "abs-inside")]) {
-      await writeFile(
-        join(dir, ".agent-relay.json"),
-        JSON.stringify({
-          schema: 1,
-          requireReviews: ["self"],
-          smallChange: 0,
-          worktree: { enabled: true, dir: target },
-        }),
-      );
-      const result = await runCli(["policy", "check", "--json"], dir);
-      expect(result.code).toBe(2);
-      expect(JSON.parse(result.stderr)).toMatchObject({
-        error: { code: "validation", path: ".agent-relay.json:worktree.dir" },
-      });
-    }
-  });
-});
-
-test("policy check rejects worktree.dir inside repo when enabled is false", async () => {
+test("policy check rejects a legacy worktree section", async () => {
   await withTempGitRepo(async (dir) => {
     await writeFile(
       join(dir, ".agent-relay.json"),
@@ -118,68 +96,13 @@ test("policy check rejects worktree.dir inside repo when enabled is false", asyn
         schema: 1,
         requireReviews: ["self"],
         smallChange: 0,
-        worktree: { enabled: false, dir: "./inside" },
+        worktree: { enabled: true },
       }),
     );
     const result = await runCli(["policy", "check", "--json"], dir);
     expect(result.code).toBe(2);
     expect(JSON.parse(result.stderr)).toMatchObject({
-      error: { code: "validation", path: ".agent-relay.json:worktree.dir" },
-    });
-  });
-});
-
-test("policy check rejects a symlink into the repository as worktree.dir", async () => {
-  await withTempGitRepo(async (repo) => {
-    await withTempDir(async (outside) => {
-      const symlinkPath = join(outside, "link-to-repo");
-      await symlink(repo, symlinkPath, process.platform === "win32" ? "junction" : "dir");
-      await writeFile(
-        join(repo, ".agent-relay.json"),
-        JSON.stringify({
-          schema: 1,
-          requireReviews: ["self"],
-          smallChange: 0,
-          worktree: { enabled: true, dir: symlinkPath },
-        }),
-      );
-      const result = await runCli(["policy", "check", "--json"], repo);
-      expect(result.code).toBe(2);
-      expect(JSON.parse(result.stderr)).toMatchObject({
-        error: { code: "validation", path: ".agent-relay.json:worktree.dir" },
-      });
-    });
-  });
-});
-
-test("policy check accepts valid outside worktree.dir and symlink pointing outside", async () => {
-  await withTempGitRepo(async (repo) => {
-    await withTempDir(async (outside) => {
-      // 1. relative outside
-      await writeFile(
-        join(repo, ".agent-relay.json"),
-        JSON.stringify({
-          schema: 1,
-          requireReviews: ["self"],
-          smallChange: 0,
-          worktree: { enabled: true, dir: "../outside-wt" },
-        }),
-      );
-      expect((await runCli(["policy", "check"], repo)).code).toBe(0);
-
-      // 2. symlink inside repo pointing outside
-      const linkInside = join(repo, "link-out");
-      await symlink(outside, linkInside, process.platform === "win32" ? "junction" : "dir");
-      await writeFile(
-        join(repo, ".agent-relay.json"),
-        JSON.stringify({
-          schema: 1,
-          requireReviews: ["self"],
-          smallChange: 0,
-          worktree: { enabled: true, dir: "link-out/sub" },
-        }),
-      );
-      expect((await runCli(["policy", "check"], repo)).code).toBe(0);
+      error: { code: "validation", path: ".agent-relay.json" },
     });
   });
 });

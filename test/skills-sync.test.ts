@@ -119,7 +119,7 @@ test("every bundle carries the file conventions, dev note, and implement paralle
   );
   expect(implementBundle).toContain(parallel.trim());
   expect(implementBundle).toContain("## Parallel claim");
-  expect(implementBundle).toContain("Run `git status` in the task worktree");
+  expect(implementBundle).toContain("`atry` does not create or manage git worktrees.");
   const brainstormBundle = readFileSync(
     new URL("../skills/atry-brainstorm/references/file-conventions.md", import.meta.url),
     "utf8",

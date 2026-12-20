@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
-import { readFile, realpath, writeFile } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
+import { readFile, writeFile } from "node:fs/promises";
+import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { fromZod, RelayError } from "./error.js";
@@ -19,10 +19,6 @@ export const policySchema = z.object({
     .refine((items) => new Set(items).size === items.length, "review kinds must be unique"),
   smallChange: z.number().int().nonnegative(),
   testCommand: z.string().optional(),
-  worktree: z.object({
-    enabled: z.boolean(),
-    dir: z.string().min(1).optional(),
-  }).strict().optional(),
   docs: z.object({
     paths: z.array(docsPathSchema),
   }).strict().optional(),
@@ -51,20 +47,17 @@ export const policyPresets = {
     schema: 1,
     requireReviews: ["self"],
     smallChange: 100,
-    worktree: { enabled: false },
     strict: { scope: false, plan: false, reviewIntegrity: false },
   },
   standard: {
     ...defaultPolicy,
     requireReviews: [...defaultPolicy.requireReviews],
-    worktree: { enabled: false },
     strict: { ...defaultPolicy.strict },
   },
   strict: {
     schema: 1,
     requireReviews: ["self", "cross"],
     smallChange: 0,
-    worktree: { enabled: false },
     strict: { scope: true, plan: true, reviewIntegrity: true },
   },
 } as const satisfies Record<string, Policy>;
@@ -94,11 +87,7 @@ export async function readPolicy(cwd: string, base: string): Promise<Policy> {
     }
     throw new RelayError("validation", "could not read policy from base", ".agent-relay.json");
   }
-  const policy = parsePolicy(text);
-  if (policy.worktree?.dir !== undefined) {
-    await validateWorktreeDir(await gitRoot(cwd), policy.worktree.dir);
-  }
-  return policy;
+  return parsePolicy(text);
 }
 
 export function parsePolicy(text: string): Policy {
@@ -149,35 +138,7 @@ export async function checkPolicy(cwd: string): Promise<PolicyCheckResult> {
     throw error;
   }
   const policy = parsePolicy(text);
-  if (policy.worktree?.dir !== undefined) {
-    await validateWorktreeDir(root, policy.worktree.dir);
-  }
   return { schema: 1, path, policy };
-}
-
-export async function validateWorktreeDir(root: string, dir: string | undefined): Promise<void> {
-  if (dir === undefined) return;
-  const canonicalRoot = await realpath(root);
-  const canonicalTarget = await canonicalPath(resolve(root, dir));
-  const rel = relative(canonicalRoot, canonicalTarget);
-  if (rel === "" || (!rel.startsWith("..") && !isAbsolute(rel))) {
-    throw new RelayError(
-      "validation",
-      "worktree directory cannot be inside the repository",
-      ".agent-relay.json:worktree.dir",
-    );
-  }
-}
-
-async function canonicalPath(filePath: string): Promise<string> {
-  try {
-    return await realpath(filePath);
-  } catch (error) {
-    if (!isEnoent(error)) throw error;
-    const parent = dirname(filePath);
-    if (parent === filePath) return filePath;
-    return join(await canonicalPath(parent), basename(filePath));
-  }
 }
 
 function isPolicyPreset(value: string): value is PolicyPreset {

@@ -33,7 +33,6 @@ atry task skip <run> T1 --reason "<text>" [--session <tag>]
 atry claim <run> T1 --session <tag>
 atry release <run> T1 --session <tag> [--force --reason "<text>"]
 atry steal <run> T1 --session <tag> --ttl <minutes> --reason "<text>"
-atry integrate <run> T1
 atry guard <run> <path> [--session <tag>]
 atry list <run>
 atry review new <run> self --tool <tool> [--model <model>]
@@ -48,7 +47,6 @@ atry policy init [--preset lenient|standard|strict]
 atry policy check
 atry docs detect
 atry docs init --paths <a,b>
-atry worktree cleanup [run]
 atry hook install --tool claude-code
 atry hook check
 atry distill <run> [--include-test-logs]

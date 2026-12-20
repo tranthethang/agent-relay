@@ -10,8 +10,5 @@
     "scope": true,
     "plan": false,
     "reviewIntegrity": false
-  },
-  "worktree": {
-    "enabled": false
   }
 }

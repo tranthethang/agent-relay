@@ -28,7 +28,7 @@ test("start inspects status and next and routes across all bundled skills", () =
   expect(text).toContain("atry status --json");
   expect(text).toContain("atry next <run> --json");
   expect(text).toContain(".agent-relay not found");
-  expect(text).toContain("integrate");
+  expect(text).not.toContain("integrate");
   expect(text).toContain("review done");
   for (const name of skillNames.filter((skill) => skill !== "atry-start")) {
     expect(text).toContain(`\`${name}\``);
