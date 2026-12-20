@@ -1,8 +1,18 @@
 import { CommanderError } from "commander";
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import { reportFailure } from "../src/cli/fail.js";
 import { exitCodes } from "../src/core/error.js";
-import { runCli, withTempDir } from "./helper.js";
+import {
+  gitCommit,
+  reachReview,
+  runCli,
+  runCliInProcess,
+  withTempDir,
+  withTempGitRepo,
+} from "./helper.js";
+import { createRun } from "./plan-helper.js";
 
 test("reportFailure maps a commander error to usage", () => {
   const stderr: string[] = [];
@@ -87,5 +97,32 @@ test("a missing subcommand prints help text, or usage JSON under --json", async 
         error: { code: "usage", message: "error: missing command", path: "" },
       });
     }
+  });
+});
+
+test("the bundle names a nested schema path and counts the extra issues", async () => {
+  // Subprocess on purpose: the bundle supplies coverage for the Zod path formatter in src/core/error.ts.
+  await withTempGitRepo(async (dir) => {
+    await gitCommit(dir);
+    const run = await createRun(dir, "nested-schema");
+    await reachReview(run, dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
+    await mkdir(join(run, "30-self-review"), { recursive: true });
+    await writeFile(
+      join(run, "30-self-review", "01.json"),
+      `${
+        JSON.stringify({
+          schema: 1,
+          kind: "self",
+          tool: "cursor",
+          model: "unknown",
+          findings: [{ id: "F1" }],
+          open: [],
+        })
+      }\n`,
+    );
+    const done = await runCli(["review", "done", run, "self"], dir);
+    expect(done.code).toBe(exitCodes.validation);
+    expect(done.stderr).toMatch(/01\.json:findings\[0\]\.\w+: .*\(\+\d+ more\)/);
   });
 });

@@ -429,7 +429,7 @@ async function reviewWithTestCommand(
   dir: string,
   slug: string,
   testCommand: string,
-): Promise<{ run: string; done: Awaited<ReturnType<typeof runCli>> }> {
+): Promise<{ run: string; done: Awaited<ReturnType<typeof runCliInProcess>> }> {
   await writeFile(
     join(dir, ".agent-relay.json"),
     JSON.stringify({ schema: 1, requireReviews: ["self"], smallChange: 100, testCommand }),

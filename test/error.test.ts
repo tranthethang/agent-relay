@@ -1,7 +1,14 @@
 import { expect, test, vi } from "vitest";
 import { z } from "zod";
 import { reportFailure } from "../src/cli/fail.js";
-import { errorJson, errorText, exitCodes, fromZod, RelayError } from "../src/core/error.js";
+import {
+  errorJson,
+  errorText,
+  exitCodes,
+  formatIssuePath,
+  fromZod,
+  RelayError,
+} from "../src/core/error.js";
 
 test("exit codes match the plan", () => {
   expect(exitCodes.ok).toBe(0);
@@ -70,4 +77,10 @@ test("reportFailure converts a raw ZodError to a validation error with exit code
   } finally {
     spy.mockRestore();
   }
+});
+
+test("formatIssuePath renders numbers, names, odd keys, and symbols", () => {
+  expect(formatIssuePath(["tasks", 2, "deps", 0])).toBe("tasks[2].deps[0]");
+  expect(formatIssuePath(["a b", "c"])).toBe("[\"a b\"].c");
+  expect(formatIssuePath(["files", Symbol("odd")])).toBe("files[\"Symbol(odd)\"]");
 });
