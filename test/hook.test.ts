@@ -192,6 +192,19 @@ test("hook check denies other paths when strict scope is on", async () => {
   });
 });
 
+test("hook check asks for a path through a regular file instead of failing open", async () => {
+  await withTempGitRepo(async (dir) => {
+    await implementingRun(dir, "hook-enotdir");
+    await writeFile(join(dir, "README.md"), "# readme\n");
+    const decision = await hookCheck(hookInput(dir, { file_path: join(dir, "README.md", "x") }));
+    expect(decision?.hookSpecificOutput).toMatchObject({
+      hookEventName: "PreToolUse",
+      permissionDecision: "ask",
+    });
+    expect(decision?.hookSpecificOutput.permissionDecisionReason).toContain("hook-enotdir");
+  });
+});
+
 test("hook check ignores a path outside the git root of an implementing run", async () => {
   await withTempGitRepo(async (dir) => {
     await implementingRun(dir, "hook-outside", {
