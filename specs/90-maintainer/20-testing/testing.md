@@ -25,6 +25,7 @@ Tests that need the real `dist/atry.js` binary use `runCli(args, cwd)` (or
   test in `test/claim-steal.test.ts`: race multiple real processes against the
   same lock.
 - `test/hook.test.ts` (`runHookCli`): pipes `stdin` into `hook check`.
+- `test/review-done.test.ts`: spawns `dist/atry.js` in the signal-forwarding test.
 - `test/doctor.test.ts`: runs `doctor` with a custom `PATH` and `HOME`.
 - `test/helper.test.ts` and `test/cli-main.test.ts`: test `runCli` itself and
   verify parity between `runCli` and `runCliInProcess`.
