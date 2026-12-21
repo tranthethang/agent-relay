@@ -1,3 +1,4 @@
+import { devNull } from "node:os";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -7,6 +8,11 @@ export default defineConfig({
     testTimeout: 20_000,
     // Half the cores: fastest in benchmarks and fewer subprocess timeouts.
     maxWorkers: "50%",
+    // Isolate tests from host system/global git config (for example, global gitignore rules).
+    env: {
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: devNull,
+    },
     coverage: {
       provider: "v8",
       autoAttachSubprocess: true,
