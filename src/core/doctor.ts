@@ -1,12 +1,11 @@
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { promisify } from "node:util";
-import { bundledSkillsRoot, packageVersion } from "../version.js";
+import { packageVersion } from "../version.js";
 import { RelayError } from "./error.js";
 import { gitProgram } from "./git.js";
 import { checkPolicy, type PolicyCheckResult } from "./policy.js";
-import { type SkillsStatusResult, statusSkills } from "./skills.js";
 import { schemaVersion } from "./vocab.js";
 
 const execFileAsync = promisify(execFile);
@@ -14,15 +13,7 @@ const versionPattern = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)(?:-dev)?
 const windowsSuffixes = [".exe", ".cmd", ".bat", ""];
 
 export type DoctorCheck = {
-  name:
-    | "node"
-    | "git"
-    | "version"
-    | "skills"
-    | "installed-skills"
-    | "policy"
-    | "path"
-    | "path-version";
+  name: "node" | "git" | "version" | "policy" | "path" | "path-version";
   ok: boolean;
   detail: string;
 };
@@ -40,10 +31,8 @@ export type DoctorInput = {
   nodeVersion?: string;
   cliVersion?: string;
   readVersion?: () => string;
-  skillsRoot?: string;
   gitText?: () => Promise<string>;
   loadPolicy?: (cwd: string) => Promise<Pick<PolicyCheckResult, "path">>;
-  installedSkills?: () => SkillsStatusResult;
   pathVersion?: () => Promise<string>;
 };
 
@@ -62,8 +51,6 @@ export async function doctorReport(input: DoctorInput): Promise<DoctorResult> {
     nodeCheck(input.nodeVersion ?? process.versions.node),
     await gitCheck(input.gitText ?? defaultGitText(gitProgram)),
     versionFrom(running),
-    skillsCheck(input.skillsRoot),
-    installedSkillsCheck(input),
     await policyCheck(input.cwd, input.loadPolicy ?? checkPolicy),
     pathCheckFrom(file),
     await pathVersionCheck(input, file, running, platform),
@@ -95,38 +82,6 @@ export async function gitCheck(read: () => Promise<string>): Promise<DoctorCheck
   } catch {
     return { name: "git", ok: false, detail: "git is missing" };
   }
-}
-
-export function skillsCheck(root?: string): DoctorCheck {
-  try {
-    const count = countBundles(root ?? bundledSkillsRoot());
-    return { name: "skills", ok: true, detail: `bundled: ${count}` };
-  } catch (error) {
-    const detail = error instanceof RelayError ? error.message : "bundled skills are missing";
-    return { name: "skills", ok: false, detail };
-  }
-}
-
-export function installedSkillsCheck(input: {
-  installedSkills?: () => SkillsStatusResult;
-}): DoctorCheck {
-  let result: SkillsStatusResult;
-  try {
-    result = (input.installedSkills ?? (() => statusSkills({})))();
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : "installed skills are missing";
-    return { name: "installed-skills", ok: false, detail };
-  }
-  if (result.dirs.length === 0) {
-    return { name: "installed-skills", ok: false, detail: "no tool skill directory" };
-  }
-  const rows = result.dirs.flatMap((dir) => dir.bundles);
-  const failed = rows.filter((row) => row.status !== "ok");
-  if (failed.length === 0) {
-    return { name: "installed-skills", ok: true, detail: `${rows.length} ok` };
-  }
-  const names = failed.map((row) => `${row.name} ${row.status}`).join(", ");
-  return { name: "installed-skills", ok: false, detail: names };
 }
 
 export async function policyCheck(
@@ -226,17 +181,6 @@ function versionFrom(version: string | undefined): DoctorCheck {
 
 function defaultGitText(program: string): () => Promise<string> {
   return async () => (await execFileAsync(program, ["--version"])).stdout;
-}
-
-function countBundles(root: string): number {
-  const names = readdirSync(root);
-  const bundles = names.filter((name) =>
-    name.startsWith("atry-") && existsSync(join(root, name, "SKILL.md"))
-  );
-  if (bundles.length === 0) {
-    throw new RelayError("not_found", "bundled skills are missing", "skills");
-  }
-  return bundles.length;
 }
 
 function findOnPath(

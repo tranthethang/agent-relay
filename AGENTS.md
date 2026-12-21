@@ -73,8 +73,11 @@ Background for run `20261030-preflight-requires-wording`:
 ## Editing skills and specs
 
 1. Edit `specs/70-storage-and-git/00-directory-conventions/` for run layout.
-   Edit `specs/80-skills-integration/00-skill-bridge/preflight.md` and
-   `specs/80-skills-integration/00-skill-bridge/writing.md` for shared skill text. Do not hand-edit
+   Edit `specs/80-skills-integration/00-skill-bridge/preflight.md`,
+   `specs/80-skills-integration/00-skill-bridge/preflight-run-files.md`, and
+   `specs/80-skills-integration/00-skill-bridge/writing.md` for shared skill text.
+   `atry-start` is read-only: it gets `preflight.md` without the run-file lines and
+   no `references/file-conventions.md`. Do not hand-edit
    `skills/*/references/file-conventions.md` or `skills/*/references/writing.md`.
 2. Run `npm run sync`. CI fails on drift (`npm run sync:check`).
 3. Skill text calls `atry` verbs. Do not tell the agent to run files under
@@ -100,9 +103,9 @@ developer's `~/.gitconfig`. `git merge` needs a committer identity even when it
 ends in a conflict. Create temporary repos with `withTempGitRepo` in
 `test/helper.ts`, which sets a repo-local `user.email` and `user.name`. To
 reproduce a CI failure, run the test with `HOME` set to an empty directory,
-`GIT_CONFIG_NOSYSTEM=1`, and `GIT_CONFIG_GLOBAL=/dev/null`. When a test spawns
-`atry`, pass `result.stderr` as the assertion message on stdout checks, so a
-gate error is visible in the CI log.
+`GIT_CONFIG_NOSYSTEM=1`, and `GIT_CONFIG_GLOBAL=/dev/null`. When a test calls
+`runCli` or `runCliInProcess`, pass `result.stderr` as the assertion message on
+stdout checks, so a gate error is visible in the CI log.
 Windows runners default to `core.autocrlf`, which turns `"\n"` fixtures into
 `"\r\n"`; `withTempGitRepo` sets `core.autocrlf=false`, so keep byte-exact
 file assertions on repos made by that helper.
@@ -141,8 +144,8 @@ at least 90%. A file at 90.0% branches passes. A file with no branches passes.
 
 1. Run the Release workflow on `main`. Set `major` when the next number would not be higher, such as January after December.
 2. The workflow sets the version before the build, publishes npm dist-tag `latest`, and opens a GitHub Release.
-3. The post-publish smoke job installs the published tarball and runs `atry version`, `atry preflight`, `atry skills install`, and `atry skills status`. The release is complete only after that job passes.
-4. Record the evidence in [`specs/90-maintainer/30-release/release.md`](specs/90-maintainer/30-release/release.md): the four test commands, the real CLI eval, `npm run coverage:report`, `atry skills status`, the smoke result, and a strict close or a reason for each waiver.
+3. The post-publish smoke job installs the published tarball and runs `atry version` and `atry preflight`. The release is complete only after that job passes.
+4. Record the evidence in [`specs/90-maintainer/30-release/release.md`](specs/90-maintainer/30-release/release.md): the four test commands, the real CLI eval, `npm run coverage:report`, the smoke result, and a strict close or a reason for each waiver.
 5. Update [`README.md`](README.md) when install behavior changes.
 
 ## Tone

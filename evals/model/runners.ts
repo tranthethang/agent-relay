@@ -1,10 +1,12 @@
 import { spawn } from "node:child_process";
 import { accessSync, constants } from "node:fs";
-import { appendFile, chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { appendFile, chmod, cp, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { delimiter, dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { cliPath } from "./fixtures.ts";
+
+const repoSkillsDir = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "skills");
 
 export type RunResult = {
   exit: number | null;
@@ -61,30 +63,19 @@ async function writeShim(): Promise<string> {
   return dir;
 }
 
-function execNode(args: string[], cwd: string, env: NodeJS.ProcessEnv): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [cliPath, ...args], { cwd, env, stdio: "pipe" });
-    let stderr = "";
-    child.stderr.on("data", (chunk: Buffer) => {
-      stderr += chunk.toString();
-    });
-    child.on("error", reject);
-    child.on("close", (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`atry ${args.join(" ")} exited ${code}: ${stderr}`));
-    });
-  });
-}
-
 // The installed skills stay out of `git status`, so a clean-tree check sees only the agent's edits.
 async function installSkills(
-  tool: "claude-code" | "codex",
   relDir: string,
   cwd: string,
-  env: NodeJS.ProcessEnv,
 ): Promise<void> {
-  await execNode(["skills", "install", "--tool", tool, "--dir", join(cwd, relDir)], cwd, env);
-  await appendFile(join(cwd, ".git", "info", "exclude"), `/${relDir}/\n`);
+  const excludePath = join(cwd, ".git", "info", "exclude");
+  const targetDir = join(cwd, relDir);
+  await appendFile(excludePath, `/${relDir}/\n`);
+  await mkdir(targetDir, { recursive: true });
+  const entries = await readdir(repoSkillsDir);
+  for (const name of entries.filter((entry) => entry.startsWith("atry-"))) {
+    await cp(join(repoSkillsDir, name), join(targetDir, name), { recursive: true });
+  }
 }
 
 function spawnWithTimeout(
@@ -114,7 +105,6 @@ function spawnWithTimeout(
 
 async function runWithShim(
   options: RunnerOptions,
-  tool: "claude-code" | "codex",
   relDir: string,
   command: (prompt: string) => { binary: string; args: string[] },
   prompt: string,
@@ -129,7 +119,7 @@ async function runWithShim(
       ATRY_DEV: "1",
       PATH: `${shim}${delimiter}${base.PATH ?? ""}`,
     };
-    await installSkills(tool, relDir, cwd, env);
+    await installSkills(relDir, cwd);
     const { binary, args } = command(prompt);
     return await spawnWithTimeout(binary, args, cwd, env, timeoutMs);
   } finally {
@@ -147,7 +137,6 @@ export function createRunners(options: RunnerOptions = {}): Runner[] {
       run: (prompt, cwd, timeoutMs) =>
         runWithShim(
           options,
-          "claude-code",
           ".claude/skills",
           (text) => ({
             binary: "claude",
@@ -164,7 +153,6 @@ export function createRunners(options: RunnerOptions = {}): Runner[] {
       run: (prompt, cwd, timeoutMs) =>
         runWithShim(
           options,
-          "codex",
           ".agents/skills",
           (text) => ({
             binary: "codex",

@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { appendChained } from "../src/core/cache.js";
-import { RelayError } from "../src/core/error.js";
 import { type EventLine } from "../src/core/event.js";
 import * as git from "../src/core/git.js";
 import {
@@ -16,7 +15,6 @@ import {
   closeText,
   doneStage,
   finishBrainstorm,
-  reviewIntegrity,
   sectionText,
   stageText,
   startStage,
@@ -25,23 +23,11 @@ import * as mutate from "../src/core/mutate.js";
 import { taskSkip } from "../src/core/plan.js";
 import { createRun } from "../src/core/scaffold.js";
 import * as tasks from "../src/core/tasks.js";
-import * as worktree from "../src/core/worktree.js";
 import { gitCommit, withTempDir, withTempGitRepo, writeReadyPlan } from "./helper.js";
 
 vi.mock("../src/core/mutate.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/core/mutate.js")>();
   return { ...actual, appendEvent: vi.fn(actual.appendEvent) };
-});
-vi.mock("../src/core/worktree.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../src/core/worktree.js")>();
-  return {
-    ...actual,
-    gitCwd: vi.fn(actual.gitCwd),
-    keepReason: vi.fn(actual.keepReason),
-    mainRoot: vi.fn(actual.mainRoot),
-    removeMergedWorktree: vi.fn(actual.removeMergedWorktree),
-    validateRunWorktree: vi.fn(actual.validateRunWorktree),
-  };
 });
 vi.mock("../src/core/tasks.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/core/tasks.js")>();
@@ -66,11 +52,6 @@ afterEach(() => {
   for (
     const mock of [
       mutate.appendEvent,
-      worktree.gitCwd,
-      worktree.keepReason,
-      worktree.mainRoot,
-      worktree.removeMergedWorktree,
-      worktree.validateRunWorktree,
       tasks.readPlanIndex,
       git.treeDiffSize,
     ]
@@ -235,69 +216,6 @@ test("close reports when the appended event leaves the lifecycle unchanged", asy
   });
 });
 
-test("close reports a worktree cleanup failure from an Error and from a non-Error", async () => {
-  await withTempGitRepo(async (dir) => {
-    for (
-      const [slug, failure, text] of [
-        ["wt-error", new Error("boom"), "boom"],
-        ["wt-string", "plain", "plain"],
-      ] as const
-    ) {
-      const runDir = await newRun(dir, slug);
-      await toReviewing(runDir);
-      const runJson = join(runDir, "run.json");
-      const run = JSON.parse(await readFile(runJson, "utf8")) as Record<string, unknown>;
-      await writeFile(
-        runJson,
-        `${JSON.stringify({ ...run, worktree: { path: dir, branch: "main" } })}\n`,
-      );
-      vi.mocked(worktree.mainRoot).mockRejectedValueOnce(failure);
-      const closed = await closeRun({ runDir, waiveReview: "skip", ackOpen: true });
-      expect(closed.worktree).toEqual({
-        removed: false,
-        reason: `worktree cleanup failed: ${text}`,
-      });
-    }
-  });
-});
-
-test("reviewIntegrity rethrows a cwd error unless close removed the worktree", async () => {
-  const removed = new RelayError("not_found", "worktree not found", "run.json:worktree.path");
-  vi.mocked(worktree.gitCwd).mockRejectedValueOnce(removed);
-  await expect(reviewIntegrity("/none", "base", [])).rejects.toBe(removed);
-  const other = new Error("other");
-  vi.mocked(worktree.gitCwd).mockRejectedValueOnce(other);
-  await expect(reviewIntegrity("/none", "base", [event({ action: "closed" })])).rejects.toBe(other);
-});
-
-test("reviewIntegrity on a removed worktree sizes from the latest review tree", async () => {
-  await withTempGitRepo(async (dir) => {
-    const removed = new RelayError("not_found", "worktree not found", "run.json:worktree.path");
-    await gitCommit(dir);
-    const base = await git.gitHead(dir);
-    const closed = event({ action: "closed" });
-    vi.mocked(worktree.gitCwd).mockRejectedValue(removed);
-    const noReview = await reviewIntegrity(dir, base, [closed]);
-    expect(noReview).toMatchObject({ required: ["self"], done: [], treeMatch: null });
-    vi.mocked(git.treeDiffSize).mockResolvedValueOnce({ files: 9, added: 90, deleted: 9 });
-    const reviewed = await reviewIntegrity(dir, base, [
-      event({
-        stage: "cross-review",
-        action: "completed",
-        tree: "abc",
-        delta: { files: 1, added: 1, deleted: 0 },
-      }),
-      closed,
-    ]);
-    expect(reviewed).toMatchObject({
-      required: ["self", "cross"],
-      done: ["cross"],
-      treeMatch: null,
-      delta: { files: 1, added: 1, deleted: 0 },
-    });
-  });
-});
-
 test("closePreview scans review folders and refuses an invalid review ref", async () => {
   await withTempGitRepo(async (dir) => {
     const runDir = await newRun(dir, "scan");
@@ -328,12 +246,6 @@ async function addEvents(runDir: string, lines: Partial<EventLine>[]): Promise<v
   for (const line of lines) await appendChained(runDir, event(line));
 }
 
-async function setWorktree(runDir: string, path: string): Promise<void> {
-  const runJson = join(runDir, "run.json");
-  const run = JSON.parse(await readFile(runJson, "utf8")) as Record<string, unknown>;
-  await writeFile(runJson, `${JSON.stringify({ ...run, worktree: { path, branch: "main" } })}\n`);
-}
-
 async function commitPolicy(dir: string, strict: Record<string, boolean>): Promise<void> {
   await writeFile(
     join(dir, ".agent-relay.json"),
@@ -359,16 +271,6 @@ test("text helpers print optional lines only when present", () => {
   expect(stageText({ ...base, head: "h", size: { files: 1, added: 2, deleted: 3 }, warning: "w" }))
     .toBe("stage: plan\naction: started\nlifecycle: planned\nhead: h\nsize: 1 2 3\nwarning: w\n");
   expect(closeText({ schema: 1, path: "/r", lifecycle: "closed" })).toBe("lifecycle: closed\n");
-  expect(closeText({ schema: 1, path: "/r", lifecycle: "closed", worktree: { removed: true } }))
-    .toContain("worktree: removed");
-  expect(
-    closeText({
-      schema: 1,
-      path: "/r",
-      lifecycle: "closed",
-      worktree: { removed: false, reason: "x" },
-    }),
-  ).toContain("worktree: kept (x)");
   expect(
     closePreviewText({
       schema: 1,
@@ -382,25 +284,6 @@ test("text helpers print optional lines only when present", () => {
       },
     }),
   ).toBe("recommend: y\nquestion: Close it?\non yes: atry close r --via confirm\n");
-  expect(
-    closePreviewText({
-      schema: 1,
-      recommend: "n",
-      reasons: ["a"],
-      worktree: { remove: true },
-      decision: { question: "q", onYes: null, onYesArg: null, onNo: null },
-    }),
-  )
-    .toBe("recommend: n\na\nworktree: close will remove it\nquestion: q\non yes: none\n");
-  expect(
-    closePreviewText({
-      schema: 1,
-      recommend: "y",
-      reasons: [],
-      worktree: { remove: false, reason: "r" },
-      decision: { question: "q", onYes: null, onYesArg: null, onNo: null },
-    }),
-  ).toBe("recommend: y\nworktree: close will keep it (r)\nquestion: q\non yes: none\n");
   expect(sectionText("# T\n", "Goal")).toBe("");
   expect(sectionText("## Goal\nship\n## Next\nno\n", "Goal")).toBe("ship");
 });
@@ -517,18 +400,6 @@ test("strict scope refuses extra edits without allow-extra", async () => {
     await expect(doneStage({ runDir, stage: "implement", tool: "cursor" })).rejects.toThrow(
       /edits outside task files: stray.txt/,
     );
-  });
-});
-
-test("implement start validates an existing run worktree", async () => {
-  await withTempGitRepo(async (dir) => {
-    const runDir = await newRun(dir, "wt-start");
-    await approveRun({ runDir, via: "arg" });
-    await setWorktree(runDir, dir);
-    vi.mocked(worktree.validateRunWorktree).mockResolvedValueOnce(undefined);
-    const started = await startStage({ runDir, stage: "implement", tool: "cursor" });
-    expect(started.lifecycle).toBe("implementing");
-    expect(worktree.validateRunWorktree).toHaveBeenCalledOnce();
   });
 });
 
@@ -652,6 +523,26 @@ test("closePreview reports missing reviews, a large change, tests, and decided q
       tests: { exit: 1, ms: 1, tree: tree! },
     }]);
     expect((await closePreview(runDir)).reasons).toEqual(["failed tests"]);
+    await expect(closeRun({ runDir })).rejects.toMatchObject({
+      code: "gate",
+      fieldPath: "review.tests",
+      message: "latest review has failed tests",
+    });
+    await addEvents(runDir, [{
+      stage: "self-review",
+      action: "completed",
+      tree,
+      tests: { exit: 0, ms: 1, tree: "0".repeat(40) },
+    }]);
+    expect((await closePreview(runDir)).reasons).toEqual(["stale test tree"]);
+    await expect(closeRun({ runDir })).rejects.toMatchObject({
+      code: "gate",
+      fieldPath: "review.tests",
+      message: "latest review tests ran on an older tree",
+    });
+    expect(
+      (await closeRun({ runDir, via: "confirm", ackWarnings: true })).lifecycle,
+    ).toBe("closed");
     await addEvents(runDir, [{
       stage: "self-review",
       action: "completed",
@@ -687,44 +578,5 @@ test("closePreview reports missing reviews, a large change, tests, and decided q
       { stage: "self-review", action: "decided", ref: rel, question: "Which?", answer: "a" },
     ]);
     expect((await closePreview(runDir)).reasons).toEqual([]);
-  });
-});
-
-test("closePreview reports whether close removes or keeps the worktree", async () => {
-  await withTempGitRepo(async (dir) => {
-    const runDir = await newRun(dir, "preview-wt");
-    await toReviewing(runDir);
-    await setWorktree(runDir, dir);
-    vi.mocked(worktree.keepReason).mockResolvedValueOnce(null).mockResolvedValueOnce("dirty");
-    expect((await closePreview(runDir)).worktree).toEqual({ remove: true });
-    expect((await closePreview(runDir)).worktree).toEqual({ remove: false, reason: "dirty" });
-  });
-});
-
-test("close records cleanup after removal, survives an event failure, and keeps a worktree", async () => {
-  await withTempGitRepo(async (dir) => {
-    const outcomes = [
-      { slug: "wt-removed", removal: { removed: true }, failEvent: false },
-      { slug: "wt-swallow", removal: { removed: true }, failEvent: true },
-      { slug: "wt-kept", removal: { removed: false, reason: "dirty" }, failEvent: false },
-    ];
-    for (const outcome of outcomes) {
-      const runDir = await newRun(dir, outcome.slug);
-      await toReviewing(runDir);
-      await setWorktree(runDir, dir);
-      vi.mocked(worktree.removeMergedWorktree).mockResolvedValueOnce(outcome.removal);
-      if (outcome.failEvent) {
-        const actual = vi.mocked(mutate.appendEvent).getMockImplementation();
-        vi.mocked(mutate.appendEvent).mockImplementation(async (loaded, path, line) => {
-          if (line.action === "cleaned") throw new Error("disk");
-          return actual!(loaded, path, line);
-        });
-      }
-      const closed = await closeRun({ runDir, waiveReview: "skip", ackOpen: true });
-      expect(closed.worktree).toEqual(outcome.removal);
-      vi.mocked(mutate.appendEvent).mockReset();
-      const lines = await readFile(join(runDir, "events.jsonl"), "utf8");
-      expect(lines.includes("\"cleaned\"")).toBe(outcome.removal.removed && !outcome.failEvent);
-    }
   });
 });

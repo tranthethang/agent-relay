@@ -2,12 +2,12 @@ import { mkdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { createRun } from "../src/core/scaffold.js";
-import { gitCommit, runCli, withTempGitRepo } from "./helper.js";
+import { gitCommit, runCliInProcess, withTempGitRepo } from "./helper.js";
 
 test("atry run new writes the run cache, event, and stage folders", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli([
+    const created = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -39,7 +39,7 @@ test("atry run new writes the run cache, event, and stage folders", async () => 
     for (const folder of ["10-plan", "20-implement", "30-self-review", "40-cross-review"]) {
       expect((await stat(join(body.path, folder))).isDirectory()).toBe(true);
     }
-    const status = await runCli(["status", "--json", body.path], dir);
+    const status = await runCliInProcess(["status", "--json", body.path], dir);
     expect(status.code).toBe(0);
     expect(JSON.parse(status.stdout)).toMatchObject({ lifecycle: "planned", approved: false });
   });
@@ -71,7 +71,7 @@ test("atry run new links --from and skips a taken id", async () => {
       (await readFile(join(second.path, "events.jsonl"), "utf8")).trim(),
     ) as { ref?: string };
     expect(event.ref).toBe(second.from);
-    const missing = await runCli([
+    const missing = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -101,13 +101,13 @@ test("atry run new links --from and skips a taken id", async () => {
     ) as { ref?: string };
     expect(fromRunEvent.ref).toBe(`20261017-${first.id}-alpha-run`);
 
-    const ctx = await runCli(["context", fromRun.id, "--json"], dir);
+    const ctx = await runCliInProcess(["context", fromRun.id, "--json"], dir);
     expect(ctx.code, ctx.stderr).toBe(0);
     expect((JSON.parse(ctx.stdout) as { run: { from?: string } }).run.from).toBe(
       `20261017-${first.id}-alpha-run`,
     );
 
-    const missingRun = await runCli([
+    const missingRun = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -121,7 +121,7 @@ test("atry run new links --from and skips a taken id", async () => {
     expect(missingRun.stderr).toContain("from:");
     expect(missingRun.stderr).toContain("brainstorm or run not found");
 
-    const fromById = await runCli([
+    const fromById = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -137,7 +137,7 @@ test("atry run new links --from and skips a taken id", async () => {
       `20261017-${first.id}-alpha-run`,
     );
 
-    const fromBySlug = await runCli([
+    const fromBySlug = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -153,7 +153,7 @@ test("atry run new links --from and skips a taken id", async () => {
       `20261017-${first.id}-alpha-run`,
     );
 
-    const invalidToken = await runCli([
+    const invalidToken = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -170,7 +170,7 @@ test("atry run new links --from and skips a taken id", async () => {
     await mkdir(join(dir, ".agent-relay", "20261017-1000000000-empty-run"), {
       recursive: true,
     });
-    const noRunJson = await runCli([
+    const noRunJson = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -190,7 +190,7 @@ test("atry run new links --from and skips a taken id", async () => {
       nowMs,
     });
     expect(dupSlug.slug).toBe("alpha-run");
-    const ambiguous = await runCli([
+    const ambiguous = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -211,7 +211,7 @@ test("atry run new links --from and skips a taken id", async () => {
         title: "External run",
         nowMs,
       });
-      const outside = await runCli([
+      const outside = await runCliInProcess([
         "run",
         "new",
         "--slug",
@@ -230,7 +230,7 @@ test("atry run new links --from and skips a taken id", async () => {
 test("atry run new rejects an empty title", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const result = await runCli(
+    const result = await runCliInProcess(
       ["run", "new", "--slug", "next-run-lifecycle", "--title", " "],
       dir,
     );

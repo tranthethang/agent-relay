@@ -18,13 +18,20 @@ export function assertNoShellSnippet(text: string): string | undefined {
   return hit?.[0];
 }
 
-export function preflightBody(): string {
+function bridgeFile(name: string): string {
   return readFileSync(
-    new URL("../specs/80-skills-integration/00-skill-bridge/preflight.md", import.meta.url),
+    new URL(`../specs/80-skills-integration/00-skill-bridge/${name}`, import.meta.url),
     "utf8",
-  )
-    .trim()
-    .replaceAll("<requires-atry>", skillMinimumRange);
+  );
+}
+
+// The synced PREFLIGHT body. A read-only skill such as atry-start drops the run-file lines.
+export function preflightBody(skill?: string): string {
+  const runFiles = skill === "atry-start" ? "" : bridgeFile("preflight-run-files.md").trim();
+  const lines = bridgeFile("preflight.md").trim().split("\n");
+  const at = lines.indexOf("<run-files>");
+  lines.splice(at, 1, ...(runFiles === "" ? [] : runFiles.split("\n")));
+  return lines.join("\n").replaceAll("<requires-atry>", skillMinimumRange);
 }
 
 const skillNames = [

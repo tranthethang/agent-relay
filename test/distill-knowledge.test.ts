@@ -13,7 +13,7 @@ import {
   distillSourceText,
   type KnowledgeIndex,
 } from "../src/core/distill-knowledge.js";
-import { gitCommit, runCli, withTempDir, withTempGitRepo } from "./helper.js";
+import { gitCommit, runCliInProcess, withTempDir, withTempGitRepo } from "./helper.js";
 import { createRun } from "./plan-helper.js";
 import { createdEvent, plannedState, runCache, runName, seedRelay, seedRun } from "./seed.js";
 
@@ -31,7 +31,6 @@ test("atry distill source collects plan, implement, reviews, decisions, and cand
           tasks: [{ id: "T1", status: "done" }],
         }) as Record<string, unknown>),
         from: "brainstorms/20261017-demo",
-        worktree: { path: join(root, "removed-worktree"), branch: "work" },
       },
       [
         createdEvent,
@@ -102,7 +101,7 @@ test("atry distill source collects plan, implement, reviews, decisions, and cand
     );
 
     const beforeEvents = await readFile(join(runDir, "events.jsonl"), "utf8");
-    const res = await runCli(["distill", "source", runDir, "--json"], root);
+    const res = await runCliInProcess(["distill", "source", runDir, "--json"], root);
     expect(res.code, res.stderr).toBe(0);
     const body = JSON.parse(res.stdout) as Awaited<ReturnType<typeof distillSource>>;
     expect(body.schema).toBe(1);
@@ -125,7 +124,7 @@ test("atry distill source collects plan, implement, reviews, decisions, and cand
     expect(body.origins.reviewConfirmed).toEqual(["30-self-review/01.json"]);
     expect(await readFile(join(runDir, "events.jsonl"), "utf8")).toBe(beforeEvents);
 
-    const textRes = await runCli(["distill", "source", runDir], root);
+    const textRes = await runCliInProcess(["distill", "source", runDir], root);
     expect(textRes.code, textRes.stderr).toBe(0);
     expect(textRes.stdout).toContain(`run: ${runName}`);
     expect(textRes.stdout).toContain("candidate scope: 2");
@@ -139,7 +138,7 @@ test("atry distill source works on planned runs and supports --run for colliding
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
     await createRun(dir, "source");
-    const res = await runCli(["distill", "source", "--run", "source", "--json"], dir);
+    const res = await runCliInProcess(["distill", "source", "--run", "source", "--json"], dir);
     expect(res.code, res.stderr).toBe(0);
     const body = JSON.parse(res.stdout) as Awaited<ReturnType<typeof distillSource>>;
     expect(body.run.lifecycle).toBe("planned");
@@ -203,7 +202,7 @@ test("distill knowledge new derives origins, scope, allocates max+1 IDs, and rej
     const beforeEvents = await readFile(join(runDir, "events.jsonl"), "utf8");
 
     // 1. human-decided via approved 10-plan/overview.md, explicit --scope
-    const first = await runCli(
+    const first = await runCliInProcess(
       [
         "distill",
         "knowledge",
@@ -270,7 +269,7 @@ test("distill knowledge new derives origins, scope, allocates max+1 IDs, and rej
     await writeFile(indexPath, `${JSON.stringify(idx, null, 2)}\n`);
     await rm(join(runDir, "90-distill", "knowledge", "decision_01_use-v2-api.md"));
 
-    const fourth = await runCli(
+    const fourth = await runCliInProcess(
       [
         "distill",
         "knowledge",
@@ -357,7 +356,7 @@ test("distill knowledge done validates files, rejects placeholders/orphans, and 
     await writeFile(join(runDir, "20-implement", "T1.md"), "# T1\n");
 
     // Missing index.json -> exit 3
-    const missing = await runCli(["distill", "knowledge", "done", runDir], root);
+    const missing = await runCliInProcess(["distill", "knowledge", "done", runDir], root);
     expect(missing.code).toBe(3);
     expect(missing.stderr).toContain("90-distill/knowledge/index.json");
 
@@ -369,7 +368,7 @@ test("distill knowledge done validates files, rejects placeholders/orphans, and 
     });
 
     // Scaffold placeholder rejected
-    const placeholder = await runCli(["distill", "knowledge", "done", runDir], root);
+    const placeholder = await runCliInProcess(["distill", "knowledge", "done", runDir], root);
     expect(placeholder.code).toBe(2);
     expect(placeholder.stderr).toContain("items[0].file");
 
@@ -385,7 +384,7 @@ test("distill knowledge done validates files, rejects placeholders/orphans, and 
     const expectedHash = createHash("sha256").update(Buffer.from(content, "utf8")).digest("hex");
 
     const beforeEvents = await readFile(join(runDir, "events.jsonl"), "utf8");
-    const done = await runCli(["distill", "knowledge", "done", runDir, "--json"], root);
+    const done = await runCliInProcess(["distill", "knowledge", "done", runDir, "--json"], root);
     expect(done.code, done.stderr).toBe(0);
     expect(JSON.parse(done.stdout)).toMatchObject({ schema: 1, items: 1 });
     const index = JSON.parse(await readFile(created.indexPath, "utf8")) as KnowledgeIndex;
@@ -562,7 +561,7 @@ test("distill source detects sorted repo ruleFiles without contents", async () =
     const relay = await seedRelay(root);
     const runDir = await seedRun(relay, runName, runCache(plannedState), [createdEvent]);
 
-    const emptyRes = await runCli(["distill", "source", runDir, "--json"], root);
+    const emptyRes = await runCliInProcess(["distill", "source", runDir, "--json"], root);
     expect(emptyRes.code, emptyRes.stderr).toBe(0);
     const emptyBody = JSON.parse(emptyRes.stdout) as Awaited<ReturnType<typeof distillSource>>;
     expect(emptyBody.ruleFiles).toEqual([]);
@@ -574,7 +573,7 @@ test("distill source detects sorted repo ruleFiles without contents", async () =
     await writeFile(join(root, "README.md"), "ignored\n");
     await mkdir(join(root, "CLAUDE.md"), { recursive: true });
 
-    const foundRes = await runCli(["distill", "source", runDir, "--json"], root);
+    const foundRes = await runCliInProcess(["distill", "source", runDir, "--json"], root);
     expect(foundRes.code, foundRes.stderr).toBe(0);
     const foundBody = JSON.parse(foundRes.stdout) as Awaited<ReturnType<typeof distillSource>>;
     expect(foundBody.ruleFiles).toEqual(["AGENTS.md", "CONTRIBUTING.md", "GEMINI.md"]);
@@ -604,7 +603,7 @@ test("distill knowledge new validates, deduplicates, omits, and preserves tags a
     expect("tags" in withoutMeta.item).toBe(false);
     expect("supersedes" in withoutMeta.item).toBe(false);
 
-    const cliRes = await runCli(
+    const cliRes = await runCliInProcess(
       [
         "distill",
         "knowledge",
@@ -703,7 +702,7 @@ test("distill knowledge new validates evidence refs and restricts events.jsonl h
     );
 
     // Nonexistent evidence file rejected via CLI with exit code 2 and field path evidence[0]
-    const missingFile = await runCli(
+    const missingFile = await runCliInProcess(
       [
         "distill",
         "knowledge",
@@ -744,7 +743,7 @@ test("distill knowledge new validates evidence refs and restricts events.jsonl h
     ).rejects.toMatchObject({ code: "validation", fieldPath: "evidence[0]" });
 
     // Unknown review finding fragment rejected via CLI with exit code 2 and field path evidence[0]
-    const missingFinding = await runCli(
+    const missingFinding = await runCliInProcess(
       [
         "distill",
         "knowledge",

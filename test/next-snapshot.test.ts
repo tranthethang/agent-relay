@@ -2,7 +2,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { expect, test } from "vitest";
 import { type EventLine } from "../src/core/event.js";
-import { gitCommit, runCli, withTempDir, withTempGitRepo } from "./helper.js";
+import { gitCommit, runCliInProcess, withTempDir, withTempGitRepo } from "./helper.js";
 import { plannedState, runCache, seedRelay, seedRun } from "./seed.js";
 
 function ev(stage: EventLine["stage"], action: EventLine["action"]): EventLine {
@@ -64,7 +64,7 @@ test("atry next --json snapshots each lifecycle", async () => {
         id,
         slug: `${item.lifecycle}-snap`,
       }, item.events);
-      const result = await runCli(["next", "--json", name], root);
+      const result = await runCliInProcess(["next", "--json", name], root);
       expect(result.code, result.stderr).toBe(0);
       const body = JSON.parse(result.stdout) as { command: string };
       expect(body.command.startsWith(item.command) || body.command === item.command).toBe(true);
@@ -230,7 +230,7 @@ test("atry next --json snapshots each lifecycle", async () => {
 test("approve and close previews snapshot their prompt text", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli([
+    const created = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -257,8 +257,8 @@ test("approve and close previews snapshot their prompt text", async () => {
       join(run.path, "10-plan/T1.md"),
       "# T1: One\n\n## Detail\n\nDo the task.\n\n## Acceptance\n\n- It works.\n",
     );
-    const approveText = await runCli(["approve", run.path, "--preview"], dir);
-    const approveJson = await runCli(["approve", run.path, "--preview", "--json"], dir);
+    const approveText = await runCliInProcess(["approve", run.path, "--preview"], dir);
+    const approveJson = await runCliInProcess(["approve", run.path, "--preview", "--json"], dir);
     const named = (text: string) => text.replaceAll(basename(run.path), "<run>");
     expect(named(approveText.stdout)).toMatchInlineSnapshot(`
       "Goal:
@@ -311,8 +311,8 @@ test("approve and close previews snapshot their prompt text", async () => {
     `);
     const before = await readFile(join(run.path, "events.jsonl"), "utf8");
 
-    const closeText = await runCli(["close", run.path, "--preview"], dir);
-    const closeJson = await runCli(["close", run.path, "--preview", "--json"], dir);
+    const closeText = await runCliInProcess(["close", run.path, "--preview"], dir);
+    const closeJson = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     expect(named(closeText.stdout)).toMatchInlineSnapshot(`
       "recommend: n
       missing self review
@@ -346,16 +346,16 @@ test("approve and close previews snapshot their prompt text", async () => {
         ["stage", "done", run.path, "implement", "--tool", "cursor"],
       ]
     ) {
-      const result = await runCli(args, dir);
+      const result = await runCliInProcess(args, dir);
       expect(result.code, result.stderr).toBe(0);
     }
-    await runCli(["review", "new", run.path, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "new", run.path, "self", "--tool", "cursor"], dir);
     await writeFile(
       join(run.path, "30-self-review", "01.md"),
       "# self\n\n## Findings\n\n## Acceptance\n\n- T1: met\n",
     );
-    await runCli(["review", "done", run.path, "self"], dir);
-    const ready = await runCli(["close", run.path, "--preview", "--json"], dir);
+    await runCliInProcess(["review", "done", run.path, "self"], dir);
+    const ready = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     expect(JSON.parse(named(ready.stdout))).toMatchInlineSnapshot(`
       {
         "decision": {

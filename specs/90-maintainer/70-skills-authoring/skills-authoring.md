@@ -7,8 +7,12 @@ Front matter needs `name`, `description`, and `metadata.requires-atry` (nested u
 `description` is 200 to 400 characters. Say what the skill does, when to use
 it, and when not to use it. Include a `Do not use` clause. Name `atry` or
 `agent-relay`. Do not use the skill name as the only trigger. All nine skills share one `metadata.requires-atry` value (`atry skills status` keeps a fallback to top-level `requires-atry` for older installed bundles). That value is not higher than the version the release workflow computes. A release does not bump `requires-atry`. A skill change that needs a newer CLI bumps it. The preflight
-block between `<!-- BEGIN PREFLIGHT -->` and `<!-- END PREFLIGHT -->` is copied
-from `specs/80-skills-integration/00-skill-bridge/preflight.md` by `npm run sync`.
+block between `<!-- BEGIN PREFLIGHT -->` and `<!-- END PREFLIGHT -->` is built
+from `specs/80-skills-integration/00-skill-bridge/preflight.md` and
+`specs/80-skills-integration/00-skill-bridge/preflight-run-files.md` by `npm run sync`.
+Sync puts the run-file lines in place of the `<run-files>` line in `preflight.md`.
+`atry-start` is read-only, so it syncs only `preflight.md`, without the run-file lines
+and without `references/file-conventions.md`.
 
 ## When to bump the shared minimum
 
@@ -45,6 +49,7 @@ npm run sync:check
 ```
 
 A new skill needs a `SKILL_PARTS` entry in `scripts/maint/sync-references.ts`.
+A read-only skill that edits no run file goes in `READ_ONLY_SKILLS` instead.
 The skill text calls `atry` verbs. It does not tell the agent to run files under
 `scripts/`.
 
@@ -110,16 +115,16 @@ after you edit a skill, and replace the rows with its output.
 
 | stage        | references                                                                                                                                                |  chars | tokens |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -----: | -----: |
-| brainstorm   | references/writing.md, references/file-conventions.md, references/lenses.md                                                                               |  11771 |   2943 |
-| plan         | references/writing.md, references/file-conventions.md, references/example-overview.md                                                                     |  14393 |   3598 |
-| implement    | references/writing.md, references/file-conventions.md, references/example-implement.md                                                                    |  16531 |   4133 |
-| self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       |  20925 |   5231 |
-| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md |  21042 |   5261 |
-| distill      | references/writing.md, references/templates.md, references/file-conventions.md                                                                            |  13773 |   3443 |
-| drift        | references/writing.md, references/file-conventions.md                                                                                                     |  11309 |   2827 |
-| lite         | references/writing.md, references/file-conventions.md, references/review-checklist.md, references/reviewer-conduct.md                                     |  17341 |   4335 |
-| start        | references/file-conventions.md                                                                                                                            |   6699 |   1675 |
-| total        |                                                                                                                                                           | 133784 |  33446 |
+| brainstorm   | references/writing.md, references/file-conventions.md, references/lenses.md                                                                               |  11394 |   2849 |
+| plan         | references/writing.md, references/file-conventions.md, references/example-overview.md                                                                     |  14012 |   3503 |
+| implement    | references/writing.md, references/file-conventions.md, references/example-implement.md                                                                    |  13928 |   3482 |
+| self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       |  18876 |   4719 |
+| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md |  19042 |   4761 |
+| distill      | references/writing.md, references/templates.md, references/file-conventions.md                                                                            |  13422 |   3356 |
+| drift        | references/writing.md, references/file-conventions.md                                                                                                     |  10958 |   2740 |
+| lite         | references/writing.md, references/file-conventions.md, references/review-checklist.md, references/reviewer-conduct.md                                     |  16908 |   4227 |
+| start        | (none)                                                                                                                                                    |   3600 |    900 |
+| total        |                                                                                                                                                           | 122140 |  30537 |
 
 `test/skill-tokens.test.ts` reads `maxTokens` from `evals/scenarios.json`. It
 fails when a stage reaches `maxTokens` minus 50. It also fails when the total

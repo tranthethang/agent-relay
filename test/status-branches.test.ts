@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import * as cache from "../src/core/cache.js";
 import { contextFor, type ContextResult, contextText } from "../src/core/context.js";
 import { RelayError } from "../src/core/error.js";
+import * as git from "../src/core/git.js";
 import * as lifecycle from "../src/core/lifecycle.js";
 import {
   reviewEvidenceFor,
@@ -28,6 +29,11 @@ vi.mock("../src/core/cache.js", async (importOriginal) => {
   return { ...actual, rebuildRun: vi.fn(actual.rebuildRun) };
 });
 
+vi.mock("../src/core/git.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/core/git.js")>();
+  return { ...actual, workTree: vi.fn(actual.workTree) };
+});
+
 vi.mock("../src/core/lifecycle.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/core/lifecycle.js")>();
   return { ...actual, reviewIntegrity: vi.fn(actual.reviewIntegrity) };
@@ -38,6 +44,7 @@ const now = Date.parse("2026-10-17T02:00:00.000Z");
 afterEach(() => {
   vi.mocked(fsPromises.stat).mockClear();
   vi.mocked(cache.rebuildRun).mockClear();
+  vi.mocked(git.workTree).mockClear();
   vi.mocked(lifecycle.reviewIntegrity).mockClear();
 });
 
@@ -369,5 +376,51 @@ test("reviewEvidenceFor reports a review that is not JSON", async () => {
       message: "could not read review",
       fieldPath: "30-self-review/1.json",
     });
+  });
+});
+
+test("statusList computes workTree once across multiple runs", async () => {
+  await withTempDir(async (root) => {
+    const relay = await seedRelay(root);
+    const secondName = "20261018-1792208726-second-run";
+    const secondCache = {
+      ...(runCache(plannedState) as Record<string, unknown>),
+      id: "1792208726",
+      ymd: "20261018",
+      slug: "second-run",
+    };
+    await seedRun(relay, runName, runCache(plannedState), [createdEvent]);
+    await seedRun(relay, secondName, secondCache, [createdEvent]);
+    vi.mocked(git.workTree).mockResolvedValueOnce("deadbeef");
+    const list = await statusList(relay, now);
+    expect(list.runs).toHaveLength(2);
+    expect(vi.mocked(git.workTree)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(lifecycle.reviewIntegrity)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(lifecycle.reviewIntegrity).mock.calls[0]?.[3]).toBe("deadbeef");
+    expect(vi.mocked(lifecycle.reviewIntegrity).mock.calls[1]?.[3]).toBe("deadbeef");
+  });
+});
+
+test("statusList handles missing git index once across multiple runs", async () => {
+  await withTempDir(async (root) => {
+    const relay = await seedRelay(root);
+    const secondName = "20261018-1792208726-second-run";
+    const secondCache = {
+      ...(runCache(plannedState) as Record<string, unknown>),
+      id: "1792208726",
+      ymd: "20261018",
+      slug: "second-run",
+    };
+    await seedRun(relay, runName, runCache(plannedState), [createdEvent]);
+    await seedRun(relay, secondName, secondCache, [createdEvent]);
+    vi.mocked(git.workTree).mockRejectedValueOnce(
+      new RelayError("validation", "git index not found", "git"),
+    );
+    const list = await statusList(relay, now);
+    expect(list.runs).toHaveLength(2);
+    expect(vi.mocked(git.workTree)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(lifecycle.reviewIntegrity)).not.toHaveBeenCalled();
+    expect(list.runs[0]?.reviews.treeMatch).toBeNull();
+    expect(list.runs[1]?.reviews.treeMatch).toBeNull();
   });
 });

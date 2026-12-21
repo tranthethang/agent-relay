@@ -1,9 +1,9 @@
 import { execFile } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { ensurePlanReady, gitCommit, runCli, withTempDir, withTempGitRepo } from "./helper.js";
+import { ensurePlanReady, gitCommit, runCliInProcess, withTempGitRepo } from "./helper.js";
 import { createRun, writeTasks } from "./plan-helper.js";
 
 const execFileAsync = promisify(execFile);
@@ -22,14 +22,14 @@ async function events(run: string): Promise<Event[]> {
 async function approved(dir: string, slug: string): Promise<string> {
   const run = await createRun(dir, slug);
   await writeTasks(run, [{ title: "Own", files: ["src/own.ts"] }]);
-  expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+  expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
   await ensurePlanReady(run);
-  expect((await runCli(["approve", run, "--via", "arg"], dir)).code).toBe(0);
+  expect((await runCliInProcess(["approve", run, "--via", "arg"], dir)).code).toBe(0);
   return run;
 }
 
 function start(run: string, dir: string) {
-  return runCli(["stage", "start", run, "implement", "--tool", "cursor"], dir);
+  return runCliInProcess(["stage", "start", run, "implement", "--tool", "cursor"], dir);
 }
 
 async function committed(dir: string, name: string): Promise<void> {
@@ -82,10 +82,13 @@ test("a clean start moves base to HEAD and records rebased before started", asyn
     expect(actions.slice(-2)).toEqual(["run:rebased", "implement:started"]);
     expect((await events(run)).find((event) => event.action === "rebased")?.ref).toBe(head);
     await mkdir(join(dir, "src"), { recursive: true });
-    expect((await runCli(["task", "start", run, "T1"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["task", "start", run, "T1"], dir)).code).toBe(0);
     await writeFile(join(dir, "src/own.ts"), "export {};\n");
-    expect((await runCli(["task", "done", run, "T1"], dir)).code).toBe(0);
-    const done = await runCli(["stage", "done", run, "implement", "--tool", "cursor"], dir);
+    expect((await runCliInProcess(["task", "done", run, "T1"], dir)).code).toBe(0);
+    const done = await runCliInProcess(
+      ["stage", "done", run, "implement", "--tool", "cursor"],
+      dir,
+    );
     expect(done.code).toBe(0);
     const completed = (await events(run)).find((event) =>
       event.stage === "implement" && event.action === "completed"
@@ -109,125 +112,5 @@ test("implement start refuses a plan that is no longer complete", async () => {
     expect(result.stderr).toContain("implement start refused: plan is not ready");
     expect(result.stderr).toContain("10-plan/T1.md: Acceptance");
     expect(await events(run)).toEqual(before);
-  });
-});
-
-test("a run with a worktree record skips the clean-tree check", async () => {
-  await withTempGitRepo(async (dir) => {
-    await withTempDir(async (outside) => {
-      await gitCommit(dir);
-      const run = await approved(dir, "worktree-skip");
-      const path = join(outside, "wt");
-      const runName = basename(run);
-      await git(dir, ["worktree", "add", "-b", runName, path, "HEAD"]);
-      try {
-        const runJson = join(run, "run.json");
-        const value = JSON.parse(await readFile(runJson, "utf8")) as { base: string };
-        await writeFile(
-          runJson,
-          `${JSON.stringify({ ...value, worktree: { path, branch: "main" } })}\n`,
-        );
-        await writeFile(join(dir, "dirty.txt"), "dirty\n");
-        expect((await start(run, dir)).code).toBe(0);
-        expect((await events(run)).some((event) => event.action === "rebased")).toBe(false);
-        const saved = JSON.parse(await readFile(runJson, "utf8")) as { base: string };
-        expect(saved.base).toBe(value.base);
-      } finally {
-        await git(dir, ["worktree", "remove", "--force", path]);
-      }
-    });
-  });
-});
-
-test("implement start rejects a missing worktree path and adds no event", async () => {
-  await withTempGitRepo(async (dir) => {
-    await gitCommit(dir);
-    const run = await approved(dir, "wt-missing");
-    const before = await events(run);
-    const runJson = join(run, "run.json");
-    const value = JSON.parse(await readFile(runJson, "utf8")) as { base: string };
-    await writeFile(
-      runJson,
-      `${
-        JSON.stringify({ ...value, worktree: { path: join(dir, "missing-dir"), branch: "main" } })
-      }\n`,
-    );
-    const result = await start(run, dir);
-    expect(result.code).toBe(4);
-    expect(result.stderr).toContain("worktree not found");
-    expect(await events(run)).toEqual(before);
-  });
-});
-
-test("implement start rejects a foreign repository worktree and adds no event", async () => {
-  await withTempGitRepo(async (dir) => {
-    await withTempGitRepo(async (foreign) => {
-      await gitCommit(dir);
-      await gitCommit(foreign);
-      const run = await approved(dir, "wt-foreign");
-      const before = await events(run);
-      const runJson = join(run, "run.json");
-      const value = JSON.parse(await readFile(runJson, "utf8")) as { base: string };
-      await writeFile(
-        runJson,
-        `${JSON.stringify({ ...value, worktree: { path: foreign, branch: "main" } })}\n`,
-      );
-      const result = await start(run, dir);
-      expect(result.code).toBe(4);
-      expect(result.stderr).toContain("worktree is not registered with the repository");
-      expect(await events(run)).toEqual(before);
-    });
-  });
-});
-
-test("implement start rejects a detached HEAD worktree and adds no event", async () => {
-  await withTempGitRepo(async (dir) => {
-    await withTempDir(async (outside) => {
-      await gitCommit(dir);
-      const run = await approved(dir, "wt-detached");
-      const before = await events(run);
-      const path = join(outside, "wt");
-      await git(dir, ["worktree", "add", "--detach", path, "HEAD"]);
-      try {
-        const runJson = join(run, "run.json");
-        const value = JSON.parse(await readFile(runJson, "utf8")) as { base: string };
-        await writeFile(
-          runJson,
-          `${JSON.stringify({ ...value, worktree: { path, branch: "main" } })}\n`,
-        );
-        const result = await start(run, dir);
-        expect(result.code).toBe(4);
-        expect(result.stderr).toContain("worktree HEAD is detached");
-        expect(await events(run)).toEqual(before);
-      } finally {
-        await git(dir, ["worktree", "remove", "--force", path]);
-      }
-    });
-  });
-});
-
-test("implement start rejects a worktree checked out on the wrong branch", async () => {
-  await withTempGitRepo(async (dir) => {
-    await withTempDir(async (outside) => {
-      await gitCommit(dir);
-      const run = await approved(dir, "wt-wrong-branch");
-      const before = await events(run);
-      const path = join(outside, "wt");
-      await git(dir, ["worktree", "add", "-b", "other-branch", path, "HEAD"]);
-      try {
-        const runJson = join(run, "run.json");
-        const value = JSON.parse(await readFile(runJson, "utf8")) as { base: string };
-        await writeFile(
-          runJson,
-          `${JSON.stringify({ ...value, worktree: { path, branch: "main" } })}\n`,
-        );
-        const result = await start(run, dir);
-        expect(result.code).toBe(4);
-        expect(result.stderr).toContain("worktree branch is other-branch");
-        expect(await events(run)).toEqual(before);
-      } finally {
-        await git(dir, ["worktree", "remove", "--force", path]);
-      }
-    });
   });
 });

@@ -8,6 +8,7 @@ import { loadPlanIndex } from "./claim.js";
 import { fromZod, RelayError } from "./error.js";
 import { type EventLine, parseEventLine } from "./event.js";
 import { atomicWrite, isEnoent, joinUnder, readJson, readJsonl, readText } from "./files.js";
+import { gitProgram } from "./git.js";
 import { listReviewPaths, readReviewDocument, type ReviewJson } from "./review.js";
 import { parseRunJson, type RunJson } from "./run.js";
 import { schemaVersion } from "./vocab.js";
@@ -465,7 +466,7 @@ function parseUniqueRefs(
 async function resolveRepoName(runDir: string): Promise<string> {
   const repoRoot = resolve(dirname(dirname(runDir)));
   try {
-    const { stdout } = await execFileAsync("git", ["remote", "get-url", "origin"], {
+    const { stdout } = await execFileAsync(gitProgram, ["remote", "get-url", "origin"], {
       cwd: repoRoot,
     });
     const normalized = normalizeGitRemoteUrl(stdout);

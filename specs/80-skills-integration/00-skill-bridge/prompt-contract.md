@@ -110,7 +110,6 @@ runs the `command` of one it does, after it replaces the placeholders.
 | `approve`     | `atry approve <run> --preview`                              | `run`            | The plan is waiting for approval.                | `true`       |                 |
 | `stage-start` | `atry stage start <run> implement --tool <tool>`            | `run`, `stage`   | Implement has not started.                       | `false`      |                 |
 | `task-start`  | `atry task start <run> <task>`                              | `run`, `task`    | An implement task is still open.                 | `false`      |                 |
-| `integrate`   | `atry integrate <run> <task>`                               | `run`, `task`    | A done task still has a worktree.                | `false`      |                 |
 | `stage-done`  | `atry stage done <run> implement --tool <tool>`             | `run`, `stage`   | Every implement task is done or skipped.         | `false`      |                 |
 | `review-new`  | `atry review new <run> self --tool <tool>`                  | `run`, `review`  | No self-review covers the current tree.          | `false`      |                 |
 | `review-done` | `atry review done <run> self`                               | `run`, `review`  | Self-review has started.                         | `false`      |                 |
@@ -156,7 +155,7 @@ tasks. A closed run carries no actions.
 | `plan-new`                  | `10-plan/`                                                   |
 | `plan-done`                 | `10-plan/` and `10-plan/tasks.input.json`                    |
 | `approve`                   | `10-plan/overview.md` and `10-plan/index.json`               |
-| `task-start`, `integrate`   | `10-plan/overview.md` and `10-plan/<task>.md`                |
+| `task-start`                | `10-plan/overview.md` and `10-plan/<task>.md`                |
 | `stage-start`, `stage-done` | `10-plan/overview.md` and `10-plan/index.json`               |
 | `review-new`, `review-done` | `10-plan/overview.md` and `20-implement/`                    |
 | `decide`                    | `30-self-review/` and `40-cross-review/`                     |

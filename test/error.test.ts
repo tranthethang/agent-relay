@@ -1,6 +1,14 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { z } from "zod";
-import { errorJson, errorText, exitCodes, fromZod, RelayError } from "../src/core/error.js";
+import { reportFailure } from "../src/cli/fail.js";
+import {
+  errorJson,
+  errorText,
+  exitCodes,
+  formatIssuePath,
+  fromZod,
+  RelayError,
+} from "../src/core/error.js";
 
 test("exit codes match the plan", () => {
   expect(exitCodes.ok).toBe(0);
@@ -45,4 +53,34 @@ test("errorText omits the path when it is empty", () => {
     schema: 1,
     error: { code: "gate", message: "plan not approved", path: "" },
   });
+});
+
+test("reportFailure converts a raw ZodError to a validation error with exit code 2", () => {
+  const schema = z.object({ schema: z.literal(1) });
+  const parsed = schema.safeParse({ schema: 2 });
+  expect(parsed.success).toBe(false);
+  if (parsed.success) return;
+
+  const writes: string[] = [];
+  const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk) => {
+    writes.push(String(chunk));
+    return true;
+  });
+  try {
+    expect(reportFailure(parsed.error, false)).toBe(2);
+    expect(writes[0]).toMatch(/^schema: /);
+    expect(reportFailure(parsed.error, true)).toBe(2);
+    expect(JSON.parse(writes[1] ?? "")).toMatchObject({
+      schema: 1,
+      error: { code: "validation", path: "schema" },
+    });
+  } finally {
+    spy.mockRestore();
+  }
+});
+
+test("formatIssuePath renders numbers, names, odd keys, and symbols", () => {
+  expect(formatIssuePath(["tasks", 2, "deps", 0])).toBe("tasks[2].deps[0]");
+  expect(formatIssuePath(["a b", "c"])).toBe("[\"a b\"].c");
+  expect(formatIssuePath(["files", Symbol("odd")])).toBe("files[\"Symbol(odd)\"]");
 });

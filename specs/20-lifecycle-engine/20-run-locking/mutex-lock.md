@@ -1,6 +1,6 @@
 # Run Mutex Locking
 
-To serialize concurrent state mutations, `src/core/runlock.ts` provides a file lock at `locks/run.lock`. `withRunLock` in `src/core/mutate.ts`, the drift write in `rebuildRun`, and worktree cleanup use it. Task claim locks live in `src/core/lock.ts`.
+To serialize concurrent state mutations, `src/core/runlock.ts` provides a file lock at `locks/run.lock`. `withRunLock` in `src/core/mutate.ts` and the drift write in `rebuildRun` use it. Task claim locks live in `src/core/lock.ts`.
 
 ## Atomic Creation
 

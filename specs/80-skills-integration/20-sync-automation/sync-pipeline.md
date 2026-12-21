@@ -15,7 +15,6 @@ graph TD
     Script --> Distill[skills/atry-distill/references/]
     Script --> Drift[skills/atry-drift/references/]
     Script --> Lite[skills/atry-lite/references/]
-    Script --> Start[skills/atry-start/references/]
     Floor[skillMinimumVersion in scripts/maint/next-version.ts] --> Script
     Script --> SkillMd[skills/*/SKILL.md]
     Script --> Smoke[.github/actions/smoke/action.yml]
@@ -31,6 +30,12 @@ graph TD
 - The `atry preflight --requires` line inside each skill's `PREFLIGHT` block (populated from `specs/80-skills-integration/00-skill-bridge/preflight.md`).
 - The `atry preflight --requires` line in `.github/actions/smoke/action.yml`.
 - Each floor string and each `installed` value in `evals/scenarios.json`.
+
+The `PREFLIGHT` block comes from two parts in `specs/80-skills-integration/00-skill-bridge/`.
+`preflight.md` holds the shared lines and one `<run-files>` placeholder line.
+`preflight-run-files.md` holds the line on `references/file-conventions.md`.
+For the read-only `atry-start`, sync removes the placeholder line and writes no `references/file-conventions.md`.
+For the other eight skills, sync puts `preflight-run-files.md` in place of the placeholder.
 
 `npm run sync` also copies `reviewer-conduct.md` and `review-checklist.md` from `skills/atry-self-review/references/` into both `skills/atry-cross-review/references/` and `skills/atry-lite/references/`.
 

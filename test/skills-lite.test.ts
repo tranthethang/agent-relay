@@ -25,9 +25,8 @@ test("lite enforces single-task scope, approve gate, acceptance format, and adap
 });
 
 test("lite reads context and commits before task done", () => {
-  expect(text).toContain(
-    "2. Run `atry context <run> --json`. When it has `run.worktree`, edit files and run git in `run.worktree.path`.",
-  );
+  expect(text).toContain("2. Run `atry context <run> --json`.");
+  expect(text).not.toContain("run.worktree");
   expect(text).not.toContain("more than three");
   expect(text).toContain(
     "Run `git status` in the tree you edited. Commit there before `atry task done`.",
@@ -64,12 +63,29 @@ test("lite restricts yes token to approve and includes Step 4 review criteria", 
   expect(step4).toContain("references/reviewer-conduct.md");
   expect(step4).toContain("atry review decide <run> Q<n> <answer>");
   expect(step4).toContain("`close` refuses while a `high` finding is `open`.");
-  expect(text).toContain("atry claim <run> T1 --session <tag>");
-  expect(text).toContain("atry integrate <run> T1");
+  expect(text).not.toContain("atry claim <run> T1 --session <tag>");
+  expect(text).not.toContain("atry integrate <run> T1");
   expect(text).toContain("--allow-extra <reason>");
   expect(step4).toContain("A `yes` token in the skill call does not satisfy `close`.");
   expect(step4).not.toContain("decision.onYesArg");
   expect(step4).toContain("re-derive `20-implement/T1.md` claims from the diff");
   expect(step4).toContain("`high`, `medium`, or `low` severity");
   expect(step4).toContain("Run `git status` and commit any fix before `atry review done`.");
+});
+
+test("lite asks before review done runs the policy test command", () => {
+  const step4 = /^## Step 4: Review and close[\s\S]*?(?=^## Rules)/m.exec(text)?.[0] ?? "";
+  expect(step4).not.toContain("Run `atry review done <run> self --run-tests`.");
+  const read = step4.indexOf("6. Run `atry next <run> --json` and read the `review done` action.");
+  const ask = step4.indexOf(
+    "When its `command` contains `--run-tests`, show its `question` and ask the user for `y` or `n`.",
+  );
+  const stop = step4.indexOf("On `y`, run that `command`. On `n`, stop and record no event.");
+  const plain = step4.indexOf(
+    "When the `command` has no `--run-tests`, run `atry review done <run> self` with no question.",
+  );
+  expect(read).toBeGreaterThan(-1);
+  expect(read).toBeLessThan(ask);
+  expect(ask).toBeLessThan(stop);
+  expect(stop).toBeLessThan(plain);
 });

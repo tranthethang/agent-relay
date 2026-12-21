@@ -42,11 +42,6 @@ vi.mock("../src/core/git.js", async (importOriginal) => ({
   treeDiffSize: () => Promise.resolve({ files: 1, added: 2, deleted: 3 }),
 }));
 
-vi.mock("../src/core/worktree.js", async (importOriginal) => ({
-  ...await importOriginal<typeof import("../src/core/worktree.js")>(),
-  runGitCwd: (runDir: string) => Promise.resolve(runDir),
-}));
-
 vi.mock("../src/core/policy.js", async (importOriginal) => ({
   ...await importOriginal<typeof import("../src/core/policy.js")>(),
   readPolicy: () => Promise.resolve({ testCommand: fake.testCommand }),

@@ -11,7 +11,11 @@
     "plan": false,
     "reviewIntegrity": false
   },
-  "worktree": {
-    "enabled": false
+  "docs": {
+    "paths": [
+      "specs",
+      "README.md",
+      "evals/README.md"
+    ]
   }
 }

@@ -39,6 +39,6 @@ The chain makes a plain edit, insert, or delete evident. It is not a signature. 
 
 There is no `event` type field. The pair `stage` + `action` names the record.
 
-`run` `rebased` records that `stage start implement` moved `base` to `HEAD` on a run without a worktree. Its `ref` is the new base commit. It does not change lifecycle, stage, or tasks.
+`run` `rebased` records that `stage start implement` moved `base` to `HEAD`. Its `ref` is the new base commit. It does not change lifecycle, stage, or tasks.
 
 `run` `drifted` records that `rebuildRun` found a `run.json` state that differs from the replay of `events.jsonl`. `rebuildRun` appends it under the run lock before it writes the rebuilt cache. It does not change lifecycle, stage, or tasks. `atry status` reports the count as `drift`, and `atry close --preview` lists it as a reason.

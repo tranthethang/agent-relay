@@ -107,7 +107,7 @@ test("both review bundles document triage statuses and unverified assumption aud
 
 test("review skills require commit after fix, --run-tests clarity, and independent cross-review diff first", () => {
   for (const text of [selfReview, crossReview]) {
-    expect(text).toContain("run `git status` in the active tree or `run.worktree.path`");
+    expect(text).toContain("run `git status` in the active tree.");
     expect(text).toContain("Commit the fix before `atry review done`.");
     expect(text).toContain("`policy.testCommand`");
     expect(text).toContain("`review done` refuses without it");

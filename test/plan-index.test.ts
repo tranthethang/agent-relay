@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { gitCommit, runCli, withTempGitRepo } from "./helper.js";
+import { gitCommit, runCliInProcess, withTempGitRepo } from "./helper.js";
 import { createRun, writeTasks } from "./plan-helper.js";
 
 test("atry plan done writes index.json and task scaffolds", async () => {
@@ -12,7 +12,7 @@ test("atry plan done writes index.json and task scaffolds", async () => {
       { title: "Add the schema", files: ["src/core/plan.ts"] },
       { title: "Call it", deps: ["T1"] },
     ]);
-    const done = await runCli(["plan", "done", run, "--json"], dir);
+    const done = await runCliInProcess(["plan", "done", run, "--json"], dir);
     expect(done.code).toBe(0);
     const body = JSON.parse(done.stdout) as { tasks: string[]; index: string };
     expect(body.tasks).toEqual(["T1", "T2"]);
@@ -36,7 +36,7 @@ test("atry plan done writes index.json and task scaffolds", async () => {
       { title: "Add the schema", files: ["src/core/plan.ts"] },
       { title: "Call it", deps: ["T1"] },
     ]);
-    const again = await runCli(["plan", "done", run], dir);
+    const again = await runCliInProcess(["plan", "done", run], dir);
     expect(again.code).toBe(0);
     expect(await readFile(join(run, "10-plan", "T1.md"), "utf8")).toBe("# kept\n");
     const events = await readFile(join(run, "events.jsonl"), "utf8");

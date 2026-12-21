@@ -15,7 +15,7 @@ Command registration is modularized under `src/cli/`:
 
 | Module         | Command Scope               | Primary Commands                                                                                 |
 | -------------- | --------------------------- | ------------------------------------------------------------------------------------------------ |
-| `cli.ts`       | Version                     | `version`                                                                                        |
+| `main.ts`      | Version & CLI runner        | `version`                                                                                        |
 | `commands.ts`  | Top-level queries           | `status`, `next`, `context`, `resolve`, `preflight`                                              |
 | `lifecycle.ts` | Run state transitions       | `run new`, `brainstorm new`, `brainstorm done`, `stage start`, `stage done`, `approve`, `close`  |
 | `plan.ts`      | Task planning               | `plan new`, `plan done`, `plan amend`, `task start`, `task done`, `task skip`                    |
@@ -25,7 +25,6 @@ Command registration is modularized under `src/cli/`:
 | `policy.ts`    | Repository policy           | `policy init`, `policy check`                                                                    |
 | `docs.ts`      | Docs configuration          | `docs detect`, `docs init`                                                                       |
 | `skills.ts`    | Bundled skills              | `skills install`, `skills status`                                                                |
-| `worktree.ts`  | Worktree management         | `integrate`, `worktree cleanup`                                                                  |
 | `hook.ts`      | Claude Code edit hook       | `hook install`, `hook check`                                                                     |
 | `stats.ts`     | Run reporting               | `stats`                                                                                          |
 | `doctor.ts`    | Install diagnostics         | `doctor`                                                                                         |

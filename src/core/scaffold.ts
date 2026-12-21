@@ -15,12 +15,6 @@ import {
   slugSchema,
   ymdSchema,
 } from "./vocab.js";
-import {
-  addWorktree,
-  rollbackWorktree,
-  type WorktreeRecord,
-  worktreeSettings,
-} from "./worktree.js";
 
 const stageDirs = ["10-plan", "20-implement", "30-self-review", "40-cross-review"] as const;
 
@@ -44,7 +38,6 @@ export type RunNewResult = {
   title: string;
   base: string;
   from?: string;
-  worktree?: WorktreeRecord;
 };
 
 export type BrainstormNewResult = {
@@ -55,8 +48,7 @@ export type BrainstormNewResult = {
 };
 
 export function runNewText(result: RunNewResult): string {
-  if (result.worktree === undefined) return `${result.path}\n`;
-  return `${result.path}\nworktree: ${result.worktree.path}\n`;
+  return `${result.path}\n`;
 }
 
 export function brainstormNewText(result: BrainstormNewResult): string {
@@ -77,20 +69,13 @@ export async function createRun(input: {
   const ymd = utcYmd(nowMs);
   requireMatch(ymdSchema, ymd, "ymd", "invalid ymd");
   const head = await gitHead(input.cwd);
-  const settings = await worktreeSettings(input.cwd, head);
   const relayDir = await ensureRelay(input.cwd);
   const from = input.from === undefined
     ? undefined
     : await resolveFrom(relayDir, input.from, input.cwd);
   const { id, name, runDir } = await reserveRunDir(relayDir, ymd, slug, nowMs);
-  let worktree: WorktreeRecord | undefined;
-  let worktreeCreated = false;
   try {
     for (const dir of stageDirs) await mkdir(join(runDir, dir));
-    if (settings !== null) {
-      worktree = await addWorktree(settings, { relayDir, name, head });
-      worktreeCreated = true;
-    }
     const event: EventLine = eventLineSchema.parse({
       schema: schemaVersion,
       ts: new Date(nowMs).toISOString(),
@@ -106,7 +91,6 @@ export async function createRun(input: {
       title,
       base: head,
       ...(from === undefined ? {} : { from }),
-      ...(worktree === undefined ? {} : { worktree }),
       state: reduceEvents([event]),
     });
     await atomicWrite(join(runDir, "run.json"), `${JSON.stringify(run)}\n`);
@@ -122,13 +106,8 @@ export async function createRun(input: {
       base: head,
     };
     if (from !== undefined) result.from = from;
-    if (worktree !== undefined) result.worktree = worktree;
     return result;
   } catch (error) {
-    if (worktreeCreated && worktree !== undefined) {
-      const root = dirname(await realpath(relayDir));
-      await rollbackWorktree(root, worktree.path, name);
-    }
     await rm(runDir, { recursive: true, force: true });
     throw error;
   }
@@ -238,10 +217,6 @@ export async function resolveFrom(
     }
     throw error;
   }
-}
-
-export async function resolveBrainstorm(relayDir: string, token: string): Promise<string> {
-  return resolveFrom(relayDir, token);
 }
 
 async function isEntry(target: string, kind: "dir" | "file"): Promise<boolean> {

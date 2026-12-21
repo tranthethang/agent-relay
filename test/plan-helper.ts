@@ -1,9 +1,9 @@
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { ensurePlanReady, runCli } from "./helper.js";
+import { ensurePlanReady, runCliInProcess } from "./helper.js";
 
 export async function createRun(dir: string, slug: string): Promise<string> {
-  const created = await runCli(
+  const created = await runCliInProcess(
     ["run", "new", "--slug", slug, "--title", slug, "--json"],
     dir,
   );
@@ -34,7 +34,7 @@ export async function startImplement(dir: string, run: string): Promise<void> {
       ["stage", "start", run, "implement", "--tool", "cursor"],
     ]
   ) {
-    const result = await runCli(args, dir);
+    const result = await runCliInProcess(args, dir);
     if (result.code !== 0) throw new Error(`${args.join(" ")}: ${result.stderr}`);
   }
 }
