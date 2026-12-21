@@ -6,8 +6,28 @@ npm run check
 npm run sync:check
 ```
 
-`npm test` builds `dist/atry.js` and runs vitest. CLI tests spawn that binary.
-They do not call the `atry` on `PATH`.
+`npm test` builds `dist/atry.js` and runs vitest. Most CLI tests use
+`runCliInProcess(args, cwd)` in `test/helper.ts`, which calls `main()` from
+`src/cli/main.ts` inside the Vitest worker and stubs `process.cwd`,
+`process.stdout.write`, `process.stderr.write`, and `process.exitCode`.
+Converted tests run sequentially within a file because they share process state.
+
+Tests that need the real `dist/atry.js` binary use `runCli(args, cwd)` (or
+`spawn`) instead. They do not call the `atry` on `PATH`. Subprocess tests keep
+`src/cli.ts` covered through `dist/atry.js`:
+
+- `test/router.test.ts`, `test/usage-json.test.ts`, `test/resolve-cli.test.ts`,
+  `test/preflight.test.ts`, and `test/version.test.ts`: test the built bundle
+  entry, CLI flags, exit codes, and build version.
+- `test/e2e-sequential.test.ts`, `test/e2e-parallel.test.ts`, and `test/e2e.ts`:
+  run end-to-end flows against the built binary.
+- `test/claim-race.test.ts`, `test/run-lock.test.ts`, and the concurrent steal
+  test in `test/claim-steal.test.ts`: race multiple real processes against the
+  same lock.
+- `test/hook.test.ts` (`runHookCli`): pipes `stdin` into `hook check`.
+- `test/doctor.test.ts`: runs `doctor` with a custom `PATH` and `HOME`.
+- `test/helper.test.ts` and `test/cli-main.test.ts`: test `runCli` itself and
+  verify parity between `runCli` and `runCliInProcess`.
 
 End-to-end tests live in `test/e2e-sequential.test.ts` and
 `test/e2e-parallel.test.ts`. They drive `run new` through `close`, and a

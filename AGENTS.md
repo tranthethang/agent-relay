@@ -103,9 +103,9 @@ developer's `~/.gitconfig`. `git merge` needs a committer identity even when it
 ends in a conflict. Create temporary repos with `withTempGitRepo` in
 `test/helper.ts`, which sets a repo-local `user.email` and `user.name`. To
 reproduce a CI failure, run the test with `HOME` set to an empty directory,
-`GIT_CONFIG_NOSYSTEM=1`, and `GIT_CONFIG_GLOBAL=/dev/null`. When a test spawns
-`atry`, pass `result.stderr` as the assertion message on stdout checks, so a
-gate error is visible in the CI log.
+`GIT_CONFIG_NOSYSTEM=1`, and `GIT_CONFIG_GLOBAL=/dev/null`. When a test calls
+`runCli` or `runCliInProcess`, pass `result.stderr` as the assertion message on
+stdout checks, so a gate error is visible in the CI log.
 Windows runners default to `core.autocrlf`, which turns `"\n"` fixtures into
 `"\r\n"`; `withTempGitRepo` sets `core.autocrlf=false`, so keep byte-exact
 file assertions on repos made by that helper.

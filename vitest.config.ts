@@ -3,7 +3,7 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
-    // CLI tests spawn `node dist/atry.js` many times per test.
+    // Most CLI tests run in process; subprocess tests and the 10 s run-lock timeout test need headroom.
     testTimeout: 20_000,
     // Half the cores: fastest in benchmarks and fewer subprocess timeouts.
     maxWorkers: "50%",
