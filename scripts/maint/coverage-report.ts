@@ -521,7 +521,8 @@ function lcovRecord(path: string, file: IstanbulFile): string {
     const counts = file.b[id] ?? [];
     locations.forEach((span, index) => {
       branches += 1;
-      const taken = counts[index] ?? 0;
+      const raw = counts[index] ?? 0;
+      const taken = raw < 0 ? 1 : raw;
       if (taken > 0) coveredBranches += 1;
       lines.push(`BRDA:${span.start.line},${id},${index},${taken}`);
     });

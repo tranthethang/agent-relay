@@ -362,8 +362,8 @@ test("lcovFromCoverage formats anonymous functions and branch hits", () => {
     "/root/src/example.ts": {
       statementMap: { "0": span(1), "1": span(2) },
       s: { "0": 1, "1": 0 },
-      branchMap: { "0": { locations: [span(1), span(2)] } },
-      b: { "0": [2, 0] },
+      branchMap: { "0": { locations: [span(1), span(2), span(3)] } },
+      b: { "0": [2, 0, -15] },
       fnMap: {
         "0": { name: undefined, loc: span(1) },
         "1": { name: "foo\nbar,baz", loc: span(2) },
@@ -379,6 +379,8 @@ test("lcovFromCoverage formats anonymous functions and branch hits", () => {
   expect(lcov).toContain("FNDA:0,foo bar_baz\n");
   expect(lcov).toContain("BRDA:1,0,0,2\n");
   expect(lcov).toContain("BRDA:2,0,1,0\n");
+  expect(lcov).toContain("BRDA:3,0,2,1\n");
+  expect(lcov).toContain("BRF:3\nBRH:2\n");
 
   expect(lcovFromCoverage("/root", {})).toBe("");
   const fileUrl = lcovFromCoverage("/root", {
