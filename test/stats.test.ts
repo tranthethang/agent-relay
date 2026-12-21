@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { parseStatsSince, statsForRelay, statsForRun, statsText } from "../src/core/stats.js";
-import { runCli, withTempDir } from "./helper.js";
+import { runCliInProcess, withTempDir } from "./helper.js";
 import { plannedState, runCache, runName, seedRelay, seedRun } from "./seed.js";
 
 const tree = "a".repeat(40);
@@ -46,10 +46,10 @@ function at(second: number, fields: Record<string, unknown>): Record<string, unk
 test("atry stats prints no rows for an empty relay", async () => {
   await withTempDir(async (root) => {
     await seedRelay(root);
-    const json = await runCli(["stats", "--json"], root);
+    const json = await runCliInProcess(["stats", "--json"], root);
     expect(json.code).toBe(0);
     expect(JSON.parse(json.stdout)).toEqual({ schema: 1, runs: [] });
-    const text = await runCli(["stats"], root);
+    const text = await runCliInProcess(["stats"], root);
     expect(text.stdout).toBe("runs: none\n");
     expect(statsText({ schema: 1, runs: [] })).toBe("runs: none\n");
   });
@@ -86,10 +86,10 @@ test("atry stats reads one run and does not write an event", async () => {
         drift: 1,
       }],
     });
-    const cli = await runCli(["stats", "--json", runName], root);
+    const cli = await runCliInProcess(["stats", "--json", runName], root);
     expect(cli.code).toBe(0);
     expect(JSON.parse(cli.stdout)).toMatchObject({ schema: 1, runs: [{ id: "1792208725" }] });
-    const text = await runCli(["stats", "1792208725"], root);
+    const text = await runCliInProcess(["stats", "1792208725"], root);
     expect(text.stdout).toContain(`${runName} plan=60000ms implement=120000ms`);
     expect(text.stdout).toContain("rounds=3 waivers=1 failed-tests=1 drift=1");
   });
@@ -174,17 +174,17 @@ test("stats --since and --failed keep matching runs and can combine", async () =
       },
     ]);
 
-    const since = await runCli(["stats", "--since", "2026-10-10", "--json"], root);
+    const since = await runCliInProcess(["stats", "--since", "2026-10-10", "--json"], root);
     expect(since.code, since.stderr).toBe(0);
     expect((JSON.parse(since.stdout) as { runs: { name: string }[] }).runs.map((run) => run.name))
       .toEqual([newerName]);
 
-    const failed = await runCli(["stats", "--failed", "--json"], root);
+    const failed = await runCliInProcess(["stats", "--failed", "--json"], root);
     expect(failed.code, failed.stderr).toBe(0);
     expect((JSON.parse(failed.stdout) as { runs: { name: string }[] }).runs.map((run) => run.name))
       .toEqual([newerName]);
 
-    const both = await runCli(
+    const both = await runCliInProcess(
       ["stats", "--since", "2026-10-10", "--failed", "--json"],
       root,
     );
@@ -192,10 +192,10 @@ test("stats --since and --failed keep matching runs and can combine", async () =
     expect((JSON.parse(both.stdout) as { runs: { name: string }[] }).runs.map((run) => run.name))
       .toEqual([newerName]);
 
-    const none = await runCli(["stats", "--since", "2026-10-25"], root);
+    const none = await runCliInProcess(["stats", "--since", "2026-10-25"], root);
     expect(none.stdout).toBe("runs: none\n");
 
-    const oneRun = await runCli(["stats", olderName, "--since", "2026-10-10"], root);
+    const oneRun = await runCliInProcess(["stats", olderName, "--since", "2026-10-10"], root);
     expect(oneRun.stdout).toBe("runs: none\n");
 
     const direct = await statsForRelay(root, { since: new Date("2026-10-10") });
@@ -208,7 +208,7 @@ test("stats --since and --failed keep matching runs and can combine", async () =
 test("stats rejects an invalid --since date with exit 2", async () => {
   await withTempDir(async (root) => {
     await seedRelay(root);
-    const result = await runCli(["stats", "--since", "not-a-date"], root);
+    const result = await runCliInProcess(["stats", "--since", "not-a-date"], root);
     expect(result.code).toBe(2);
     expect(result.stderr).toContain("invalid --since date: not-a-date");
     expect(() => parseStatsSince("2026-13-01")).toThrow("invalid --since date");

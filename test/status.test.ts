@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { statusDetail, statusDetailText, statusList, statusListText } from "../src/core/status.js";
-import { runCli, withTempDir } from "./helper.js";
+import { runCliInProcess, withTempDir } from "./helper.js";
 import { createdEvent, plannedState, runCache, runName, seedRelay, seedRun } from "./seed.js";
 
 function reviewJson(kind: string, findings: unknown[] | undefined): string {
@@ -97,11 +97,11 @@ test("atry status prints the list and one run", async () => {
   await withTempDir(async (root) => {
     const relay = await seedRelay(root);
     await seedRun(relay, runName, runCache(plannedState), [createdEvent]);
-    const list = await runCli(["status"], root);
+    const list = await runCliInProcess(["status"], root);
     expect(list.code).toBe(0);
     expect(list.stdout).toContain(`${runName} plan planned`);
     expect(list.stdout).toContain("next: atry approve 1792208725");
-    const one = await runCli(["status", "--json", "--run", "1792208725"], root);
+    const one = await runCliInProcess(["status", "--json", "--run", "1792208725"], root);
     expect(one.code).toBe(0);
     expect(JSON.parse(one.stdout)).toMatchObject({
       schema: 1,
@@ -231,10 +231,10 @@ test("status shows claimed and measured data for self and cross reviews", async 
     expect(text).toContain("open=1 (claimed) decided=1 (measured)");
     const list = await statusList(relay, now);
     expect(statusListText(list)).toContain("review cross tool=codex (claimed)");
-    const cliText = await runCli(["status"], root);
+    const cliText = await runCliInProcess(["status"], root);
     expect(cliText.stdout).toContain("review self tool=cursor (claimed)");
     expect(cliText.stdout).toContain("actors approve=agent-env close=unknown");
-    const cliJson = await runCli(["status", "--json", "--run", "1792208725"], root);
+    const cliJson = await runCliInProcess(["status", "--json", "--run", "1792208725"], root);
     expect(cliJson.code).toBe(0);
     expect(JSON.parse(cliJson.stdout)).toMatchObject({
       reviews: {
@@ -266,7 +266,7 @@ test("status renders a run whose review JSON keeps the removed tests key", async
         })
       }\n`,
     );
-    const cli = await runCli(["status", runName], root);
+    const cli = await runCliInProcess(["status", runName], root);
     expect(cli.code).toBe(0);
     expect(cli.stdout).toContain(`run: ${runName}`);
     expect(cli.stdout).toContain("review self tool=cursor (claimed)");
@@ -296,7 +296,7 @@ test("status warns and keeps the run when a review JSON cannot be read", async (
         })
       }\n`,
     );
-    const cli = await runCli(["status", runName], root);
+    const cli = await runCliInProcess(["status", runName], root);
     expect(cli.code).toBe(0);
     expect(cli.stdout).toContain(`run: ${runName}`);
     expect(cli.stderr).toContain("warning: 30-self-review/01.json");
@@ -334,7 +334,7 @@ test("status does not recommend implement completion without a valid index", asy
     const list = await statusList(relay, now);
     expect(list.runs).toEqual([]);
     expect(list.warnings?.[0]).toContain("index.json not found");
-    const cli = await runCli(["status", "--json", name], root);
+    const cli = await runCliInProcess(["status", "--json", name], root);
     expect(cli.code).toBe(3);
     expect(cli.stdout).not.toContain("atry stage done");
 

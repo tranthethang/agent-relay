@@ -33,7 +33,6 @@ atry task skip <run> T1 --reason "<text>" [--session <tag>]
 atry claim <run> T1 --session <tag>
 atry release <run> T1 --session <tag> [--force --reason "<text>"]
 atry steal <run> T1 --session <tag> --ttl <minutes> --reason "<text>"
-atry integrate <run> T1
 atry guard <run> <path> [--session <tag>]
 atry list <run>
 atry review new <run> self --tool <tool> [--model <model>]
@@ -48,9 +47,6 @@ atry policy init [--preset lenient|standard|strict]
 atry policy check
 atry docs detect
 atry docs init --paths <a,b>
-atry skills install --tool <tool> [--dir <path>]
-atry skills status [--tool <tool>] [--dir <path>] [--all]
-atry worktree cleanup [run]
 atry hook install --tool claude-code
 atry hook check
 atry distill <run> [--include-test-logs]
@@ -89,11 +85,10 @@ Stage time is a number of milliseconds. The command does not write an event.
 `--failed` keeps a run with at least one failed test. Both filters combine, and
 they apply to a single run too. An invalid date exits 2. The JSON keeps
 `schema: 1` and adds no filter field.
-`atry doctor` checks Node 22, git, the CLI version, the bundled skills, the
-installed bundles, the policy file, `atry` on `PATH`, and the version that
-`PATH` reports. It prints one line per check. It exits 1 when a check fails,
-when an installed bundle is stale, or when `PATH` runs a different base version
-from the running CLI.
+`atry doctor` checks Node 22, git, the CLI version, the policy file, `atry` on
+`PATH`, and the version that `PATH` reports. It prints one line per check. It
+exits 1 when a check fails or when `PATH` runs a different base version from the
+running CLI.
 A missing policy file passes and reports `default`.
 
 `atry status <run>` ends with `findings: <open> open, <highOpen> high open`, counted from

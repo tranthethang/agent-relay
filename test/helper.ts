@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { main } from "../src/cli/main.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -37,6 +38,36 @@ export function runCli(args: string[], cwd: string): Promise<CliResult> {
       resolve({ stdout, stderr, code: code ?? 1 });
     });
   });
+}
+
+// Runs the CLI inside this process. It returns what runCli returns for the same args.
+// The helper shares process state (cwd, stdout, stderr, exitCode), so callers run in sequence.
+export async function runCliInProcess(args: string[], cwd: string): Promise<CliResult> {
+  const realCwd = process.cwd;
+  const realOut = process.stdout.write;
+  const realErr = process.stderr.write;
+  const realExit = process.exitCode;
+  let stdout = "";
+  let stderr = "";
+  process.exitCode = undefined;
+  process.cwd = () => cwd;
+  process.stdout.write = ((chunk: string | Uint8Array) => {
+    stdout += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+    return true;
+  }) as typeof process.stdout.write;
+  process.stderr.write = ((chunk: string | Uint8Array) => {
+    stderr += typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+    return true;
+  }) as typeof process.stderr.write;
+  try {
+    const code = await main(["node", "atry", ...args]);
+    return { stdout, stderr, code };
+  } finally {
+    process.cwd = realCwd;
+    process.stdout.write = realOut;
+    process.stderr.write = realErr;
+    process.exitCode = realExit;
+  }
 }
 
 export async function withTempDir<T>(fn: (dir: string) => Promise<T>): Promise<T> {
@@ -103,7 +134,7 @@ export async function reachReview(runPath: string, cwd: string): Promise<void> {
       ["stage", "done", runPath, "implement", "--tool", "cursor"],
     ]
   ) {
-    const result = await runCli(args, cwd);
+    const result = await runCliInProcess(args, cwd);
     if (result.code !== 0) throw new Error(`${args.join(" ")}: ${result.stderr}`);
   }
 }

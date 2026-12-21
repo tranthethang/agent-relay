@@ -11,7 +11,7 @@ import {
   scenarioPrompt,
 } from "../evals/model/fixtures.js";
 import { matchTrajectory, parseEvents } from "../evals/model/trajectory.js";
-import { runCli } from "./helper.js";
+import { runCliInProcess } from "./helper.js";
 
 const open: Fixture[] = [];
 afterEach(async () => {
@@ -81,7 +81,7 @@ test("approved-two-tasks reaches approved with two tasks and no implement event"
   const seen = await events(fixture);
   expect(seen.at(-1)).toEqual({ stage: "plan", action: "approved" });
   expect(seen.some((e) => e.stage === "implement")).toBe(false);
-  const list = await runCli(["list", fixture.runPath], fixture.repo);
+  const list = await runCliInProcess(["list", fixture.runPath], fixture.repo);
   expect(list.stdout, list.stderr).toContain("T2");
 });
 

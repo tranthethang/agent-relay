@@ -33,8 +33,11 @@ const SKILL_PARTS: Record<string, string[]> = {
   "atry-distill": ["core", "manifest", "notes"],
   "atry-lite": ["core", "review-headings", "notes"],
   "atry-drift": ["core", "notes"],
-  "atry-start": ["core", "notes"],
 };
+
+// A read-only skill edits no run file, so it gets no file-conventions bundle and no run-file preflight lines.
+const READ_ONLY_SKILLS = new Set(["atry-start"]);
+const RUN_FILES_PLACEHOLDER = "<run-files>";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 
@@ -162,6 +165,13 @@ function syncSkillBundles(
   let drift = false;
   for (const dir of dirs) {
     const name = basename(dir);
+    if (READ_ONLY_SKILLS.has(name)) {
+      if (removeReadOnlyBundle(join(dir, "references/file-conventions.md"), checkOnly)) {
+        drift = true;
+      }
+      if (removeSkillScripts(join(dir, "scripts"), checkOnly)) drift = true;
+      continue;
+    }
     const parts = SKILL_PARTS[name];
     if (parts === undefined) {
       process.stderr.write(`Error: no conventions manifest entry for skill '${name}'\n`);
@@ -173,6 +183,17 @@ function syncSkillBundles(
     if (removeSkillScripts(join(dir, "scripts"), checkOnly)) drift = true;
   }
   return drift;
+}
+
+function removeReadOnlyBundle(file: string, checkOnly: boolean): boolean {
+  if (!existsSync(file)) return false;
+  if (checkOnly) {
+    process.stderr.write(`Orphan: ${file} must not exist in a read-only skill\n`);
+    return true;
+  }
+  rmSync(file);
+  process.stdout.write(`removed ${file}\n`);
+  return false;
 }
 
 function removeSkillScripts(scriptsDir: string, checkOnly: boolean): boolean {
@@ -259,12 +280,27 @@ function reviewTemplateMatches(src: string, dest: string): boolean {
 }
 
 function syncPreflight(root: string, dirs: readonly string[], checkOnly: boolean): boolean {
-  const preflight = join(root, "specs/80-skills-integration/00-skill-bridge/preflight.md");
+  const bridge = join(root, "specs/80-skills-integration/00-skill-bridge");
+  const preflight = join(bridge, "preflight.md");
+  const runFiles = join(bridge, "preflight-run-files.md");
   if (!existsSync(preflight)) fail(`Error: ${preflight} not found`);
+  if (!existsSync(runFiles)) fail(`Error: ${runFiles} not found`);
   const range = `>=${readFloor(root)}`;
-  const body = trimBlankLines(readFileSync(preflight, "utf8")).replaceAll("<requires-atry>", range);
+  const shared = trimBlankLines(readFileSync(preflight, "utf8")).replaceAll(
+    "<requires-atry>",
+    range,
+  );
+  const lines = shared.split("\n");
+  const at = lines.indexOf(RUN_FILES_PLACEHOLDER);
+  if (at === -1) fail(`Error: ${preflight} has no ${RUN_FILES_PLACEHOLDER} line`);
+  const runFileLines = trimBlankLines(readFileSync(runFiles, "utf8")).replace(/\n$/, "").split(
+    "\n",
+  );
+  const readOnly = [...lines.slice(0, at), ...lines.slice(at + 1)].join("\n");
+  const full = [...lines.slice(0, at), ...runFileLines, ...lines.slice(at + 1)].join("\n");
   let drift = false;
   for (const dir of dirs) {
+    const body = READ_ONLY_SKILLS.has(basename(dir)) ? readOnly : full;
     if (!syncSkillBlock(join(dir, "SKILL.md"), "PREFLIGHT", body, checkOnly)) drift = true;
   }
   return drift;

@@ -25,7 +25,7 @@ The job installs dependencies first, because the version script imports `src/cor
 
 npm does not let a published version be replaced. The pre-publish smoke is the gate that keeps a broken build off the registry; the later `smoke` job checks only what the registry serves.
 
-A `smoke` job runs after `publish`. It installs `@tranthethang/agent-relay@<v>` into a temporary prefix, polling the registry with `--prefer-online` for up to ten minutes because it can lag minutes behind `publish`, and puts that prefix on `PATH`. It runs the same smoke action: `atry version`, `atry preflight --requires` with the floor from `skillMinimumVersion`, `atry skills install --tool claude-code --dir <tmp>/skills`, and `atry skills status --dir <tmp>/skills`. It fails when the version differs, preflight fails, status fails, or the bundle count is not nine. The CLI and the nine bundles are one version. When the smoke passes, the job creates the GitHub Release with generated notes. The release is complete only after that job passes; a green `publish` job alone is not a release.
+A `smoke` job runs after `publish`. It installs `@tranthethang/agent-relay@<v>` into a temporary prefix, polling the registry with `--prefer-online` for up to ten minutes because it can lag minutes behind `publish`, and puts that prefix on `PATH`. It runs the same smoke action: `atry version` and `atry preflight --requires` with the floor from `skillMinimumVersion`. It fails when the version differs or preflight fails. When the smoke passes, the job creates the GitHub Release with generated notes. The release is complete only after that job passes; a green `publish` job alone is not a release.
 
 ## Release evidence
 
@@ -34,13 +34,12 @@ Record these before you call a release done:
 - `npm test`, `npm run check`, `npm run sync:check`, and `npm run evals`.
 - The real CLI eval result from `evals/real.ts`.
 - `npm run coverage:report`.
-- `atry skills status` for the release bundle.
 - The post-publish smoke result.
 - A strict close for the release run, or a recorded reason for every waiver.
 
 The P1 and P2 runs closed with warnings. Those warnings are historical. Do not use them as release evidence, and do not treat the fake 9/9 result as proof of behavior.
 
-A release does not bump `requires-atry`. A skill change that needs a newer CLI bumps it. The shared value lives in `scripts/maint/next-version.ts` as `skillMinimumVersion`; the tests and `assertRequires` require `metadata.requires-atry` in front matter and refuse a skill whose `metadata.requires-atry` is missing or a different range (`atry skills status` keeps a fallback to top-level `requires-atry` for older installed bundles). The workflow refuses when `metadata.requires-atry` is higher than the new version.
+A release does not bump `requires-atry`. A skill change that needs a newer CLI bumps it. The shared value lives in `scripts/maint/next-version.ts` as `skillMinimumVersion`; the tests and `assertRequires` require `metadata.requires-atry` in front matter and refuse a skill whose `metadata.requires-atry` is missing or a different range. The workflow refuses when `metadata.requires-atry` is higher than the new version.
 
 ## Trusted publishing
 

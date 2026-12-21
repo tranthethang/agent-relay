@@ -6,7 +6,8 @@ This document illustrates the internal module structure of the `atry` CLI and ho
 
 ```mermaid
 graph TD
-    CLI[CLI Entrypoint: src/cli.ts] --> Router[Command Router: src/cli/commands.ts]
+    CLI[CLI Entrypoint: src/cli.ts] --> Main[CLI Runner: src/cli/main.ts]
+    Main --> Router[Command Router: src/cli/commands.ts]
     
     subgraph CLI Commands
         Router --> CmdLifecycle[Lifecycle Commands: run, stage, approve, close]

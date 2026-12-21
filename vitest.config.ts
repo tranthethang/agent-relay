@@ -1,10 +1,18 @@
+import { devNull } from "node:os";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
-    // CLI tests spawn `node dist/atry.js` many times per test.
+    // Most CLI tests run in process; subprocess tests and the 10 s run-lock timeout test need headroom.
     testTimeout: 20_000,
+    // Half the cores: fastest in benchmarks and fewer subprocess timeouts.
+    maxWorkers: "50%",
+    // Isolate tests from host system/global git config (for example, global gitignore rules).
+    env: {
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: devNull,
+    },
     coverage: {
       provider: "v8",
       autoAttachSubprocess: true,

@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { versionMeets } from "../src/core/preflight.js";
-import { runCli } from "./helper.js";
+import { runCliInProcess } from "./helper.js";
 import { skillMinimumVersion, skillNames, skillText } from "./skill-text.js";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -30,7 +30,7 @@ export function atryCommands(text: string): string[][] {
 export async function unknownCommands(text: string): Promise<string[]> {
   const unknown: string[] = [];
   for (const path of atryCommands(text)) {
-    const help = await runCli([...path, "--help"], repoRoot);
+    const help = await runCliInProcess([...path, "--help"], repoRoot);
     const output = `${help.stdout}${help.stderr}`;
     if (help.code !== 0 || !output.includes(`Usage: atry ${path.join(" ")}`)) {
       unknown.push(path.join(" "));
@@ -48,9 +48,9 @@ test("every atry command named by a skill exists", async () => {
 test("every skill names the file conventions and the dev-build rule", async () => {
   for (const name of skillNames) {
     const text = skillText(name);
-    expect(text, name).toContain(
-      "Read `references/file-conventions.md` before you edit a run file.",
-    );
+    const conventions = "Read `references/file-conventions.md` before you edit a run file.";
+    if (name === "atry-start") expect(text, name).not.toContain(conventions);
+    else expect(text, name).toContain(conventions);
     expect(text, name).toContain("A dev build needs `--allow-dev` or `ATRY_DEV=1`");
   }
   expect(await unknownCommands(skillNames.map((name) => skillText(name)).join("\n"))).toEqual([]);

@@ -1,16 +1,10 @@
-import { mkdir, realpath, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, expect, test, vi } from "vitest";
 import { findRelayDir, resolveRun, runIdFromName } from "../src/core/discover.js";
 import { RelayError } from "../src/core/error.js";
 import { modelLine } from "../src/core/model.js";
-import {
-  checkPolicy,
-  initPolicy,
-  parsePolicy,
-  readPolicy,
-  validateWorktreeDir,
-} from "../src/core/policy.js";
+import { checkPolicy, initPolicy, parsePolicy, readPolicy } from "../src/core/policy.js";
 import { gitCommit, withTempDir, withTempGitRepo } from "./helper.js";
 
 type Fault = (name: string, path: string) => unknown;
@@ -158,28 +152,6 @@ test("checkPolicy rethrows read errors other than ENOENT", async () => {
   });
 });
 
-test("validateWorktreeDir rethrows realpath errors other than ENOENT", async () => {
-  await withTempDir(async (root) => {
-    faults.fs = (name, path) =>
-      name === "realpath" && path !== root ? codeError("EACCES") : undefined;
-    await expect(validateWorktreeDir(root, "../outside")).rejects.toMatchObject({
-      code: "EACCES",
-    });
-  });
-});
-
-test("validateWorktreeDir stops at the filesystem root when nothing exists", async () => {
-  await withTempDir(async (tmp) => {
-    const root = await realpath(tmp);
-    faults.fs = (name, path) =>
-      name === "realpath" && path !== root ? codeError("ENOENT") : undefined;
-    await expect(validateWorktreeDir(root, "../outside")).resolves.toBeUndefined();
-    await expect(validateWorktreeDir(root, "inside")).rejects.toMatchObject({
-      code: "validation",
-    });
-  });
-});
-
 test("the fs and git mocks pass through by default", async () => {
   await withTempGitRepo(async (dir) => {
     await writeFile(join(dir, "x.txt"), "x\n");
@@ -199,11 +171,10 @@ test("initPolicy writes the template once and checkPolicy reads it back", async 
         schema: 1,
         requireReviews: ["self"],
         smallChange: 1,
-        worktree: { enabled: true, dir: "../wt" },
       }),
     );
     await expect(checkPolicy(dir)).resolves.toMatchObject({
-      policy: { worktree: { enabled: true, dir: "../wt" } },
+      policy: { requireReviews: ["self"], smallChange: 1 },
     });
   });
 });

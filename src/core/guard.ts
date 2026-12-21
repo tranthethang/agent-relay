@@ -1,12 +1,12 @@
-import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { rebuildRun } from "./cache.js";
+import { realpath } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { type RebuildResult, rebuildRun } from "./cache.js";
 import { exitCodes } from "./error.js";
-import { readJson } from "./files.js";
+import { isEnoent, readJson } from "./files.js";
 import { gitRoot } from "./git.js";
 import { normalizePath, pathsOverlap } from "./overlap.js";
 import { type PlanIndex, planIndexSchema } from "./tasks.js";
 import { schemaVersion } from "./vocab.js";
-import { gitCwd } from "./worktree.js";
 
 const runRoot = ".agent-relay";
 
@@ -26,14 +26,15 @@ export async function guardPath(
   runDir: string,
   inputPath: string,
   session?: string,
+  preloaded?: { root?: string; loaded?: RebuildResult },
 ): Promise<GuardResult> {
-  const root = await gitRoot(await gitCwd(runDir));
-  const relativePath = repoRelative(root, inputPath);
+  const root = preloaded?.root ?? await gitRoot(runDir);
+  const relativePath = await repoRelative(root, inputPath);
   if (relativePath === null) return { schema: schemaVersion, allowed: false, task: null };
   if (relativePath === runRoot || relativePath.startsWith(`${runRoot}/`)) {
     return { schema: schemaVersion, allowed: true, task: null };
   }
-  const loaded = await rebuildRun(runDir);
+  const loaded = preloaded?.loaded ?? await rebuildRun(runDir);
   const index = planIndexSchema.parse(await readJson(join(runDir, "10-plan", "index.json")));
   const task = coveringTask(index, loaded.run.state.tasks, relativePath, session);
   if (task === null) return { schema: schemaVersion, allowed: false, task: null };
@@ -44,11 +45,30 @@ export function guardExit(result: GuardResult): number {
   return result.allowed ? exitCodes.ok : exitCodes.gate;
 }
 
-function repoRelative(root: string, inputPath: string): string | null {
+// Real path of the nearest existing ancestor, with the missing tail joined back.
+// ENOTDIR (a path through a regular file, such as README.md/x) walks up like ENOENT.
+export async function realExisting(path: string): Promise<string> {
+  try {
+    return await realpath(path);
+  } catch (error) {
+    if (!isEnoent(error) && !isEnotdir(error)) throw error;
+    const parent = dirname(path);
+    if (parent === path) return path;
+    return join(await realExisting(parent), basename(path));
+  }
+}
+
+function isEnotdir(error: unknown): boolean {
+  return error instanceof Error && "code" in error && error.code === "ENOTDIR";
+}
+
+async function repoRelative(root: string, inputPath: string): Promise<string | null> {
   const slashed = inputPath.replaceAll("\\", "/");
   const absolute = resolve(slashed);
-  const rel = relative(root, absolute);
-  if (rel.length === 0 || rel.startsWith("..") || isAbsolute(rel)) return null;
+  const rel = relative(await realpath(root), await realExisting(absolute));
+  if (rel.length === 0 || rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
+    return null;
+  }
   try {
     return normalizePath(rel.split(sep).join("/"));
   } catch {

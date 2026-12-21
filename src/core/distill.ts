@@ -307,17 +307,9 @@ async function runHeader(runDir: string): Promise<z.infer<typeof distillRunSchem
   };
 }
 
-// A worktree run reads HEAD in its worktree. When that directory is gone, the branch in the repo
-// root still names the last commit. A run without a worktree reads HEAD in the repo root.
-async function runHead(runJson: RunJson, repoRoot: string): Promise<string | null> {
-  const worktree = runJson.worktree;
+async function runHead(_runJson: RunJson, repoRoot: string): Promise<string | null> {
   try {
-    return await gitHead(worktree?.path ?? repoRoot);
-  } catch {
-    if (worktree === undefined) return null;
-  }
-  try {
-    return await gitHead(repoRoot, worktree.branch);
+    return await gitHead(repoRoot);
   } catch {
     return null;
   }

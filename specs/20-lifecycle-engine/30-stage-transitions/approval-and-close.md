@@ -59,21 +59,15 @@
    - In strict mode (`strict.reviewIntegrity: true`, or when `--via` is absent), close fails with field `review.unverified` and exit 4 unless reviews are waived.
    - In a soft close (`strict.reviewIntegrity: false` with `--via`), `--ack-warnings` accepts the open `unverified` assumptions.
 
-7. **Preview**:
+7. **Review Test Results**:
+   - When the latest completed review records a `tests` object with `exit !== 0`, `close --preview` reports `failed tests`.
+   - When the latest completed review records a `tests` object whose `tests.tree` differs from the event's `tree`, `close --preview` reports `stale test tree`.
+   - In strict mode (`strict.reviewIntegrity: true`, or when `--via` is absent), close fails with field `review.tests` and exit 4 unless reviews are waived.
+   - In a soft close (`strict.reviewIntegrity: false` with `--via`), `--ack-warnings` accepts failed tests and stale test trees and records them in the `closed` event.
+
+8. **Preview**:
    - `atry close <run> --preview` prints the close readiness status and diagnostic reasons without closing the run.
    - The preview adds `decision` (`{ question: string, onYes: string | null, onYesArg: string | null, onNo: null }`) and prints `question:` and `on yes:` lines after the current lines.
    - `onYes` is `atry close <run> --via confirm`. It adds `--ack-warnings` when the preview recommends `n` and `strict.reviewIntegrity` is `false`. It adds `--ack-open` when the preview lists `open items`. `onYesArg` is the same command with `--via arg`.
    - `onYes` and `onYesArg` are `null`, and `question` says why, when `strict.reviewIntegrity` is `true` and the preview recommends `n`, and when a cross-review delta has no later self-review.
    - `--ack-fixes` and `--waive-review` never appear in `onYes`.
-
-8. **Worktree Removal**:
-   - When a run has a worktree record, `close` checks if the run branch is merged and the working tree is clean.
-   - If removal fails or unmerged changes remain, `close` reports `worktree: kept (<reason>)` while preserving run closure.
-   - Successful removal appends a `cleaned` run event.
-
-## Worktree Cleanup (`atry worktree cleanup`)
-
-- `atry worktree cleanup <run>` retries removal of a merged worktree for a closed run.
-- It validates the registered worktree and branch, verifies that the branch is merged into base, and checks that the working tree is clean.
-- It returns repeatable results when the worktree is already absent, reconciling any missing `cleaned` event.
-- It refuses active or abandoned runs to prevent accidental loss of uncommitted work.

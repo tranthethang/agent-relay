@@ -1,14 +1,14 @@
 import { mkdir, readFile, realpath } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { rebuildRun } from "./cache.js";
 import { findRelayDir, listRunNames } from "./discover.js";
 import { RelayError } from "./error.js";
-import { atomicWrite, isEnoent } from "./files.js";
+import { atomicWrite, isEnoent, readJson } from "./files.js";
 import { gitRoot } from "./git.js";
-import { guardPath } from "./guard.js";
+import { guardPath, realExisting } from "./guard.js";
 import { readPolicy } from "./policy.js";
+import { runJsonSchema } from "./run.js";
 import { schemaVersion } from "./vocab.js";
-import { gitCwd, runGitCwd } from "./worktree.js";
 
 export const hookCommand = "atry hook check";
 export const hookMatcher = "Edit|MultiEdit|Write|NotebookEdit";
@@ -65,15 +65,18 @@ export async function hookCheck(inputText: string): Promise<HookDecision | null>
     if (error instanceof RelayError && error.code === "not_found") return null;
     throw error;
   }
+  const runNames = await listRunNames(relayDir);
+  if (runNames.length === 0) return null;
+  const root = await gitRoot(relayDir);
+  if (!(await underRoot(root, input.path))) return null;
   const outside: { name: string; strict: boolean }[] = [];
-  for (const name of await listRunNames(relayDir)) {
+  for (const name of runNames) {
     const runDir = join(relayDir, name);
+    if (await isCachedNonImplementing(runDir)) continue;
     const loaded = await rebuildRun(runDir);
     if (loaded.run.state.lifecycle !== "implementing") continue;
-    const root = await gitRoot(await gitCwd(runDir));
-    if (!(await underRoot(root, input.path))) continue;
-    if ((await guardPath(runDir, input.path)).allowed) return null;
-    const policy = await readPolicy(await runGitCwd(runDir, loaded.run), loaded.run.base);
+    if ((await guardPath(runDir, input.path, undefined, { root, loaded })).allowed) return null;
+    const policy = await readPolicy(runDir, loaded.run.base);
     outside.push({ name, strict: policy.strict.scope });
   }
   if (outside.length === 0) return null;
@@ -88,21 +91,21 @@ export async function hookCheck(inputText: string): Promise<HookDecision | null>
   };
 }
 
+async function isCachedNonImplementing(runDir: string): Promise<boolean> {
+  try {
+    const parsed = runJsonSchema.safeParse(await readJson(join(runDir, "run.json")));
+    return parsed.success && parsed.data.state.lifecycle !== "implementing";
+  } catch (error) {
+    if (isEnoent(error) || error instanceof RelayError) return false;
+    throw error;
+  }
+}
+
 // A path outside the root, or the root itself, is not under it.
 // A name such as `..cache` is under the root, so only `..` and `..<sep>` mean outside.
 async function underRoot(root: string, path: string): Promise<boolean> {
   const rel = relative(await realpath(root), await realExisting(path));
   return rel.length > 0 && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
-}
-
-// Real path of the nearest existing ancestor, with the missing tail joined back.
-async function realExisting(path: string): Promise<string> {
-  try {
-    return await realpath(path);
-  } catch (error) {
-    if (!isEnoent(error)) throw error;
-    return join(await realExisting(dirname(path)), basename(path));
-  }
 }
 
 function parseHookInput(text: string): { cwd: string; path?: string } {

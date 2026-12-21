@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test } from "vitest";
 import { RelayError } from "../src/core/error.js";
 import { normalizePath, overlappingTask, pathsOverlap } from "../src/core/overlap.js";
-import { gitCommit, runCli, withTempGitRepo } from "./helper.js";
+import { gitCommit, runCliInProcess, withTempGitRepo } from "./helper.js";
 import { createRun, startImplement, writeTasks } from "./plan-helper.js";
 
 test("normalizePath compares equal paths and directory prefixes", () => {
@@ -37,16 +37,16 @@ test("claim refuses a file overlap with another session and exits 5", async () =
       { title: "Core dir", files: ["src/core"] },
       { title: "Cli", files: ["src/cli/plan.ts"] },
     ]);
-    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
     await startImplement(dir, run);
-    expect((await runCli(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
-    const overlap = await runCli(["claim", run, "T2", "--session", "bob"], dir);
+    expect((await runCliInProcess(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
+    const overlap = await runCliInProcess(["claim", run, "T2", "--session", "bob"], dir);
     expect(overlap.code).toBe(5);
     expect(overlap.stderr).toContain("T2.files: overlaps T1");
     await expect(access(join(run, "locks", "T2.lock"))).rejects.toMatchObject({ code: "ENOENT" });
-    const same = await runCli(["claim", run, "T2", "--session", "alice"], dir);
+    const same = await runCliInProcess(["claim", run, "T2", "--session", "alice"], dir);
     expect(same.code).toBe(0);
-    expect((await runCli(["claim", run, "T3", "--session", "bob"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["claim", run, "T3", "--session", "bob"], dir)).code).toBe(0);
   });
 });
 
@@ -58,12 +58,12 @@ test("claim treats an unreadable lock of an overlapping task as held", async () 
       { title: "Core file", files: ["src/core/claim.ts"] },
       { title: "Core dir", files: ["src/core"] },
     ]);
-    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
     await startImplement(dir, run);
     // acquireLock opens with wx before it writes the body, so a reader can see an empty file.
     await mkdir(join(run, "locks"), { recursive: true });
     await writeFile(join(run, "locks", "T1.lock"), "");
-    const overlap = await runCli(["claim", run, "T2", "--session", "bob"], dir);
+    const overlap = await runCliInProcess(["claim", run, "T2", "--session", "bob"], dir);
     expect(overlap.code).toBe(5);
     expect(overlap.stderr).toContain("T2.files: overlaps T1");
     await expect(access(join(run, "locks", "T2.lock"))).rejects.toMatchObject({ code: "ENOENT" });

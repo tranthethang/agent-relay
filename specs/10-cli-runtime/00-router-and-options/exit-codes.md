@@ -23,8 +23,6 @@
 | `2`  | `atry stats --since <date>`                        | The date is not a valid ISO date.                                             |
 | `4`  | `atry plan done`, `atry plan amend`                | The plan has zero tasks.                                                      |
 | `4`  | `atry approve`, `atry stage start <run> implement` | The index is missing, the plan has zero tasks, or Detail/Acceptance is empty. |
-| `4`  | `atry task done`                                   | The task worktree has uncommitted changes.                                    |
-| `4`  | `atry integrate`                                   | The task worktree is dirty, or the merge conflicts.                           |
 
 `atry skills status` and `atry distill verify` report a failed check by setting
 `process.exitCode` to 1 after the command writes its result. They do not throw.

@@ -26,20 +26,17 @@ test("implement asks before approve and uses task verbs", () => {
   expect(assertNoShellSnippet(text)).toBeUndefined();
 });
 
-test("implement edits and commits in the claim worktree", () => {
+test("implement works in the active tree without managed worktrees", () => {
   expect(text).toContain("Read `references/file-conventions.md` before you edit a run file.");
-  expect(text).toContain("Edit them in the claim result's");
-  expect(text).toContain("`worktree.path` when it has one.");
-  expect(text).toContain("Use `run.worktree.path` only when no task");
   expect(text).toContain("Commit there before `atry task done`.");
-  expect(text).toContain("A refused run names");
-  expect(text).toContain("`atry task start` does not create a task worktree.");
-  expect(text).toContain("A task worktree must be committed before `atry task done`.");
+  expect(text).not.toContain("run.worktree");
+  expect(text).not.toContain("worktree.path");
+  expect(text).not.toContain("atry integrate");
 });
 
 test("implement lists its kinds and runs the synced loop", () => {
   expect(text).toContain(
-    "This skill handles `approve`, `stage-start`, `task-start`, `integrate`, and `stage-done`.",
+    "This skill handles `approve`, `stage-start`, `task-start`, and `stage-done`.",
   );
   expect(text).toContain("For `task-start`, follow One task.");
   expect(text).toContain("<!-- BEGIN LOOP -->");
@@ -57,8 +54,7 @@ function loopSection(skill: string): number {
 }
 
 test("implement rules that are not obvious carry a Why line", () => {
-  expect(text).toMatch(/worktree exists\.\n {3}Why: An edit outside `files`/);
-  expect(text).toMatch(/Commit there before `atry task done`\.\n {3,4}Why: /);
+  expect(text).toMatch(/listed for that task\.\n {3}Why: An edit outside `files`/);
   expect(text).toMatch(/Skip that task and record the reason\.\nWhy: /);
   expect(text).toMatch(/Do not hand-edit `events\.jsonl` or `run\.json`\.\nWhy: /);
 });

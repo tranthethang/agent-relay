@@ -2,7 +2,7 @@ import { access, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { readOwner } from "../src/core/lock.js";
-import { ageLock, gitCommit, runCli, withTempGitRepo } from "./helper.js";
+import { ageLock, gitCommit, runCli, runCliInProcess, withTempGitRepo } from "./helper.js";
 import { createRun, startImplement, writeTasks } from "./plan-helper.js";
 
 async function staleLock(run: string, task: string, session: string): Promise<void> {
@@ -26,13 +26,13 @@ test("steal keeps an existing guard and removes its own", async () => {
     await gitCommit(dir);
     const run = await createRun(dir, "steal-guard");
     await writeTasks(run, [{ title: "First", files: ["src/core/claim.ts"] }]);
-    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
     await startImplement(dir, run);
-    expect((await runCli(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
     const guard = join(run, "locks", "T1.steal");
     await writeFile(guard, "keep\n");
     const steal = ["steal", run, "T1", "--session", "bob", "--ttl", "15", "--reason", "gone"];
-    const refused = await runCli(steal, dir);
+    const refused = await runCliInProcess(steal, dir);
     expect(refused.code).toBe(5);
     expect(refused.stderr).toContain("locks/T1.steal");
     expect(await readFile(guard, "utf8")).toBe("keep\n");
@@ -40,7 +40,7 @@ test("steal keeps an existing guard and removes its own", async () => {
 
     await rm(guard);
     await ageLock(run, "T1", 16);
-    const stolen = await runCli(steal, dir);
+    const stolen = await runCliInProcess(steal, dir);
     expect(stolen.code, stolen.stderr).toBe(0);
     await expect(access(guard)).rejects.toMatchObject({ code: "ENOENT" });
     expect((await readOwner(run, "T1")).session).toBe("bob");
@@ -55,11 +55,11 @@ test("steal refuses an overlap and removes the guard", async () => {
       { title: "Held", files: ["src/core"] },
       { title: "Taken", files: ["src/core/claim.ts"] },
     ]);
-    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
     await startImplement(dir, run);
-    expect((await runCli(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["claim", run, "T1", "--session", "alice"], dir)).code).toBe(0);
     await staleLock(run, "T2", "carol");
-    const refused = await runCli([
+    const refused = await runCliInProcess([
       "steal",
       run,
       "T2",
@@ -82,7 +82,7 @@ test("two concurrent steals and one wins", async () => {
     await gitCommit(dir);
     const run = await createRun(dir, "steal-race");
     await writeTasks(run, [{ title: "Only", files: ["src/core/claim.ts"] }]);
-    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
     await startImplement(dir, run);
     await staleLock(run, "T1", "alice");
     const results = await Promise.all(

@@ -1,9 +1,6 @@
-import { join } from "node:path";
 import { RelayError } from "./error.js";
-import { type EventLine } from "./event.js";
-import { readJson } from "./files.js";
 import { appendEvent, withRunLock } from "./mutate.js";
-import { parseReviewJson, reviewPlaces } from "./review.js";
+import { latestCompletedReview, readReviewAt } from "./review.js";
 import { schemaVersion } from "./vocab.js";
 
 export type DecideResult = {
@@ -36,21 +33,14 @@ export async function decideQuestion(input: {
     if (completed?.ref === undefined || completed.stage === undefined) {
       throw new RelayError("not_found", "completed review not found", "review");
     }
-    const location = reviewPlaces[completed.stage === "self-review" ? "self" : "cross"];
-    if (!new RegExp(String.raw`^${location.dir}/\d+\.json$`).test(completed.ref)) {
-      throw new RelayError("validation", "invalid review ref", completed.ref);
-    }
-    let reviewValue: unknown;
-    try {
-      reviewValue = await readJson(join(input.runDir, completed.ref));
-    } catch {
-      throw new RelayError("validation", "could not read completed review", completed.ref);
-    }
     let review;
     try {
-      review = parseReviewJson(reviewValue);
-    } catch {
-      throw new RelayError("validation", "invalid completed review", completed.ref);
+      review = await readReviewAt(input.runDir, completed.stage, completed.ref);
+    } catch (error) {
+      if (error instanceof RelayError && error.fieldPath.startsWith(`${completed.ref}:`)) {
+        throw new RelayError("validation", "invalid completed review", completed.ref);
+      }
+      throw error;
     }
     const item = review.open[index];
     if (item === undefined) {
@@ -83,15 +73,4 @@ export async function decideQuestion(input: {
       action: "decided",
     };
   });
-}
-
-function latestCompletedReview(events: readonly EventLine[]): EventLine | undefined {
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index];
-    if (
-      event?.action === "completed"
-      && (event.stage === "self-review" || event.stage === "cross-review")
-    ) return event;
-  }
-  return undefined;
 }

@@ -2,10 +2,10 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { type EventLine } from "../src/core/event.js";
-import { explainNext, formatAge, nextActions, nextStep } from "../src/core/next.js";
+import { explainNextWithChoices, formatAge, nextActions, nextStep } from "../src/core/next.js";
 import { reduceEvents } from "../src/core/reduce.js";
 import { type PlanIndex } from "../src/core/tasks.js";
-import { gitCommit, reachReview, runCli, withTempDir, withTempGitRepo } from "./helper.js";
+import { gitCommit, reachReview, runCliInProcess, withTempDir, withTempGitRepo } from "./helper.js";
 import { plannedState, runCache, seedRelay, seedRun } from "./seed.js";
 
 const start = Date.parse("2026-10-17T00:00:00.000Z");
@@ -22,15 +22,15 @@ test("formatAge uses minutes, hours, then days", () => {
 });
 
 test("explainNext marks approve, close, and decide as human steps", () => {
-  expect(explainNext("atry approve 1792208725")).toMatchObject({
+  expect(explainNextWithChoices("atry approve 1792208725")).toMatchObject({
     needsHuman: true,
     read: ["10-plan/overview.md", "10-plan/index.json"],
     reason: "The plan is waiting for approval.",
   });
-  expect(explainNext("atry close 1792208725").needsHuman).toBe(true);
-  expect(explainNext("atry review decide 1792208725").needsHuman).toBe(true);
-  expect(explainNext("atry stage start 1792208725 implement").needsHuman).toBe(false);
-  expect(explainNext("none")).toMatchObject({
+  expect(explainNextWithChoices("atry close 1792208725").needsHuman).toBe(true);
+  expect(explainNextWithChoices("atry review decide 1792208725").needsHuman).toBe(true);
+  expect(explainNextWithChoices("atry stage start 1792208725 implement").needsHuman).toBe(false);
+  expect(explainNextWithChoices("none")).toMatchObject({
     needsHuman: false,
     read: [],
     reason: "The run is closed or abandoned.",
@@ -39,10 +39,10 @@ test("explainNext marks approve, close, and decide as human steps", () => {
 
 test("each action carries a kind, args, and its requirement flags", () => {
   const id = "1792208725";
-  const approve = explainNext(`atry approve ${id}`).actions[0];
+  const approve = explainNextWithChoices(`atry approve ${id}`).actions[0];
   expect(approve).toMatchObject({ kind: "approve", args: { run: id } });
 
-  const task = explainNext(`atry task start ${id} T2`).actions[0];
+  const task = explainNextWithChoices(`atry task start ${id} T2`).actions[0];
   expect(task).toMatchObject({
     kind: "task-start",
     args: { run: id, task: "T2" },
@@ -50,7 +50,7 @@ test("each action carries a kind, args, and its requirement flags", () => {
   expect(task?.requiresSession).toBeUndefined();
   expect(task?.read).toEqual(["10-plan/overview.md", "10-plan/T2.md"]);
 
-  const cross = explainNext(`atry review new ${id} cross`).actions[0];
+  const cross = explainNextWithChoices(`atry review new ${id} cross`).actions[0];
   expect(cross).toMatchObject({
     kind: "review-new",
     args: { run: id, review: "cross" },
@@ -59,32 +59,32 @@ test("each action carries a kind, args, and its requirement flags", () => {
   expect(cross?.read).toEqual(["10-plan/overview.md", "20-implement/"]);
   expect(cross?.read).not.toContain("30-self-review/");
 
-  const crossDone = explainNext(`atry review done ${id} cross`).actions[0];
+  const crossDone = explainNextWithChoices(`atry review done ${id} cross`).actions[0];
   expect(crossDone).toMatchObject({ kind: "review-done", args: { run: id, review: "cross" } });
   expect(crossDone?.read).toEqual(["10-plan/overview.md", "20-implement/"]);
   expect(crossDone?.read).not.toContain("30-self-review/");
 
-  const selfDone = explainNext(`atry review done ${id} self`).actions[0];
+  const selfDone = explainNextWithChoices(`atry review done ${id} self`).actions[0];
   expect(selfDone).toMatchObject({ kind: "review-done", args: { run: id, review: "self" } });
   expect(selfDone?.requiresModel).toBeUndefined();
 
-  const stageStart = explainNext(`atry stage start ${id} implement`).actions[0];
+  const stageStart = explainNextWithChoices(`atry stage start ${id} implement`).actions[0];
   expect(stageStart).toMatchObject({
     kind: "stage-start",
     args: { run: id, stage: "implement" },
   });
   expect(stageStart?.read).toEqual(["10-plan/overview.md", "10-plan/index.json"]);
 
-  const close = explainNext(`atry close ${id} --preview`).actions[0];
+  const close = explainNextWithChoices(`atry close ${id} --preview`).actions[0];
   expect(close).toMatchObject({ kind: "close", args: { run: id } });
   expect(close?.read).toContain("30-self-review/");
 
-  const decide = explainNext(`atry review decide ${id} Q1 a`).actions[0];
+  const decide = explainNextWithChoices(`atry review decide ${id} Q1 a`).actions[0];
   expect(decide?.kind).toBe("decide");
   expect(decide?.needsHuman).toBe(true);
   expect(decide?.read).toEqual(["30-self-review/", "40-cross-review/"]);
 
-  const list = explainNext(`atry list ${id}`).actions[0];
+  const list = explainNextWithChoices(`atry list ${id}`).actions[0];
   expect(list).toMatchObject({ kind: "none", args: { run: id } });
   expect(list?.read).toEqual(["10-plan/index.json"]);
 });
@@ -118,7 +118,7 @@ test("nextStep walks the plan state before approve", () => {
     tasks: [{ id: "T1", title: "One", deps: [], files: [], path: "10-plan/T1.md" }],
   };
   expect(
-    nextStep(id, planned, [], undefined, null, [], {
+    nextStep(id, planned, [], undefined, null, {
       overview: false,
       tasksInput: false,
       index: null,
@@ -126,7 +126,7 @@ test("nextStep walks the plan state before approve", () => {
     }),
   ).toBe(`atry plan new ${id}`);
   expect(
-    nextStep(id, planned, [], undefined, null, [], {
+    nextStep(id, planned, [], undefined, null, {
       overview: true,
       tasksInput: true,
       index: null,
@@ -134,7 +134,7 @@ test("nextStep walks the plan state before approve", () => {
     }),
   ).toBe(`atry plan done ${id}`);
   expect(
-    nextStep(id, planned, [], undefined, null, [], {
+    nextStep(id, planned, [], undefined, null, {
       overview: true,
       tasksInput: true,
       index,
@@ -142,7 +142,7 @@ test("nextStep walks the plan state before approve", () => {
     }),
   ).toBe(`atry approve ${id} --preview`);
   expect(
-    nextStep(id, planned, [], undefined, null, [], {
+    nextStep(id, planned, [], undefined, null, {
       overview: true,
       tasksInput: true,
       index,
@@ -150,19 +150,19 @@ test("nextStep walks the plan state before approve", () => {
     }),
   ).toBe(`atry approve ${id}`);
   expect(nextStep(id, planned, [])).toBe(`atry approve ${id}`);
-  expect(explainNext(`atry approve ${id} --preview`).actions[0]).toMatchObject({
+  expect(explainNextWithChoices(`atry approve ${id} --preview`).actions[0]).toMatchObject({
     kind: "approve",
     reason: "The plan is incomplete.",
   });
-  expect(explainNext(`atry close ${id} --preview`).actions[0]).toMatchObject({
+  expect(explainNextWithChoices(`atry close ${id} --preview`).actions[0]).toMatchObject({
     kind: "close",
     reason: "The run is ready for a developer close decision.",
   });
-  expect(explainNext(`atry plan done ${id}`).actions[0]).toMatchObject({
+  expect(explainNextWithChoices(`atry plan done ${id}`).actions[0]).toMatchObject({
     kind: "plan-done",
     read: ["10-plan/", "10-plan/tasks.input.json"],
   });
-  expect(explainNext(`atry plan new ${id}`).actions[0]).toMatchObject({
+  expect(explainNextWithChoices(`atry plan new ${id}`).actions[0]).toMatchObject({
     kind: "plan-new",
     read: ["10-plan/"],
   });
@@ -260,7 +260,7 @@ test("nextActions lists eligible tasks and review or close choices", () => {
 test("next walks the plan states before approve", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli([
+    const created = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -272,10 +272,10 @@ test("next walks the plan states before approve", async () => {
     expect(created.code, created.stderr).toBe(0);
     const run = JSON.parse(created.stdout) as { path: string; id: string };
 
-    const empty = await runCli(["next", run.id, "--json"], dir);
+    const empty = await runCliInProcess(["next", run.id, "--json"], dir);
     expect(JSON.parse(empty.stdout)).toMatchObject({ command: `atry plan new ${run.id}` });
 
-    await runCli(["plan", "new", run.path], dir);
+    await runCliInProcess(["plan", "new", run.path], dir);
     await writeFile(
       join(run.path, "10-plan", "overview.md"),
       "# Overview\n\n## Goal\n\nShip the plan.\n",
@@ -284,11 +284,11 @@ test("next walks the plan states before approve", async () => {
       join(run.path, "10-plan", "tasks.input.json"),
       `${JSON.stringify({ schema: 1, tasks: [{ title: "One", deps: [], files: [] }] })}\n`,
     );
-    const noIndex = await runCli(["next", run.id, "--json"], dir);
+    const noIndex = await runCliInProcess(["next", run.id, "--json"], dir);
     expect(JSON.parse(noIndex.stdout)).toMatchObject({ command: `atry plan done ${run.id}` });
 
-    await runCli(["plan", "done", run.path], dir);
-    const thin = await runCli(["next", run.id, "--json"], dir);
+    await runCliInProcess(["plan", "done", run.path], dir);
+    const thin = await runCliInProcess(["next", run.id, "--json"], dir);
     expect(JSON.parse(thin.stdout)).toMatchObject({
       command: `atry approve ${run.id} --preview`,
       reason: "The plan is incomplete.",
@@ -298,7 +298,7 @@ test("next walks the plan states before approve", async () => {
       join(run.path, "10-plan", "T1.md"),
       "# T1: One\n\n## Detail\n\nDo it.\n\n## Acceptance\n\n- It works.\n",
     );
-    const ready = await runCli(["next", run.id, "--json"], dir);
+    const ready = await runCliInProcess(["next", run.id, "--json"], dir);
     expect(JSON.parse(ready.stdout)).toMatchObject({
       command: `atry approve ${run.id} --preview`,
       reason: "The plan is waiting for approval.",
@@ -380,7 +380,7 @@ test("atry next covers each lifecycle", async () => {
       };
       await seedRun(relay, name, cache, item.events);
       const command = item.command.replaceAll("1792208725", id);
-      const result = await runCli(["next", "--json", name], root);
+      const result = await runCliInProcess(["next", "--json", name], root);
       expect(result.code, `${item.lifecycle} ${result.stderr}`).toBe(0);
       const body = JSON.parse(result.stdout) as {
         actions: { kind: string; read: string[] }[];
@@ -396,7 +396,7 @@ test("atry next covers each lifecycle", async () => {
         else expect(action.read.length).toBeGreaterThan(0);
       }
       if (command === "none") expect(body.actions).toEqual([]);
-      const text = await runCli(["next", name], root);
+      const text = await runCliInProcess(["next", name], root);
       expect(text.stdout).toContain(`recommendation: ${command}`);
       expect(text.stdout).toContain("state:");
       expect(text.stdout).toContain("actions:");
@@ -404,57 +404,26 @@ test("atry next covers each lifecycle", async () => {
   });
 });
 
-test("next recommends integrate for a done task that still has a worktree", () => {
-  const events = [
-    ev("run", "created"),
-    ev("plan", "approved"),
-    ev("implement", "started"),
-    { ...ev("implement", "task-done"), task: "T1" },
-    { ...ev("implement", "task-started"), task: "T2" },
-  ];
-  const state = reduceEvents(events);
-  const index = {
-    schema: 1,
-    tasks: [
-      { id: "T1", title: "First", deps: [], files: ["a.ts"], path: "10-plan/T1.md" },
-      { id: "T2", title: "Second", deps: ["T1"], files: ["b.ts"], path: "10-plan/T2.md" },
-    ],
-  } satisfies PlanIndex;
-  const command = "atry integrate 1792208725 T1";
-  expect(nextStep("1792208725", state, events, undefined, index, ["T1", "T2"])).toBe(command);
-  expect(nextActions("1792208725", state, events, command, undefined, index, ["T1", "T2"])).toEqual(
-    [
-      command,
-    ],
-  );
-  expect(explainNext(command).actions[0]).toMatchObject({
-    kind: "integrate",
-    args: { run: "1792208725", task: "T1" },
-    read: ["10-plan/overview.md", "10-plan/T1.md"],
-    reason: "A done task still has a worktree.",
-  });
-});
-
 test("next commands run after only <tool> and <model> are replaced", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "placeholders", "--title", "Placeholders", "--json"],
       dir,
     );
     const run = JSON.parse(created.stdout) as { path: string; id: string };
     await reachReview(run.path, dir);
-    const next = JSON.parse((await runCli(["next", run.id, "--json"], dir)).stdout) as {
+    const next = JSON.parse((await runCliInProcess(["next", run.id, "--json"], dir)).stdout) as {
       actions: { kind: string; command: string; requiresModel?: true }[];
     };
     const action = next.actions[0];
     expect(action?.kind).toBe("review-new");
     expect(action?.command).toBe(`atry review new ${run.id} self --tool <tool>`);
     const filled = (action?.command ?? "").replace("<tool>", "cursor").replace("<model>", "m");
-    const result = await runCli(filled.split(" ").slice(1), dir);
+    const result = await runCliInProcess(filled.split(" ").slice(1), dir);
     expect(result.code, result.stderr).toBe(0);
 
-    const cross = explainNext(`atry review new ${run.id} cross`).actions[0];
+    const cross = explainNextWithChoices(`atry review new ${run.id} cross`).actions[0];
     expect(cross).toMatchObject({
       kind: "review-new",
       requiresModel: true,

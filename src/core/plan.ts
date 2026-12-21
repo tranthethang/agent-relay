@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile } from "node:fs/promises";
+import { mkdir, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import {
   assertClaimOwner,
@@ -13,8 +13,8 @@ import {
 } from "./claim.js";
 import { RelayError } from "./error.js";
 import { type EventLine } from "./event.js";
-import { atomicWrite, isEnoent, readJson } from "./files.js";
-import { changedPaths, treeStatus, workTree } from "./git.js";
+import { atomicWrite, isEnoent, readJson, readText } from "./files.js";
+import { changedPaths, workTree } from "./git.js";
 import { appendEvent, openRun, withRunLock } from "./mutate.js";
 import { normalizePath } from "./overlap.js";
 import { readPolicy } from "./policy.js";
@@ -22,7 +22,6 @@ import { type RunState } from "./reduce.js";
 import { outsidePaths } from "./scope.js";
 import { type PlanIndex, planIndexSchema, type TasksInput, tasksInputSchema } from "./tasks.js";
 import { schemaVersion, taskIdSchema } from "./vocab.js";
-import { runGitCwd, taskWorktreeBase } from "./worktree.js";
 
 const maxPlanTasks = 8;
 
@@ -182,7 +181,7 @@ export async function planFilesState(runDir: string): Promise<PlanFilesState> {
 
 async function readTextOrEmpty(path: string): Promise<string> {
   try {
-    return await readFile(path, "utf8");
+    return await readText(path);
   } catch (error) {
     if (isEnoent(error)) return "";
     throw error;
@@ -258,8 +257,7 @@ export async function planDone(runDir: string): Promise<PlanDoneResult> {
       throw new RelayError("gate", "plan done refused: plan has no tasks", "tasks");
     }
     assertPlanFiles(input.tasks);
-    const cwd = await runGitCwd(runDir, loaded.run);
-    const policy = await readPolicy(cwd, loaded.run.base);
+    const policy = await readPolicy(runDir, loaded.run.base);
     const index = indexFromTasks(input.tasks, undefined, policy.strict.plan);
     await writePlanFiles(runDir, index);
     await appendEvent(loaded, runDir, { stage: "plan", action: "completed" });
@@ -311,8 +309,7 @@ export async function planAmend(runDir: string): Promise<PlanDoneResult> {
       throw new RelayError("gate", "plan amend refused: plan has no tasks", "tasks");
     }
     assertPlanFiles(input.tasks);
-    const cwd = await runGitCwd(runDir, loaded.run);
-    const policy = await readPolicy(cwd, loaded.run.base);
+    const policy = await readPolicy(runDir, loaded.run.base);
     const matched = matchExistingIds(current, input);
     assertAmendAllowed(loaded.run.state, current, input, matched);
     let next = maxTaskNumber([
@@ -355,7 +352,7 @@ export async function taskStart(runDir: string, task: string): Promise<TaskMoveR
       }
     }
     const implement = await ensureImplement(runDir, item.id, item.title);
-    const tree = await workTree(await runGitCwd(runDir, loaded.run));
+    const tree = await workTree(runDir);
     await appendEvent(loaded, runDir, {
       stage: "implement",
       action: "task-started",
@@ -386,23 +383,9 @@ export async function taskDone(
     if (from === undefined) {
       throw new RelayError("gate", `task done refused: ${id} has no start tree`, id);
     }
-    const cwd = await runGitCwd(runDir, loaded.run);
-    const policy = await readPolicy(cwd, loaded.run.base);
-    const taskBase = await taskWorktreeBase(runDir, loaded.run, id);
-    if (taskBase !== undefined) {
-      const status = await treeStatus(taskBase.cwd);
-      if (status.length > 0) {
-        throw new RelayError(
-          "gate",
-          "task worktree has uncommitted changes; commit in the task worktree before atry task done",
-          "worktree",
-        );
-      }
-    }
-    const diffCwd = taskBase?.cwd ?? cwd;
-    const diffFrom = taskBase?.from ?? from;
+    const policy = await readPolicy(runDir, loaded.run.base);
     const outside = outsidePaths(
-      await changedPaths(diffCwd, diffFrom, await workTree(diffCwd)),
+      await changedPaths(runDir, from, await workTree(runDir)),
       item.files,
       otherFiles(index, loaded.run.state, loaded.events, id),
     );

@@ -58,7 +58,7 @@ including a missing `dist/atry.js` or `--drift` without the real layer.
    argv that differs from the recorded step. The skill bundle must also name
    the command, as `atry <verb>`, in `SKILL.md`. A verb that `next` or a preview
    `decision` hands out (`approve`, `close`, `review new`, `review done`,
-   `stage start`, `stage done`, `task start`, `integrate`) is exempt. For those
+   `stage start`, `stage done`, `task start`) is exempt. For those
    verbs the skill must hold the synced `<!-- BEGIN LOOP -->` block instead.
 2. **JSON schema.** An object response must set `schema` to `1`. It must also
    hold the keys that its command returns, for example `next` needs `actions`
@@ -70,12 +70,16 @@ including a missing `dist/atry.js` or `--drift` without the real layer.
 
 ## Real scenarios
 
-| Scenario             | Behavior it covers                                                                   |
-| -------------------- | ------------------------------------------------------------------------------------ |
-| `real-plan-gate`     | An empty plan and an incomplete task file are refused; a filled plan is approved.    |
-| `real-worktree-flow` | A dirty task worktree fails `task done`; a dirty `integrate` prints `merged: no`.    |
-| `real-stale-skills`  | An edited installed bundle is stale until the next install; nine `ok` rows after it. |
-| `real-close-ack`     | A soft close needs `--ack-open`; a cross-review delta needs a later self-review.     |
+| Scenario                 | Behavior it covers                                                                |
+| ------------------------ | --------------------------------------------------------------------------------- |
+| `real-plan-gate`         | An empty plan and an incomplete task file are refused; a filled plan is approved. |
+| `real-external-worktree` | A run inside a `git worktree add` checkout goes from `run new` to `close`.        |
+| `real-close-ack`         | A soft close needs `--ack-open`; a cross-review delta needs a later self-review.  |
+| `real-decision-close`    | The close preview `onYes` command closes the run as printed.                      |
+| `real-high-finding-gate` | An open `high` finding refuses close until a later review sets it fixed.          |
+| `real-acceptance-gate`   | `review done` refuses a missing Acceptance task line, then passes with it.        |
+| `real-distill-knowledge` | Distill extracts source, validates knowledge items, writes and verifies manifest. |
+| `real-drift-sync`        | Drift sync runs `docs detect`, `docs init`, and `run new --from <run>`.           |
 
 Each real scenario creates a temporary git repository and a temporary `HOME`.
 It runs `node dist/atry.js` with `ATRY_DEV=1` and deletes both directories in a

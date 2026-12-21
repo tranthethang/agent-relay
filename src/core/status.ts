@@ -5,14 +5,14 @@ import { listRunNames } from "./discover.js";
 import { fromZod, RelayError } from "./error.js";
 import { type EventLine } from "./event.js";
 import { isEnoent, readJson } from "./files.js";
+import { workTree } from "./git.js";
 import { type ReviewIntegrity, reviewIntegrity, reviewProgress } from "./lifecycle.js";
 import { formatAge, nextActions, nextStep } from "./next.js";
 import { type RunState } from "./reduce.js";
 import { latestCompletedWithRef, readReviewAt, reviewJsonSchema, reviewKinds } from "./review.js";
 import { type RunJson } from "./run.js";
-import { indexForImplement, type PlanIndex } from "./tasks.js";
+import { indexForImplement } from "./tasks.js";
 import { schemaVersion } from "./vocab.js";
-import { openTaskWorktrees } from "./worktree.js";
 
 export type StatusRow = {
   name: string;
@@ -79,29 +79,40 @@ export async function statusList(relayDir: string, nowMs: number): Promise<Statu
   const names = await listRunNames(relayDir);
   const runs: StatusRow[] = [];
   const warnings: string[] = [];
+  let cachedTree: { value: string | null } | undefined;
+  const readCachedTree = async (): Promise<string | null> => {
+    if (cachedTree !== undefined) return cachedTree.value;
+    try {
+      cachedTree = { value: await workTree(relayDir) };
+    } catch (error) {
+      if (error instanceof RelayError && error.message === "git index not found") {
+        cachedTree = { value: null };
+      } else {
+        throw error;
+      }
+    }
+    return cachedTree.value;
+  };
   for (const name of names) {
     const runDir = join(relayDir, name);
     if (!await hasCache(runDir)) continue;
     try {
       const loaded = await rebuildRun(runDir);
       if (loaded.warning !== null) warnings.push(`${name}: ${loaded.warning}`);
-      const integrity = await safeReviewIntegrity(runDir, loaded.run.base, loaded.events);
+      const tree = await readCachedTree();
+      const integrity = await safeReviewIntegrity(runDir, loaded.run.base, loaded.events, tree);
       const evidence = await statusReviews(runDir, loaded.events, integrity);
       appendReviewWarnings(warnings, name, evidence.warnings);
       const reviews = evidence.reviews;
       const index = loaded.run.state.lifecycle === "implementing"
         ? await indexForImplement(runDir, loaded.run.state)
         : null;
-      const integrate = index === null
-        ? []
-        : await openTaskWorktrees(runDir, loaded.run, index.tasks.map((task) => task.id));
       const next = nextStep(
         loaded.run.id,
         loaded.run.state,
         loaded.events,
         reviews,
         index,
-        integrate,
       );
       const actions = nextActions(
         loaded.run.id,
@@ -110,7 +121,6 @@ export async function statusList(relayDir: string, nowMs: number): Promise<Statu
         next,
         reviews,
         index,
-        integrate,
       );
       runs.push(rowFrom({
         name,
@@ -120,7 +130,6 @@ export async function statusList(relayDir: string, nowMs: number): Promise<Statu
         actors: runActors(loaded.events),
         mtimeMs: await cacheMtime(runDir),
         nowMs,
-        index,
         next,
         actions,
       }));
@@ -158,10 +167,7 @@ export async function statusDetail(runDir: string, nowMs: number): Promise<Statu
   const index = run.state.lifecycle === "implementing"
     ? await indexForImplement(runDir, run.state)
     : null;
-  const integrate = index === null
-    ? []
-    : await openTaskWorktrees(runDir, run, index.tasks.map((task) => task.id));
-  const next = nextStep(run.id, run.state, loaded.events, reviews, index, integrate);
+  const next = nextStep(run.id, run.state, loaded.events, reviews, index);
   const detail: StatusDetail = {
     schema: schemaVersion,
     name: basename(runDir),
@@ -183,7 +189,6 @@ export async function statusDetail(runDir: string, nowMs: number): Promise<Statu
       next,
       reviews,
       index,
-      integrate,
     ),
     reviews,
     actors: runActors(loaded.events),
@@ -262,27 +267,33 @@ async function latestUnverifiedCount(
   }
 }
 
+function unknownReviewIntegrity(events: EventLine[]): ReviewIntegrity {
+  const { done, latest } = reviewProgress(events);
+  return {
+    required: ["self"],
+    done,
+    treeMatch: null,
+    ...(latest?.delta === undefined ? {} : { delta: latest.delta }),
+    waived: events.some((event) => event.action === "waived"),
+  };
+}
+
 async function safeReviewIntegrity(
   runDir: string,
   base: string,
   events: EventLine[],
+  tree?: string | null,
 ): Promise<ReviewIntegrity> {
+  if (tree === null) return unknownReviewIntegrity(events);
   try {
-    return await reviewIntegrity(runDir, base, events);
+    return await reviewIntegrity(runDir, base, events, tree);
   } catch (error) {
     if (
       error instanceof RelayError
       && (error.message === "could not read policy from base"
         || error.message === "git index not found")
     ) {
-      const { done, latest } = reviewProgress(events);
-      return {
-        required: ["self"],
-        done,
-        treeMatch: null,
-        ...(latest?.delta === undefined ? {} : { delta: latest.delta }),
-        waived: events.some((event) => event.action === "waived"),
-      };
+      return unknownReviewIntegrity(events);
     }
     throw error;
   }
@@ -375,7 +386,6 @@ function rowFrom(input: {
   actors: RunActors;
   mtimeMs: number;
   nowMs: number;
-  index: PlanIndex | null;
   next: string;
   actions: string[];
 }): StatusRow {

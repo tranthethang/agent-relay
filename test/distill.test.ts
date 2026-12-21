@@ -1,5 +1,4 @@
 import { Command } from "commander";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,7 +7,7 @@ import { takeRun } from "../src/cli/distill.js";
 import { lineHash } from "../src/core/cache.js";
 import { labelPath } from "../src/core/distill-label.js";
 import { distillRun, verifyDistill } from "../src/core/distill.js";
-import { gitCommit, runCli, withTempDir, withTempGitRepo } from "./helper.js";
+import { gitCommit, runCliInProcess, withTempDir, withTempGitRepo } from "./helper.js";
 import { createRun } from "./plan-helper.js";
 
 test("atry distill writes sha256 entries and appends no event", async () => {
@@ -16,7 +15,7 @@ test("atry distill writes sha256 entries and appends no event", async () => {
     await gitCommit(dir);
     const run = await createRun(dir, "distill-run");
     const before = await readFile(join(run, "events.jsonl"), "utf8");
-    const created = await runCli(["distill", run, "--json"], dir);
+    const created = await runCliInProcess(["distill", run, "--json"], dir);
     expect(created.code).toBe(0);
     const body = JSON.parse(created.stdout) as { path: string; files: number };
     expect(body.path).toBe(join(run, "90-distill", "manifest.json"));
@@ -38,7 +37,7 @@ test("atry distill writes sha256 entries and appends no event", async () => {
     const paths = manifest.files.map((file) => file.path);
     expect(paths).toEqual([...paths].sort());
     expect(await readFile(join(run, "events.jsonl"), "utf8")).toBe(before);
-    const again = await runCli(["distill", run], dir);
+    const again = await runCliInProcess(["distill", run], dir);
     expect(again.code).toBe(0);
     expect(await readFile(join(run, "events.jsonl"), "utf8")).toBe(before);
   });
@@ -48,7 +47,7 @@ test("atry distill skips locks and temp files", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
     const run = await createRun(dir, "distill-skip");
-    const first = await runCli(["distill", run, "--json"], dir);
+    const first = await runCliInProcess(["distill", run, "--json"], dir);
     expect(first.code).toBe(0);
     const before = JSON.parse(
       await readFile(join(run, "90-distill", "manifest.json"), "utf8"),
@@ -57,7 +56,7 @@ test("atry distill skips locks and temp files", async () => {
     await writeFile(join(run, "locks", "T1.lock"), "lock\n");
     await writeFile(join(run, ".events.jsonl.abcd.tmp"), "tmp\n");
     await writeFile(join(run, "extra.txt"), "keep\n");
-    const second = await runCli(["distill", run, "--json"], dir);
+    const second = await runCliInProcess(["distill", run, "--json"], dir);
     expect(second.code).toBe(0);
     const after = JSON.parse(
       await readFile(join(run, "90-distill", "manifest.json"), "utf8"),
@@ -75,14 +74,14 @@ test("atry distill leaves test logs out unless --include-test-logs is set", asyn
     const run = await createRun(dir, "distill-logs");
     await mkdir(join(run, "30-self-review"), { recursive: true });
     await writeFile(join(run, "30-self-review", "01.test.log"), "output\n");
-    const skipped = await runCli(["distill", run, "--json"], dir);
+    const skipped = await runCliInProcess(["distill", run, "--json"], dir);
     expect(skipped.code).toBe(0);
     const withoutLogs = JSON.parse(
       await readFile(join(run, "90-distill", "manifest.json"), "utf8"),
     ) as { files: { path: string }[] };
     expect(withoutLogs.files.some((file) => file.path.endsWith(".test.log"))).toBe(false);
 
-    const included = await runCli(["distill", run, "--include-test-logs", "--json"], dir);
+    const included = await runCliInProcess(["distill", run, "--include-test-logs", "--json"], dir);
     expect(included.code).toBe(0);
     const withLogs = JSON.parse(
       await readFile(join(run, "90-distill", "manifest.json"), "utf8"),
@@ -95,9 +94,9 @@ test("atry distill works after the run is abandoned", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
     const run = await createRun(dir, "distill-closed");
-    const abandoned = await runCli(["close", run, "--abandon", "stop"], dir);
+    const abandoned = await runCliInProcess(["close", run, "--abandon", "stop"], dir);
     expect(abandoned.code).toBe(0);
-    const created = await runCli(["distill", run, "--json"], dir);
+    const created = await runCliInProcess(["distill", run, "--json"], dir);
     expect(created.code).toBe(0);
     expect(JSON.parse(created.stdout).files).toBeGreaterThan(0);
   });
@@ -107,7 +106,7 @@ test("atry distill accepts the same --run value and rejects a missing run", asyn
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
     const run = await createRun(dir, "distill-flag");
-    const flagged = await runCli(["distill", "--run", run, run, "--json"], dir);
+    const flagged = await runCliInProcess(["distill", "--run", run, run, "--json"], dir);
     expect(flagged.code).toBe(0);
     expect(JSON.parse(flagged.stdout).files).toBeGreaterThan(0);
   });
@@ -225,30 +224,6 @@ test("atry distill sets head from git and verify accepts a manifest without run"
   });
 });
 
-test("atry distill reads head from run.worktree.path when it is set", async () => {
-  await withTempDir(async (dir) => {
-    const run = await syntheticRun(dir, [
-      { ts: "2026-10-24T01:00:00Z", stage: "plan", action: "started", tool: "cursor" },
-    ], false);
-    await withTempGitRepo(async (repo) => {
-      await gitCommit(repo);
-      const path = join(run, "run.json");
-      const json = JSON.parse(await readFile(path, "utf8")) as Record<string, unknown>;
-      json.worktree = { path: repo, branch: "work" };
-      await writeFile(path, `${JSON.stringify(json)}\n`);
-      await distillRun(run);
-      expect((await readHeader(run)).head).toMatch(/^[0-9a-f]{40,64}$/);
-    });
-  });
-});
-
-async function setWorktree(run: string, path: string, branch: string): Promise<void> {
-  const file = join(run, "run.json");
-  const json = JSON.parse(await readFile(file, "utf8")) as Record<string, unknown>;
-  json.worktree = { path, branch };
-  await writeFile(file, `${JSON.stringify(json)}\n`);
-}
-
 test("atry distill takes closedAt from the abandoned event when no closed event exists", async () => {
   await withTempDir(async (dir) => {
     const started = {
@@ -270,24 +245,6 @@ test("atry distill takes closedAt from the abandoned event when no closed event 
     ], true);
     await distillRun(both);
     expect((await readHeader(both)).closedAt).toBe("2026-10-24T06:00:00Z");
-  });
-});
-
-test("atry distill falls back to the worktree branch head, then to null", async () => {
-  await withTempGitRepo(async (repo) => {
-    await gitCommit(repo);
-    execFileSync("git", ["branch", "work"], { cwd: repo });
-    const expected = execFileSync("git", ["rev-parse", "work"], { cwd: repo }).toString().trim();
-    const run = await syntheticRun(repo, [
-      { ts: "2026-10-24T01:00:00Z", stage: "plan", action: "started", tool: "cursor" },
-    ], false);
-    const gone = join(repo, "gone-worktree");
-    await setWorktree(run, gone, "work");
-    await distillRun(run);
-    expect((await readHeader(run)).head).toBe(expected);
-    await setWorktree(run, gone, "missing-branch");
-    await distillRun(run);
-    expect((await readHeader(run)).head).toBeNull();
   });
 });
 
@@ -432,7 +389,7 @@ test("atry distill omits files under 90-distill/knowledge/", async () => {
       join(run, "90-distill", "knowledge", "decision_01_example.md"),
       "# Decision\n",
     );
-    const res = await runCli(["distill", run, "--json"], dir);
+    const res = await runCliInProcess(["distill", run, "--json"], dir);
     expect(res.code).toBe(0);
     const manifest = JSON.parse(
       await readFile(join(run, "90-distill", "manifest.json"), "utf8"),
@@ -440,5 +397,30 @@ test("atry distill omits files under 90-distill/knowledge/", async () => {
     expect(manifest.files.some((file) => file.path.startsWith("90-distill/knowledge/"))).toBe(
       false,
     );
+  });
+});
+
+test("atry distill exits with code 2 on a malformed run.json or events.jsonl schema", async () => {
+  await withTempDir(async (dir) => {
+    const run = await syntheticRun(dir, [], false);
+    await writeFile(join(run, "run.json"), "{\"schema\":2}\n");
+    const badRun = await runCliInProcess(["distill", run, "--json"], dir);
+    expect(badRun.code).toBe(2);
+    expect(JSON.parse(badRun.stderr)).toMatchObject({
+      schema: 1,
+      error: { code: "validation" },
+    });
+
+    const badEventsRun = await syntheticRun(dir, [], false);
+    await writeFile(
+      join(badEventsRun, "events.jsonl"),
+      "{\"schema\":2,\"ts\":\"2026-10-24T01:00:00Z\"}\n",
+    );
+    const badEvents = await runCliInProcess(["distill", badEventsRun, "--json"], dir);
+    expect(badEvents.code).toBe(2);
+    expect(JSON.parse(badEvents.stderr)).toMatchObject({
+      schema: 1,
+      error: { code: "validation" },
+    });
   });
 });

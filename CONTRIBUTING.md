@@ -50,17 +50,15 @@ inspects the tarball, and tests. It publishes one version for the CLI and the
 nine bundles. Do not lower `requires-atry` to make a release pass.
 
 A post-publish job installs the published tarball into a temporary prefix. It
-runs `atry version`, `atry preflight --requires "<floor>"`,
-`atry skills install`, and `atry skills status`. It fails on a version
-mismatch, a preflight failure, a status failure, or a bundle count other than
-nine. The release is complete only after that job passes.
+runs `atry version` and `atry preflight --requires "<floor>"`. It fails on a
+version mismatch or a preflight failure. The release is complete only after
+that job passes.
 
 Release evidence:
 
 - `npm test`, `npm run check`, `npm run sync:check`, and `npm run evals`.
 - The real CLI eval result.
 - `npm run coverage:report`.
-- `atry skills status` for the release bundle.
 - The post-publish smoke result.
 - A strict close for the release run, or a recorded reason for every waiver.
 

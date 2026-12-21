@@ -14,7 +14,6 @@ import { readPolicy } from "./policy.js";
 import { type RunState } from "./reduce.js";
 import { runTestCommand, type TestExecution } from "./testrun.js";
 import { schemaVersion, toolSchema } from "./vocab.js";
-import { runGitCwd } from "./worktree.js";
 
 export const reviewKinds = ["self", "cross"] as const;
 
@@ -221,7 +220,7 @@ export async function reviewNew(input: {
     const dir = join(input.runDir, place.dir);
     await mkdir(dir, { recursive: true });
     const label = await nextLabel(dir);
-    const tree = await workTree(await runGitCwd(input.runDir, loaded.run));
+    const tree = await workTree(input.runDir);
     const markdown = join(dir, `${label}.md`);
     const json = join(dir, `${label}.json`);
     await atomicWrite(markdown, reviewMarkdown(kind));
@@ -318,7 +317,7 @@ async function checkReviewDone(
       lastProvenance(loaded.events, "self-review"),
     )
     : [];
-  const cwd = await runGitCwd(runDir, loaded.run);
+  const cwd = runDir;
   const policy = await readPolicy(cwd, loaded.run.base);
   return {
     place,
@@ -665,7 +664,7 @@ function tailLines(text: string): string {
   return lines.slice(-200).join("\n");
 }
 
-function latestCompletedReview(events: readonly EventLine[]): EventLine | undefined {
+export function latestCompletedReview(events: readonly EventLine[]): EventLine | undefined {
   for (let index = events.length - 1; index >= 0; index -= 1) {
     const event = events[index];
     if (

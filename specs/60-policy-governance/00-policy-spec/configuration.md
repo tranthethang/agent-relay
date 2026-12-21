@@ -10,7 +10,6 @@ Repository governance policies are committed in `.agent-relay.json` at the root 
   "requireReviews": ["self", "cross"],
   "smallChange": 20,
   "testCommand": "npm test",
-  "worktree": { "enabled": false, "dir": "../wt" },
   "docs": { "paths": ["docs", "specs"] },
   "strict": { "scope": false, "plan": false, "reviewIntegrity": false }
 }
@@ -18,26 +17,23 @@ Repository governance policies are committed in `.agent-relay.json` at the root 
 
 ## Policy Fields
 
-| Field                    | Type       | Default                        | Description                                                                                                     |
-| ------------------------ | ---------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `requireReviews`         | `string[]` | `["self", "cross"]`            | Review kinds required before a run can be closed.                                                               |
-| `smallChange`            | `number`   | `20`                           | Combined line threshold (additions + deletions). Changes below this count require only `self` review.           |
-| `testCommand`            | `string`   | `undefined`                    | Test command executed automatically during `atry review done`.                                                  |
-| `worktree.enabled`       | `boolean`  | off when `worktree` is missing | When `true`, `run new` creates a git worktree and a branch for each run.                                        |
-| `worktree.dir`           | `string`   | `<repo>_work-tree`             | Optional and non-empty. The folder for run worktrees. A relative path resolves from the git root.               |
-| `docs.paths`             | `string[]` | omitted (not configured)       | Repo-relative doc folders or files tracked by `atry-drift`. Missing means unconfigured; `[]` means no docs.     |
-| `strict.scope`           | `boolean`  | `false`                        | Block scope warnings when `true`; otherwise report them and continue when evidence can be preserved.            |
-| `strict.plan`            | `boolean`  | `false`                        | Block plan warnings when `true`; otherwise report them and continue when evidence can be preserved.             |
-| `strict.reviewIntegrity` | `boolean`  | `false`                        | Block review-integrity warnings when `true`; otherwise report them and continue when evidence can be preserved. |
+| Field                    | Type       | Default                  | Description                                                                                                     |
+| ------------------------ | ---------- | ------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `requireReviews`         | `string[]` | `["self", "cross"]`      | Review kinds required before a run can be closed.                                                               |
+| `smallChange`            | `number`   | `20`                     | Combined line threshold (additions + deletions). Changes below this count require only `self` review.           |
+| `testCommand`            | `string`   | `undefined`              | Test command executed automatically during `atry review done`.                                                  |
+| `docs.paths`             | `string[]` | omitted (not configured) | Repo-relative doc folders or files tracked by `atry-drift`. Missing means unconfigured; `[]` means no docs.     |
+| `strict.scope`           | `boolean`  | `false`                  | Block scope warnings when `true`; otherwise report them and continue when evidence can be preserved.            |
+| `strict.plan`            | `boolean`  | `false`                  | Block plan warnings when `true`; otherwise report them and continue when evidence can be preserved.             |
+| `strict.reviewIntegrity` | `boolean`  | `false`                  | Block review-integrity warnings when `true`; otherwise report them and continue when evidence can be preserved. |
 
-The `worktree` object is strict, so an unknown key in it fails validation.
 The `strict` object is strict, so an unknown key in it fails validation. Each
 strict group defaults to `false` when omitted, including when the whole object
 is omitted. Existing policy files remain valid.
 
 ## Option Details
 
-Every option is read from `.agent-relay.json` at the run's `base` commit, except `worktree`, which `run new` reads at `HEAD`.
+Every option is read from `.agent-relay.json` at the run's `base` commit.
 `atry policy check` validates the working tree copy before you commit it.
 
 ### `schema`
@@ -61,11 +57,8 @@ Must be `1`. Any other value fails validation with field `.agent-relay.json:sche
 - Optional. When set, `review done` runs it at the repository root through the platform shell, without the run lock.
 - The completed review event stores `exit`, `ms`, and the tree the tests started on. The last 200 output lines go to `<NN>.test.log`.
 - A non-zero exit does not refuse `review done`. `close --preview` lists `failed tests` for the latest completed review.
-
-### `worktree.enabled` and `worktree.dir`
-
-- `enabled: true` gives each run its own worktree and branch. See Worktree Settings below.
-- `dir` is optional. It cannot be the repository root or a folder inside the repository.
+- When `tests.tree` differs from the completed review event's `tree`, `close --preview` lists `stale test tree`.
+- In strict mode (`strict.reviewIntegrity: true`, or when `--via` is absent), `close` refuses failed tests and stale test trees with field `review.tests` and exit 4 unless reviews are waived.
 
 ### `docs.paths`
 
@@ -94,7 +87,7 @@ Controls plan size.
 
 ### `strict.reviewIntegrity`
 
-Controls the review checks at `close`: missing reviews, a tree that differs from the latest review, changes made during the latest review, open unverified assumptions, open items, and failed tests.
+Controls the review checks at `close`: missing reviews, a tree that differs from the latest review, changes made during the latest review, open unverified assumptions, open items, failed tests, and stale test trees.
 
 | Command      | `false` (default)                                                                                                                                                                    | `true`                                                                  |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
@@ -106,30 +99,17 @@ Controls the review checks at `close`: missing reviews, a tree that differs from
 
 `atry policy init --preset <name>` writes one of these files. The default is `standard`. Each preset passes `atry policy check`.
 
-| Preset     | `requireReviews`    | `smallChange` | `strict.scope` | `strict.plan` | `strict.reviewIntegrity` | `worktree.enabled` |
-| ---------- | ------------------- | ------------- | -------------- | ------------- | ------------------------ | ------------------ |
-| `lenient`  | `["self"]`          | `100`         | `false`        | `false`       | `false`                  | `false`            |
-| `standard` | `["self", "cross"]` | `20`          | `false`        | `false`       | `false`                  | `false`            |
-| `strict`   | `["self", "cross"]` | `0`           | `true`         | `true`        | `true`                   | `false`            |
+| Preset     | `requireReviews`    | `smallChange` | `strict.scope` | `strict.plan` | `strict.reviewIntegrity` |
+| ---------- | ------------------- | ------------- | -------------- | ------------- | ------------------------ |
+| `lenient`  | `["self"]`          | `100`         | `false`        | `false`       | `false`                  |
+| `standard` | `["self", "cross"]` | `20`          | `false`        | `false`       | `false`                  |
+| `strict`   | `["self", "cross"]` | `0`           | `true`         | `true`        | `true`                   |
 
 Use `lenient` for solo or exploratory work, `standard` for normal work, and `strict` when an agent works with little supervision.
-A missing `.agent-relay.json` behaves like `standard` without the `worktree` key.
-
-## Worktree Settings
-
-- Worktree isolation remains off by default.
-- `run new` reads policy at `HEAD`. An uncommitted policy change has no effect. Other commands read policy at the run `base`.
-- With `worktree.enabled` set to `true`, `run new` creates `<dir>/<run name>` on a new branch named after the run.
-- `worktree.dir` cannot point to the repository root or any directory inside the repository. Both `atry policy check` and `atry run new` validate this restriction.
-- The default `dir` is `<repo>_work-tree`, a sibling of the main repo folder.
-- `run new` exclusively reserves the run directory name. A failure during setup rolls back the symlink, the worktree, and the branch.
-- `stage start implement` validates that the registered worktree exists, is registered with Git, is not detached, and matches the run branch.
-- With worktree off, `stage start implement` requires a clean tree outside `.agent-relay/` and moves `base` to `HEAD`.
-- Ignored files remain outside this change. Merging and deleting run branches remain manual.
-- See [`run-layout.md`](../../70-storage-and-git/00-directory-conventions/run-layout.md) for the `run.json` record and [`parallel.md`](../../70-storage-and-git/00-directory-conventions/parallel.md) for parallel runs.
+A missing `.agent-relay.json` behaves like `standard`.
 
 ## Policy Commands
 
-- `atry policy init [--preset lenient|standard|strict]` writes `.agent-relay.json` at the git root. The default `standard` content is the default policy plus `"worktree": { "enabled": false }`. An unknown preset fails with `usage` (exit `1`). The command fails with `gate` (exit `4`) when the file exists. It does not stage or commit the file.
-- `atry policy check` validates `.agent-relay.json` in the working tree at the git root. It fails with `not_found` (exit `3`) when the file is missing. It fails with `validation` (exit `2`) and the same field path as run commands, such as `.agent-relay.json:worktree.enabled`.
+- `atry policy init [--preset lenient|standard|strict]` writes `.agent-relay.json` at the git root. The default `standard` content matches `defaultPolicy`. An unknown preset fails with `usage` (exit `1`). The command fails with `gate` (exit `4`) when the file exists. It does not stage or commit the file.
+- `atry policy check` validates `.agent-relay.json` in the working tree at the git root. It fails with `not_found` (exit `3`) when the file is missing. It fails with `validation` (exit `2`) and the same field path as run commands, such as `.agent-relay.json:smallChange`. Legacy `worktree` keys fail strict schema validation.
 - Both commands support `--json`. Neither command writes events.

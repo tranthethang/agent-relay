@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { changedPaths, workTree } from "../src/core/git.js";
+import { changedPaths, treeDiffSize, workTree } from "../src/core/git.js";
 import { gitCommit, withTempGitRepo } from "./helper.js";
 
 const execFileAsync = promisify(execFile);
@@ -97,5 +97,33 @@ test("changedPaths lists both sides of a rename", async () => {
     await execFileAsync("git", ["mv", "old.txt", "new.txt"], { cwd: dir });
     const paths = await changedPaths(dir, before, await workTree(dir));
     expect(paths.sort()).toEqual(["new.txt", "old.txt"]);
+  });
+});
+
+test("workTree, treeDiffSize, and changedPaths exclude staged and committed .agent-relay files", async () => {
+  await withTempGitRepo(async (dir) => {
+    await writeFile(join(dir, "app.txt"), "hello\n");
+    await execFileAsync("git", ["add", "app.txt"], { cwd: dir });
+    await gitCommit(dir, "base");
+    const baseTree = await workTree(dir);
+
+    await mkdir(join(dir, ".agent-relay", "run"), { recursive: true });
+    await writeFile(join(dir, ".agent-relay", "run", "events.jsonl"), "event 1\n");
+    await execFileAsync("git", ["add", "-f", ".agent-relay"], { cwd: dir });
+    expect(await workTree(dir)).toBe(baseTree);
+
+    await gitCommit(dir, "add run artifacts");
+    expect(await changedPaths(dir, "HEAD~1", "HEAD")).toEqual([]);
+    expect(await treeDiffSize(dir, "HEAD~1", "HEAD")).toEqual({ files: 0, added: 0, deleted: 0 });
+
+    await writeFile(join(dir, "app.txt"), "hello\nworld\n");
+    const runDir = join(dir, ".agent-relay", "run");
+    const afterTree = await workTree(runDir);
+    expect(await changedPaths(runDir, "HEAD", afterTree)).toEqual(["app.txt"]);
+    expect(await treeDiffSize(runDir, "HEAD", afterTree)).toEqual({
+      files: 1,
+      added: 1,
+      deleted: 0,
+    });
   });
 });

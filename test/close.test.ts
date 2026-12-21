@@ -3,7 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
 import { expect, test } from "vitest";
-import { gitCommit, reachReview, runCli, withTempGitRepo } from "./helper.js";
+import { gitCommit, reachReview, runCliInProcess, withTempGitRepo } from "./helper.js";
 
 const execFileAsync = promisify(execFile);
 
@@ -29,7 +29,7 @@ const review = {
 test("atry close gates on open questions and abandon skips the gate", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli([
+    const created = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -39,13 +39,13 @@ test("atry close gates on open questions and abandon skips the gate", async () =
       "--json",
     ], dir);
     const run = JSON.parse(created.stdout) as { path: string };
-    const early = await runCli(["close", run.path, "--via", "arg"], dir);
+    const early = await runCliInProcess(["close", run.path, "--via", "arg"], dir);
     expect(early.code).toBe(4);
     expect(early.stderr).toContain("close refused: run is planned");
     await reachReview(run.path, dir);
-    await runCli(["review", "new", run.path, "self", "--tool", "cursor"], dir);
-    await runCli(["review", "done", run.path, "self"], dir);
-    const plain = await runCli(["close", run.path, "--via", "arg", "--json"], dir);
+    await runCliInProcess(["review", "new", run.path, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "done", run.path, "self"], dir);
+    const plain = await runCliInProcess(["close", run.path, "--via", "arg", "--json"], dir);
     expect(plain.code).toBe(0);
     expect(JSON.parse(plain.stdout)).toMatchObject({ lifecycle: "closed" });
     const events = (await readFile(join(run.path, "events.jsonl"), "utf8"))
@@ -54,7 +54,7 @@ test("atry close gates on open questions and abandon skips the gate", async () =
       events.find((event) => event.action === "closed")?.actor,
     );
 
-    const second = await runCli([
+    const second = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -75,10 +75,10 @@ test("atry close gates on open questions and abandon skips the gate", async () =
       join(openRun.path, "40-cross-review", "01.json"),
       `${JSON.stringify(review)}\n`,
     );
-    const refused = await runCli(["close", openRun.path], dir);
+    const refused = await runCliInProcess(["close", openRun.path], dir);
     expect(refused.code).toBe(4);
     expect(refused.stderr).toBe("open: latest review has open questions\n");
-    const acked = await runCli([
+    const acked = await runCliInProcess([
       "close",
       "--ack-open",
       "--ack-warnings",
@@ -96,7 +96,7 @@ test("atry close gates on open questions and abandon skips the gate", async () =
       reason: "legacy review data",
     });
 
-    const third = await runCli([
+    const third = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -110,7 +110,7 @@ test("atry close gates on open questions and abandon skips the gate", async () =
       join(abandoned.path, "40-cross-review", "02.json"),
       `${JSON.stringify(review)}\n`,
     );
-    const stopped = await runCli(
+    const stopped = await runCliInProcess(
       ["close", abandoned.path, "--abandon", "stop work", "--json"],
       dir,
     );
@@ -127,23 +127,23 @@ test("atry close gates on open questions and abandon skips the gate", async () =
 test("atry close reads the review whose completed event is newest", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "order", "--title", "Order", "--json"],
       dir,
     );
     const run = JSON.parse(created.stdout) as { path: string };
     await reachReview(run.path, dir);
     await writeFile(join(run.path, "40-cross-review", "01.json"), `${JSON.stringify(review)}\n`);
-    await runCli(["stage", "done", run.path, "cross-review", "--tool", "codex"], dir);
+    await runCliInProcess(["stage", "done", run.path, "cross-review", "--tool", "codex"], dir);
     await writeFile(
       join(run.path, "30-self-review", "02.json"),
       `${JSON.stringify({ ...review, kind: "self", open: [] })}\n`,
     );
-    const stale = await runCli(["close", run.path], dir);
+    const stale = await runCliInProcess(["close", run.path], dir);
     expect(stale.code).toBe(4);
     expect(stale.stderr).toBe("open: latest review has open questions\n");
-    await runCli(["stage", "done", run.path, "self-review", "--tool", "cursor"], dir);
-    const closed = await runCli(["close", run.path], dir);
+    await runCliInProcess(["stage", "done", run.path, "self-review", "--tool", "cursor"], dir);
+    const closed = await runCliInProcess(["close", run.path], dir);
     expect(closed.code).toBe(0);
   });
 });
@@ -151,7 +151,7 @@ test("atry close reads the review whose completed event is newest", async () => 
 test("close --preview recommends n for a missing review and y after self-review", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli([
+    const created = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -161,7 +161,7 @@ test("close --preview recommends n for a missing review and y after self-review"
       "--json",
     ], dir);
     const run = JSON.parse(created.stdout) as { path: string };
-    const early = await runCli(["close", run.path, "--preview", "--json"], dir);
+    const early = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     expect(early.code).toBe(0);
     const name = basename(run.path);
     expect(JSON.parse(early.stdout)).toMatchObject({
@@ -174,7 +174,7 @@ test("close --preview recommends n for a missing review and y after self-review"
         onNo: null,
       },
     });
-    const earlyText = await runCli(["close", run.path, "--preview"], dir);
+    const earlyText = await runCliInProcess(["close", run.path, "--preview"], dir);
     expect(earlyText.stdout).toBe(
       "recommend: n\nmissing self review\n"
         + `question: missing self review. Close ${name}?\n`
@@ -182,10 +182,10 @@ test("close --preview recommends n for a missing review and y after self-review"
     );
 
     await reachReview(run.path, dir);
-    await runCli(["review", "new", run.path, "self", "--tool", "cursor"], dir);
-    await runCli(["review", "done", run.path, "self"], dir);
+    await runCliInProcess(["review", "new", run.path, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "done", run.path, "self"], dir);
     const before = await readFile(join(run.path, "events.jsonl"), "utf8");
-    const ready = await runCli(["close", run.path, "--preview", "--json"], dir);
+    const ready = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     expect(ready.code).toBe(0);
     expect(JSON.parse(ready.stdout)).toEqual({
       schema: 1,
@@ -198,11 +198,11 @@ test("close --preview recommends n for a missing review and y after self-review"
         onNo: null,
       },
     });
-    expect((await runCli(["close", run.path, "--preview"], dir)).stdout).toBe(
+    expect((await runCliInProcess(["close", run.path, "--preview"], dir)).stdout).toBe(
       `recommend: y\nquestion: Close ${name}?\non yes: atry close ${name} --via confirm\n`,
     );
     expect(await readFile(join(run.path, "events.jsonl"), "utf8")).toBe(before);
-    const closed = await runCli(
+    const closed = await runCliInProcess(
       decisionArgs(JSON.parse(ready.stdout) as Decided, "onYes"),
       dir,
     );
@@ -223,7 +223,7 @@ test("close --preview names open items, delta, a tree mismatch, and failed tests
     );
     await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
     await gitCommit(dir, "policy");
-    const created = await runCli([
+    const created = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -239,11 +239,11 @@ test("close --preview names open items, delta, a tree mismatch, and failed tests
       join(run.path, "30-self-review", "01.json"),
       `${JSON.stringify({ ...review, kind: "self" })}\n`,
     );
-    const open = await runCli(["close", run.path, "--preview", "--json"], dir);
+    const open = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     expect(open.code).toBe(0);
     expect(JSON.parse(open.stdout).reasons).toContain("open items");
 
-    const second = await runCli([
+    const second = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -254,17 +254,17 @@ test("close --preview names open items, delta, a tree mismatch, and failed tests
     ], dir);
     const gated = JSON.parse(second.stdout) as { path: string };
     await reachReview(gated.path, dir);
-    await runCli(
+    await runCliInProcess(
       ["review", "new", gated.path, "self", "--tool", "cursor", "--model", "unknown"],
       dir,
     );
     await writeFile(join(dir, "note.txt"), "changed\n");
     await execFileAsync("git", ["add", "note.txt"], { cwd: dir });
     await gitCommit(dir, "note");
-    const done = await runCli(["review", "done", gated.path, "self", "--run-tests"], dir);
+    const done = await runCliInProcess(["review", "done", gated.path, "self", "--run-tests"], dir);
     expect(done.code).toBe(0);
     await writeFile(join(dir, "later.txt"), "after\n");
-    const preview = await runCli(["close", gated.path, "--preview", "--json"], dir);
+    const preview = await runCliInProcess(["close", gated.path, "--preview", "--json"], dir);
     expect(preview.code).toBe(0);
     expect(JSON.parse(preview.stdout)).toMatchObject({
       recommend: "n",
@@ -286,7 +286,7 @@ test("non-strict close lets the developer continue and records integrity warning
     );
     await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
     await gitCommit(dir, "non-strict policy");
-    const created = await runCli([
+    const created = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -297,7 +297,7 @@ test("non-strict close lets the developer continue and records integrity warning
     ], dir);
     const run = JSON.parse(created.stdout) as { path: string };
     await reachReview(run.path, dir);
-    const started = await runCli(
+    const started = await runCliInProcess(
       ["review", "new", run.path, "self", "--tool", "cursor", "--json"],
       dir,
     );
@@ -319,25 +319,25 @@ test("non-strict close lets the developer continue and records integrity warning
         })
       }\n`,
     );
-    expect((await runCli(["review", "done", run.path, "self"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["review", "done", run.path, "self"], dir)).code).toBe(0);
 
-    const preview = await runCli(["close", run.path, "--preview", "--json"], dir);
+    const preview = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     expect(JSON.parse(preview.stdout)).toMatchObject({
       recommend: "n",
       reasons: ["missing cross review", "open items"],
     });
-    const unconfirmed = await runCli(["close", run.path], dir);
+    const unconfirmed = await runCliInProcess(["close", run.path], dir);
     expect(unconfirmed.code).toBe(4);
-    const unacked = await runCli(["close", run.path, "--via", "arg"], dir);
+    const unacked = await runCliInProcess(["close", run.path, "--via", "arg"], dir);
     expect(unacked.code).toBe(4);
     expect(unacked.stderr).toBe("open: latest review has open questions\n");
-    const unopened = await runCli(
+    const unopened = await runCliInProcess(
       ["close", run.path, "--via", "arg", "--ack-warnings"],
       dir,
     );
     expect(unopened.code).toBe(4);
     expect(unopened.stderr).toBe("open: latest review has open questions\n");
-    const closed = await runCli(
+    const closed = await runCliInProcess(
       ["close", run.path, "--via", "arg", "--ack-open", "--ack-warnings", "--json"],
       dir,
     );
@@ -364,7 +364,7 @@ test("strict review integrity still blocks close when reviews are missing", asyn
     );
     await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
     await gitCommit(dir, "strict policy");
-    const created = await runCli([
+    const created = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -375,7 +375,7 @@ test("strict review integrity still blocks close when reviews are missing", asyn
     ], dir);
     const run = JSON.parse(created.stdout) as { path: string };
     await reachReview(run.path, dir);
-    const blocked = await runCli(["close", run.path, "--via", "arg"], dir);
+    const blocked = await runCliInProcess(["close", run.path, "--via", "arg"], dir);
     expect(blocked.code).toBe(4);
     expect(blocked.stderr).toContain("required self review is missing");
   });
@@ -384,19 +384,19 @@ test("strict review integrity still blocks close when reviews are missing", asyn
 test("close --preview names run.json drift after the cache is rebuilt", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "preview-drift", "--title", "Drift", "--json"],
       dir,
     );
     const run = JSON.parse(created.stdout) as { path: string };
     await reachReview(run.path, dir);
-    await runCli(["review", "new", run.path, "self", "--tool", "cursor"], dir);
-    await runCli(["review", "done", run.path, "self"], dir);
+    await runCliInProcess(["review", "new", run.path, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "done", run.path, "self"], dir);
     const cachePath = join(run.path, "run.json");
     const cache = JSON.parse(await readFile(cachePath, "utf8")) as { state: { approved: boolean } };
     cache.state.approved = false;
     await writeFile(cachePath, `${JSON.stringify(cache)}\n`);
-    const first = await runCli(["close", run.path, "--preview", "--json"], dir);
+    const first = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     expect(first.stderr).toContain("run.json disagreed with events.jsonl; rebuilt");
     const name = basename(run.path);
     expect(JSON.parse(first.stdout)).toEqual({
@@ -410,7 +410,7 @@ test("close --preview names run.json drift after the cache is rebuilt", async ()
         onNo: null,
       },
     });
-    const second = await runCli(["close", run.path, "--preview"], dir);
+    const second = await runCliInProcess(["close", run.path, "--preview"], dir);
     expect(second.stderr).toBe("");
     expect(second.stdout).toBe(
       "recommend: n\nrun.json drifted 1 times\n"
@@ -422,11 +422,20 @@ test("close --preview names run.json drift after the cache is rebuilt", async ()
 
 async function crossReviewWithDelta(dir: string, runPath: string): Promise<void> {
   await reachReview(runPath, dir);
-  await runCli(["review", "new", runPath, "self", "--tool", "cursor"], dir);
-  expect((await runCli(["review", "done", runPath, "self"], dir)).code).toBe(0);
-  await runCli(["review", "new", runPath, "cross", "--tool", "codex", "--model", "gpt-5.4"], dir);
+  await runCliInProcess(["review", "new", runPath, "self", "--tool", "cursor"], dir);
+  expect((await runCliInProcess(["review", "done", runPath, "self"], dir)).code).toBe(0);
+  await runCliInProcess([
+    "review",
+    "new",
+    runPath,
+    "cross",
+    "--tool",
+    "codex",
+    "--model",
+    "gpt-5.4",
+  ], dir);
   await writeFile(join(dir, "fix.txt"), "fixed after review started\n");
-  expect((await runCli(["review", "done", runPath, "cross"], dir)).code).toBe(0);
+  expect((await runCliInProcess(["review", "done", runPath, "cross"], dir)).code).toBe(0);
 }
 
 test("strict close refuses a cross-review delta until a later self-review", async () => {
@@ -442,14 +451,14 @@ test("strict close refuses a cross-review delta until a later self-review", asyn
     );
     await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
     await gitCommit(dir, "policy");
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "delta-self", "--title", "Delta", "--json"],
       dir,
     );
     const run = JSON.parse(created.stdout) as { path: string };
     await crossReviewWithDelta(dir, run.path);
 
-    const next = JSON.parse((await runCli(["next", run.path, "--json"], dir)).stdout) as {
+    const next = JSON.parse((await runCliInProcess(["next", run.path, "--json"], dir)).stdout) as {
       recommendation: string;
       actions: { command: string }[];
     };
@@ -459,13 +468,13 @@ test("strict close refuses a cross-review delta until a later self-review", asyn
       expect.stringContaining("--preview"),
     ]);
 
-    const refused = await runCli(["close", run.path, "--ack-fixes"], dir);
+    const refused = await runCliInProcess(["close", run.path, "--ack-fixes"], dir);
     expect(refused.code).toBe(4);
     expect(refused.stderr).toContain("no later self-review");
 
-    await runCli(["review", "new", run.path, "self", "--tool", "cursor"], dir);
-    expect((await runCli(["review", "done", run.path, "self"], dir)).code).toBe(0);
-    const closed = await runCli(["close", run.path, "--json"], dir);
+    await runCliInProcess(["review", "new", run.path, "self", "--tool", "cursor"], dir);
+    expect((await runCliInProcess(["review", "done", run.path, "self"], dir)).code).toBe(0);
+    const closed = await runCliInProcess(["close", run.path, "--json"], dir);
     expect(closed.code).toBe(0);
     expect(JSON.parse(closed.stdout)).toMatchObject({ lifecycle: "closed" });
   });
@@ -474,19 +483,19 @@ test("strict close refuses a cross-review delta until a later self-review", asyn
 test("a cross-review delta needs a self-review before close", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "delta-soft", "--title", "Delta soft", "--json"],
       dir,
     );
     const run = JSON.parse(created.stdout) as { path: string };
     await crossReviewWithDelta(dir, run.path);
 
-    const next = JSON.parse((await runCli(["next", run.path, "--json"], dir)).stdout) as {
+    const next = JSON.parse((await runCliInProcess(["next", run.path, "--json"], dir)).stdout) as {
       recommendation: string;
     };
     expect(next.recommendation).toMatch(/^atry review new \S+ self --tool <tool>$/);
 
-    const preview = await runCli(["close", run.path, "--preview", "--json"], dir);
+    const preview = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     expect(JSON.parse(preview.stdout)).toEqual({
       schema: 1,
       recommend: "n",
@@ -503,28 +512,28 @@ test("a cross-review delta needs a self-review before close", async () => {
         onNo: null,
       },
     });
-    const blocked = await runCli(["close", run.path, "--preview"], dir);
+    const blocked = await runCliInProcess(["close", run.path, "--preview"], dir);
     expect(blocked.stdout).toContain("on yes: none\n");
     const refused = "review.self: cross-review changed code and no later self-review covers it\n";
-    const unacked = await runCli(["close", run.path, "--via", "arg"], dir);
+    const unacked = await runCliInProcess(["close", run.path, "--via", "arg"], dir);
     expect(unacked.code).toBe(4);
     expect(unacked.stderr).toBe(refused);
-    const acked = await runCli(
+    const acked = await runCliInProcess(
       ["close", run.path, "--via", "arg", "--ack-warnings"],
       dir,
     );
     expect(acked.code).toBe(4);
     expect(acked.stderr).toBe(refused);
 
-    await runCli(["review", "new", run.path, "self", "--tool", "cursor"], dir);
-    expect((await runCli(["review", "done", run.path, "self"], dir)).code).toBe(0);
-    const after = await runCli(["close", run.path, "--preview", "--json"], dir);
+    await runCliInProcess(["review", "new", run.path, "self", "--tool", "cursor"], dir);
+    expect((await runCliInProcess(["review", "done", run.path, "self"], dir)).code).toBe(0);
+    const after = await runCliInProcess(["close", run.path, "--preview", "--json"], dir);
     expect(JSON.parse(after.stdout)).toMatchObject({
       recommend: "y",
       reasons: [],
       decision: { onYes: `atry close ${basename(run.path)} --via confirm` },
     });
-    const closed = await runCli(
+    const closed = await runCliInProcess(
       ["close", run.path, "--via", "arg", "--ack-warnings", "--json"],
       dir,
     );
@@ -544,14 +553,16 @@ test("next marks review done as a developer decision only when testCommand is se
         await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
       }
       await gitCommit(dir);
-      const created = await runCli(
+      const created = await runCliInProcess(
         ["run", "new", "--slug", "next-tests", "--title", "Next tests", "--json"],
         dir,
       );
       const run = JSON.parse(created.stdout) as { path: string };
       await reachReview(run.path, dir);
-      await runCli(["review", "new", run.path, "self", "--tool", "cursor"], dir);
-      const next = JSON.parse((await runCli(["next", run.path, "--json"], dir)).stdout) as {
+      await runCliInProcess(["review", "new", run.path, "self", "--tool", "cursor"], dir);
+      const next = JSON.parse(
+        (await runCliInProcess(["next", run.path, "--json"], dir)).stdout,
+      ) as {
         actions: { kind: string; command: string; needsHuman: boolean; question?: string }[];
       };
       const action = next.actions[0];
@@ -580,10 +591,13 @@ async function reviewWithFinding(
     await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
   }
   await gitCommit(dir);
-  const created = await runCli(["run", "new", "--slug", slug, "--title", "T", "--json"], dir);
+  const created = await runCliInProcess(
+    ["run", "new", "--slug", slug, "--title", "T", "--json"],
+    dir,
+  );
   const run = (JSON.parse(created.stdout) as { path: string }).path;
   await reachReview(run, dir);
-  await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+  await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
   await writeFile(
     join(run, "30-self-review", "01.md"),
     "# self\n\n- F1: x is null\n\n## Acceptance\n",
@@ -601,7 +615,7 @@ async function reviewWithFinding(
       })
     }\n`,
   );
-  const done = await runCli(["review", "done", run, "self"], dir);
+  const done = await runCliInProcess(["review", "done", run, "self"], dir);
   expect(done.code, done.stderr).toBe(0);
   return run;
 }
@@ -609,7 +623,7 @@ async function reviewWithFinding(
 test("close refuses an open high finding that no ack flag passes", async () => {
   await withTempGitRepo(async (dir) => {
     const run = await reviewWithFinding(dir, "high-open", { severity: "high", status: "open" });
-    const preview = await runCli(["close", run, "--preview", "--json"], dir);
+    const preview = await runCliInProcess(["close", run, "--preview", "--json"], dir);
     const body = JSON.parse(preview.stdout) as {
       recommend: string;
       reasons: string[];
@@ -623,13 +637,13 @@ test("close refuses an open high finding that no ack flag passes", async () => {
         "--ack-fixes",
       ]]
     ) {
-      const refused = await runCli(["close", run, ...flags], dir);
+      const refused = await runCliInProcess(["close", run, ...flags], dir);
       expect(refused.code).toBe(4);
       expect(refused.stderr).toContain("open high finding: self F1");
     }
-    const waived = await runCli(["close", run, "--waive-review", "why"], dir);
+    const waived = await runCliInProcess(["close", run, "--waive-review", "why"], dir);
     expect(waived.code).toBe(4);
-    const abandoned = await runCli(["close", run, "--abandon", "dropped", "--json"], dir);
+    const abandoned = await runCliInProcess(["close", run, "--abandon", "dropped", "--json"], dir);
     expect(abandoned.code, abandoned.stderr).toBe(0);
   });
 });
@@ -643,7 +657,7 @@ test.each([
 ])("close passes the finding gate for %j", async (finding) => {
   await withTempGitRepo(async (dir) => {
     const run = await reviewWithFinding(dir, "finding-pass", finding);
-    const closed = await runCli(["close", run, "--via", "arg", "--json"], dir);
+    const closed = await runCliInProcess(["close", run, "--via", "arg", "--json"], dir);
     expect(closed.code, closed.stderr).toBe(0);
   });
 });
@@ -651,13 +665,13 @@ test.each([
 test("close passes escalated high findings when open questions are acknowledged", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "escalated-high", "--title", "Escalated", "--json"],
       dir,
     );
     const run = (JSON.parse(created.stdout) as { path: string }).path;
     await reachReview(run, dir);
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
     await writeFile(
       join(run, "30-self-review", "01.md"),
       "# self\n\n## Findings\n\n- F1: external constraint\n\n- Q1: Accept F1?\n  - a. Defer\n  - b. Fix\n\n## Acceptance\n",
@@ -683,13 +697,16 @@ test("close passes escalated high findings when open questions are acknowledged"
         })
       }\n`,
     );
-    const done = await runCli(["review", "done", run, "self"], dir);
+    const done = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(done.code, done.stderr).toBe(0);
-    const preview = await runCli(["close", run, "--preview", "--json"], dir);
+    const preview = await runCliInProcess(["close", run, "--preview", "--json"], dir);
     expect(preview.code, preview.stderr).toBe(0);
     const body = JSON.parse(preview.stdout) as { reasons: string[] };
     expect(body.reasons).toEqual(["open items"]);
-    const closed = await runCli(["close", run, "--via", "arg", "--ack-open", "--json"], dir);
+    const closed = await runCliInProcess(
+      ["close", run, "--via", "arg", "--ack-open", "--json"],
+      dir,
+    );
     expect(closed.code, closed.stderr).toBe(0);
   });
 });
@@ -711,13 +728,13 @@ async function setupUnverifiedRun(
   );
   await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
   await gitCommit(dir, `policy ${slug}`);
-  const created = await runCli(
+  const created = await runCliInProcess(
     ["run", "new", "--slug", slug, "--title", slug, "--json"],
     dir,
   );
   const run = (JSON.parse(created.stdout) as { path: string }).path;
   await reachReview(run, dir);
-  await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+  await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
   await writeFile(
     join(run, "30-self-review", "01.json"),
     `${
@@ -732,7 +749,7 @@ async function setupUnverifiedRun(
       })
     }\n`,
   );
-  const done = await runCli(["review", "done", run, "self"], dir);
+  const done = await runCliInProcess(["review", "done", run, "self"], dir);
   expect(done.code, done.stderr).toBe(0);
   return run;
 }
@@ -746,7 +763,7 @@ test("close refuses open unverified assumptions in strict mode and passes verifi
       evidence: "No staging check run yet",
     }]);
 
-    const preview = await runCli(["close", run, "--preview", "--json"], dir);
+    const preview = await runCliInProcess(["close", run, "--preview", "--json"], dir);
     expect(preview.code, preview.stderr).toBe(0);
     const body = JSON.parse(preview.stdout) as {
       recommend: string;
@@ -757,13 +774,13 @@ test("close refuses open unverified assumptions in strict mode and passes verifi
     expect(body.reasons).toContain("open unverified assumptions");
     expect(body.decision.onYes).toBeNull();
 
-    const refused = await runCli(["close", run, "--via", "arg"], dir);
+    const refused = await runCliInProcess(["close", run, "--via", "arg"], dir);
     expect(refused.code).toBe(4);
     expect(refused.stderr).toBe(
       "review.unverified: latest review has open unverified assumptions\n",
     );
 
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
     await writeFile(
       join(run, "30-self-review", "02.json"),
       `${
@@ -791,9 +808,9 @@ test("close refuses open unverified assumptions in strict mode and passes verifi
         })
       }\n`,
     );
-    const done2 = await runCli(["review", "done", run, "self"], dir);
+    const done2 = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(done2.code, done2.stderr).toBe(0);
-    const closed = await runCli(["close", run, "--via", "arg", "--json"], dir);
+    const closed = await runCliInProcess(["close", run, "--via", "arg", "--json"], dir);
     expect(closed.code, closed.stderr).toBe(0);
   });
 });
@@ -807,14 +824,14 @@ test("close refuses open unverified assumptions without --via and allows --waive
       evidence: "No staging check run yet",
     }];
     const nonStrictRun = await setupUnverifiedRun(dir, "unverified-no-via", false, openItem);
-    const refused = await runCli(["close", nonStrictRun], dir);
+    const refused = await runCliInProcess(["close", nonStrictRun], dir);
     expect(refused.code).toBe(4);
     expect(refused.stderr).toBe(
       "review.unverified: latest review has open unverified assumptions\n",
     );
 
     const strictRun = await setupUnverifiedRun(dir, "unverified-waive", true, openItem);
-    const waived = await runCli(
+    const waived = await runCliInProcess(
       ["close", strictRun, "--via", "arg", "--waive-review", "deferred"],
       dir,
     );
@@ -825,10 +842,81 @@ test("close refuses open unverified assumptions without --via and allows --waive
 test("close ignores a high finding that an older review carried", async () => {
   await withTempGitRepo(async (dir) => {
     const run = await reviewWithFinding(dir, "older-high", { severity: "high", status: "open" });
-    await runCli(["review", "new", run, "self", "--tool", "cursor"], dir);
-    const next = await runCli(["review", "done", run, "self"], dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
+    const next = await runCliInProcess(["review", "done", run, "self"], dir);
     expect(next.code, next.stderr).toBe(0);
-    const closed = await runCli(["close", run, "--via", "arg", "--json"], dir);
+    const closed = await runCliInProcess(["close", run, "--via", "arg", "--json"], dir);
     expect(closed.code, closed.stderr).toBe(0);
+  });
+});
+
+test("close refuses failed tests in strict mode and hard close, and accepts them in soft close", async () => {
+  await withTempGitRepo(async (dir) => {
+    await writeFile(
+      join(dir, ".agent-relay.json"),
+      JSON.stringify({
+        schema: 1,
+        requireReviews: ["self"],
+        smallChange: 0,
+        testCommand: "node -e \"process.exit(1)\"",
+        strict: { reviewIntegrity: true },
+      }),
+    );
+    await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
+    await gitCommit(dir, "strict failing tests");
+    const created = await runCliInProcess(
+      ["run", "new", "--slug", "strict-failed-tests", "--title", "Failed", "--json"],
+      dir,
+    );
+    const run = (JSON.parse(created.stdout) as { path: string }).path;
+    await reachReview(run, dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
+    const done = await runCliInProcess(["review", "done", run, "self", "--run-tests"], dir);
+    expect(done.code, done.stderr).toBe(0);
+
+    const refused = await runCliInProcess(["close", run, "--via", "arg"], dir);
+    expect(refused.code).toBe(4);
+    expect(refused.stderr).toBe("review.tests: latest review has failed tests\n");
+
+    const hardRefused = await runCliInProcess(["close", run], dir);
+    expect(hardRefused.code).toBe(4);
+    expect(hardRefused.stderr).toBe("review.tests: latest review has failed tests\n");
+  });
+
+  await withTempGitRepo(async (dir) => {
+    await writeFile(
+      join(dir, ".agent-relay.json"),
+      JSON.stringify({
+        schema: 1,
+        requireReviews: ["self"],
+        smallChange: 0,
+        testCommand: "node -e \"process.exit(1)\"",
+        strict: { reviewIntegrity: false },
+      }),
+    );
+    await execFileAsync("git", ["add", ".agent-relay.json"], { cwd: dir });
+    await gitCommit(dir, "soft failing tests");
+    const created = await runCliInProcess(
+      ["run", "new", "--slug", "soft-failed-tests", "--title", "Soft failed", "--json"],
+      dir,
+    );
+    const run = (JSON.parse(created.stdout) as { path: string }).path;
+    await reachReview(run, dir);
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
+    const done = await runCliInProcess(["review", "done", run, "self", "--run-tests"], dir);
+    expect(done.code, done.stderr).toBe(0);
+
+    const hardRefused = await runCliInProcess(["close", run], dir);
+    expect(hardRefused.code).toBe(4);
+    expect(hardRefused.stderr).toBe("review.tests: latest review has failed tests\n");
+
+    const closed = await runCliInProcess(
+      ["close", run, "--via", "arg", "--ack-warnings", "--json"],
+      dir,
+    );
+    expect(closed.code, closed.stderr).toBe(0);
+    const events = (await readFile(join(run, "events.jsonl"), "utf8")).trim().split("\n")
+      .map((line) => JSON.parse(line) as { action: string; reason?: string });
+    expect(events.find((event) => event.action === "closed")?.reason).toContain("failed tests");
   });
 });

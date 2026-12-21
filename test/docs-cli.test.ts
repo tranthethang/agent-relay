@@ -1,11 +1,11 @@
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
-import { runCli, withTempGitRepo } from "./helper.js";
+import { runCliInProcess, withTempGitRepo } from "./helper.js";
 
 test("docs detect reports empty candidates and unconfigured when policy is missing", async () => {
   await withTempGitRepo(async (dir) => {
-    const result = await runCli(["docs", "detect", "--json"], dir);
+    const result = await runCliInProcess(["docs", "detect", "--json"], dir);
     expect(result.code, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({
       schema: 1,
@@ -14,7 +14,7 @@ test("docs detect reports empty candidates and unconfigured when policy is missi
       paths: null,
     });
 
-    const text = await runCli(["docs", "detect"], dir);
+    const text = await runCliInProcess(["docs", "detect"], dir);
     expect(text.code, text.stderr).toBe(0);
     expect(text.stdout).toContain("configured: false");
     expect(text.stdout).toContain("paths: (not configured)");
@@ -29,9 +29,9 @@ test("docs detect lists root doc folders and files and reads configured paths", 
     await writeFile(join(dir, "documents"), "not a directory\n");
     await writeFile(join(dir, "README.md"), "# Readme\n");
     await writeFile(join(dir, "CONTRIBUTING.md"), "# Contributing\n");
-    expect((await runCli(["policy", "init"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["policy", "init"], dir)).code).toBe(0);
 
-    const before = await runCli(["docs", "detect", "--json"], dir);
+    const before = await runCliInProcess(["docs", "detect", "--json"], dir);
     expect(before.code, before.stderr).toBe(0);
     expect(JSON.parse(before.stdout)).toEqual({
       schema: 1,
@@ -40,11 +40,11 @@ test("docs detect lists root doc folders and files and reads configured paths", 
       paths: null,
     });
 
-    const init = await runCli(["docs", "init", "--paths", "docs,specs"], dir);
+    const init = await runCliInProcess(["docs", "init", "--paths", "docs,specs"], dir);
     expect(init.code, init.stderr).toBe(0);
     expect(init.stdout).toContain("commit the file to apply it");
 
-    const after = await runCli(["docs", "detect", "--json"], dir);
+    const after = await runCliInProcess(["docs", "detect", "--json"], dir);
     expect(after.code, after.stderr).toBe(0);
     expect(JSON.parse(after.stdout)).toEqual({
       schema: 1,
@@ -53,7 +53,7 @@ test("docs detect lists root doc folders and files and reads configured paths", 
       paths: ["docs", "specs"],
     });
 
-    const afterText = await runCli(["docs", "detect"], dir);
+    const afterText = await runCliInProcess(["docs", "detect"], dir);
     expect(afterText.code, afterText.stderr).toBe(0);
     expect(afterText.stdout).toContain("configured: true");
     expect(afterText.stdout).toContain("paths: docs, specs");
@@ -74,7 +74,7 @@ test("docs init keeps other keys, passes policy check, and supports empty paths"
       }),
     );
 
-    const init = await runCli(["docs", "init", "--paths", "docs,specs", "--json"], dir);
+    const init = await runCliInProcess(["docs", "init", "--paths", "docs,specs", "--json"], dir);
     expect(init.code, init.stderr).toBe(0);
     expect(JSON.parse(init.stdout)).toEqual({
       schema: 1,
@@ -91,14 +91,14 @@ test("docs init keeps other keys, passes policy check, and supports empty paths"
       docs: { paths: ["docs", "specs"] },
     });
 
-    const check = await runCli(["policy", "check"], dir);
+    const check = await runCliInProcess(["policy", "check"], dir);
     expect(check.code, check.stderr).toBe(0);
 
-    const empty = await runCli(["docs", "init", "--paths", ""], dir);
+    const empty = await runCliInProcess(["docs", "init", "--paths", ""], dir);
     expect(empty.code, empty.stderr).toBe(0);
     expect(empty.stdout).toContain("docs.paths: (none)");
 
-    const detect = await runCli(["docs", "detect"], dir);
+    const detect = await runCliInProcess(["docs", "detect"], dir);
     expect(detect.code, detect.stderr).toBe(0);
     expect(detect.stdout).toContain("configured: true");
     expect(detect.stdout).toContain("paths: (none)");
@@ -107,7 +107,7 @@ test("docs init keeps other keys, passes policy check, and supports empty paths"
 
 test("docs init fails with not_found when policy file is missing and never creates it", async () => {
   await withTempGitRepo(async (dir) => {
-    const result = await runCli(["docs", "init", "--paths", "docs", "--json"], dir);
+    const result = await runCliInProcess(["docs", "init", "--paths", "docs", "--json"], dir);
     expect(result.code).toBe(3);
     const body = JSON.parse(result.stderr) as { error: { code: string; path: string } };
     expect(body.error.code).toBe("not_found");
@@ -118,9 +118,9 @@ test("docs init fails with not_found when policy file is missing and never creat
 
 test("docs init rejects invalid paths with validation error and field path", async () => {
   await withTempGitRepo(async (dir) => {
-    expect((await runCli(["policy", "init"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["policy", "init"], dir)).code).toBe(0);
     for (const invalid of ["/abs/docs", "../docs", "docs/../specs"]) {
-      const result = await runCli(["docs", "init", "--paths", invalid, "--json"], dir);
+      const result = await runCliInProcess(["docs", "init", "--paths", invalid, "--json"], dir);
       expect(result.code).toBe(2);
       const body = JSON.parse(result.stderr) as { error: { code: string; path: string } };
       expect(body.error.code).toBe("validation");
@@ -133,7 +133,7 @@ test("docs commands propagate non-ENOENT and invalid policy errors", async () =>
   await withTempGitRepo(async (dir) => {
     await mkdir(join(dir, "README.md"));
     await writeFile(join(dir, ".agent-relay.json"), "{");
-    const badPolicy = await runCli(["docs", "detect", "--json"], dir);
+    const badPolicy = await runCliInProcess(["docs", "detect", "--json"], dir);
     expect(badPolicy.code).toBe(2);
     const body = JSON.parse(badPolicy.stderr) as { error: { code: string; path: string } };
     expect(body.error.code).toBe("validation");
@@ -142,7 +142,7 @@ test("docs commands propagate non-ENOENT and invalid policy errors", async () =>
 
   await withTempGitRepo(async (dir) => {
     await mkdir(join(dir, ".agent-relay.json"));
-    const dirPolicy = await runCli(["docs", "init", "--paths", "docs"], dir);
+    const dirPolicy = await runCliInProcess(["docs", "init", "--paths", "docs"], dir);
     expect(dirPolicy.code).not.toBe(0);
   });
 });

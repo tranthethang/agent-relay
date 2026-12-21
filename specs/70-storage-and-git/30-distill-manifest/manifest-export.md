@@ -87,18 +87,18 @@ atry distill verify <run>
 
 ### Run header
 
-| Key         | Source                                                                                                                                                                                   |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`      | The run directory name.                                                                                                                                                                  |
-| `id`        | `run.json` `id`.                                                                                                                                                                         |
-| `slug`      | `run.json` `slug`.                                                                                                                                                                       |
-| `title`     | `run.json` `title`.                                                                                                                                                                      |
-| `base`      | `run.json` `base`.                                                                                                                                                                       |
-| `head`      | `git rev-parse HEAD` in `run.worktree.path` when set, else the repo root. When that fails for a worktree run, `git rev-parse <worktree.branch>` in the repo root. `null` when both fail. |
-| `lifecycle` | `run.json` `state.lifecycle`.                                                                                                                                                            |
-| `stage`     | `run.json` `state.stage`.                                                                                                                                                                |
-| `closedAt`  | The `ts` of the `closed` event, else of the `abandoned` event. `null` when neither exists.                                                                                               |
-| `stages`    | One `{ stage, tool, model }` for each `started` event, in file order. `model` is `null` when absent.                                                                                     |
+| Key         | Source                                                                                                        |
+| ----------- | ------------------------------------------------------------------------------------------------------------- |
+| `name`      | The run directory name.                                                                                       |
+| `id`        | `run.json` `id`.                                                                                              |
+| `slug`      | `run.json` `slug`.                                                                                            |
+| `title`     | `run.json` `title`.                                                                                           |
+| `base`      | `run.json` `base`.                                                                                            |
+| `head`      | `git rev-parse HEAD` in the git root of the repository that contains `.agent-relay/`. `null` when that fails. |
+| `lifecycle` | `run.json` `state.lifecycle`.                                                                                 |
+| `stage`     | `run.json` `state.stage`.                                                                                     |
+| `closedAt`  | The `ts` of the `closed` event, else of the `abandoned` event. `null` when neither exists.                    |
+| `stages`    | One `{ stage, tool, model }` for each `started` event, in file order. `model` is `null` when absent.          |
 
 `stages` keeps every review round, so two self-review rounds give two `self-review` entries.
 
@@ -141,7 +141,7 @@ atry distill knowledge new <run> --type <decision|lesson|gotcha> --slug <slug> -
 atry distill knowledge done <run>
 ```
 
-- `atry distill source <run>`: Collects plan, implement reports, review findings, candidate `scope` paths, `ruleFiles` (sorted repo-relative paths of detected root rule files `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `CONTRIBUTING.md`, without file contents), and derived `origin` metadata across all run lifecycles (including `planned`, `abandoned`, and cleaned-up worktrees).
+- `atry distill source <run>`: Collects plan, implement reports, review findings, candidate `scope` paths, `ruleFiles` (sorted repo-relative paths of detected root rule files `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `CONTRIBUTING.md`, without file contents), and derived `origin` metadata across all run lifecycles (including `planned` and `abandoned`).
 - `atry distill knowledge new <run>`: Allocates the next global 2-digit `id` (`max(existing) + 1`), rejects duplicate `(type, slug)` pairs, validates `--evidence` refs, derives `origin` from verified refs against `events.jsonl` and review JSON, validates and deduplicates optional `--tag` and `--supersedes` values, atomically scaffolds/appends `90-distill/knowledge/index.json`, and creates `{type}_{id}_{slug}.md`.
 - `atry distill knowledge done <run>`: Validates `90-distill/knowledge/index.json`, verifies every referenced `.md` file exists under `90-distill/knowledge/` with non-empty non-placeholder content, rejects orphan `.md` files in `90-distill/knowledge/`, and writes each file's `sha256` into `index.json`.
 
