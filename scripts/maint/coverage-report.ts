@@ -337,7 +337,8 @@ function lineBranchTotals(file: IstanbulFile): LineBranchTotals {
   return {
     coveredLines,
     totalLines: lineHits.size,
-    coveredBranches: branches.filter((count) => count > 0).length,
+    // @vitest/coverage-v8 can emit negative counts on executed branches after range merging.
+    coveredBranches: branches.filter((count) => count !== 0).length,
     totalBranches: branches.length,
   };
 }

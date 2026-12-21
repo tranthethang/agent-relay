@@ -613,6 +613,19 @@ test("assertCoverageBars passes a file at exactly 90 percent branches or with no
   });
 });
 
+test("assertCoverageBars counts negative merged branch counts as covered", async () => {
+  await withTempDir(async (root) => {
+    const file = countedFile(10, 10);
+    file.branchMap = { b0: { locations: [] } };
+    file.b = { b0: [64, -39] };
+    expect(() => {
+      assertCoverageBars(root, {
+        [join(root, "src", "merged.ts")]: file,
+      });
+    }).not.toThrow();
+  });
+});
+
 test("assertCoverageBars passes at 95 overall and above 90 per file", async () => {
   await withTempDir(async (root) => {
     expect(() => {
