@@ -23,7 +23,13 @@ import {
 import { withRunLock } from "../src/core/mutate.js";
 import { indexFromTasks } from "../src/core/plan.js";
 import { brainstormNewText, createBrainstorm, resolveFrom } from "../src/core/scaffold.js";
-import { ensurePlanReady, gitCommit, runCli, withTempDir, withTempGitRepo } from "./helper.js";
+import {
+  ensurePlanReady,
+  gitCommit,
+  runCliInProcess,
+  withTempDir,
+  withTempGitRepo,
+} from "./helper.js";
 import { createRun, writeTasks } from "./plan-helper.js";
 
 const task = { title: "One", deps: [] as string[], files: ["src/one.ts"] };
@@ -165,12 +171,14 @@ test("guard refuses a path outside the repo and a session that does not own the 
     await gitCommit(dir);
     const run = await createRun(dir, "guard-gap");
     await writeTasks(run, [{ title: "Kept", files: ["src/kept.ts"] }]);
-    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
     await ensurePlanReady(run);
-    expect((await runCli(["approve", run, "--via", "arg"], dir)).code).toBe(0);
-    expect((await runCli(["stage", "start", run, "implement", "--tool", "cursor"], dir)).code)
+    expect((await runCliInProcess(["approve", run, "--via", "arg"], dir)).code).toBe(0);
+    expect(
+      (await runCliInProcess(["stage", "start", run, "implement", "--tool", "cursor"], dir)).code,
+    )
       .toBe(0);
-    expect((await runCli(["claim", run, "T1", "--session", "ada"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["claim", run, "T1", "--session", "ada"], dir)).code).toBe(0);
     const outside = await guardPath(run, join(dir, "..", "outside.ts"));
     expect(outside.allowed).toBe(false);
     const runFile = await guardPath(run, join(run, "events.jsonl"));
@@ -187,25 +195,25 @@ test("plan and close verbs report invalid files, cycles, and empty reasons", asy
     await gitCommit(dir);
     const run = await createRun(dir, "plan-gap");
     await writeTasks(run, [{ title: "Outside", files: ["../outside.ts"] }]);
-    const outside = await runCli(["plan", "done", run], dir);
+    const outside = await runCliInProcess(["plan", "done", run], dir);
     expect(outside.code).toBe(2);
     expect(outside.stderr).toContain("tasks[0].files[0]");
     await writeTasks(run, [
       { title: "First", deps: ["T2"], files: ["src/first.ts"] },
       { title: "Second", deps: ["T1"], files: ["src/second.ts"] },
     ]);
-    const cycle = await runCli(["plan", "done", run], dir);
+    const cycle = await runCliInProcess(["plan", "done", run], dir);
     expect(cycle.code).toBe(2);
     expect(cycle.stderr).toContain("cycle");
     const fresh = await createRun(dir, "plan-new-gap");
-    expect((await runCli(["plan", "new", fresh], dir)).code).toBe(0);
-    const again = await runCli(["plan", "new", fresh], dir);
+    expect((await runCliInProcess(["plan", "new", fresh], dir)).code).toBe(0);
+    const again = await runCliInProcess(["plan", "new", fresh], dir);
     expect(again.code).toBe(2);
     expect(again.stderr).toContain("already exists");
-    const abandon = await runCli(["close", run, "--abandon", " "], dir);
+    const abandon = await runCliInProcess(["close", run, "--abandon", " "], dir);
     expect(abandon.code).toBe(2);
     expect(abandon.stderr).toContain("reason is empty");
-    const waive = await runCli(["close", run, "--waive-review", " "], dir);
+    const waive = await runCliInProcess(["close", run, "--waive-review", " "], dir);
     expect(waive.code).toBe(2);
     expect(waive.stderr).toContain("reason is empty");
   });
@@ -232,13 +240,15 @@ test("claim and steal reject an empty session, a bad ttl, and a foreign lock", a
     await gitCommit(dir);
     const run = await createRun(dir, "claim-gap");
     await writeTasks(run, [{ title: "Kept", files: ["src/kept.ts"] }]);
-    expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+    expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
     await ensurePlanReady(run);
-    expect((await runCli(["approve", run, "--via", "arg"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["approve", run, "--via", "arg"], dir)).code).toBe(0);
     await expect(claimTask(run, "T1", "ada")).rejects.toMatchObject({
       message: expect.stringContaining("run is approved"),
     });
-    expect((await runCli(["stage", "start", run, "implement", "--tool", "cursor"], dir)).code)
+    expect(
+      (await runCliInProcess(["stage", "start", run, "implement", "--tool", "cursor"], dir)).code,
+    )
       .toBe(0);
     await expect(claimTask(run, "T1", " ")).rejects.toMatchObject({ fieldPath: "session" });
     await expect(claimTask(run, "nope", "ada")).rejects.toMatchObject({ fieldPath: "task" });
@@ -246,17 +256,20 @@ test("claim and steal reject an empty session, a bad ttl, and a foreign lock", a
       fieldPath: "ttl",
     });
     await expect(assertClaimOwner(run, "T1", "ada")).resolves.toBeUndefined();
-    expect((await runCli(["claim", run, "T1", "--session", "ada"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["claim", run, "T1", "--session", "ada"], dir)).code).toBe(0);
     await expect(assertClaimOwner(run, "T1", "bob")).rejects.toMatchObject({
       message: "lock held by ada",
     });
     await expect(releaseClaimLock(run, "T1", undefined)).resolves.toBeUndefined();
     await expect(releaseClaimLock(run, "T9", "ada")).resolves.toBeUndefined();
     await expect(claimTask(run, "T9", "ada")).rejects.toMatchObject({ message: "task not found" });
-    const forced = await runCli(["release", run, "T1", "--session", "bob", "--force"], dir);
+    const forced = await runCliInProcess(
+      ["release", run, "T1", "--session", "bob", "--force"],
+      dir,
+    );
     expect(forced.code).toBe(2);
     expect(forced.stderr).toContain("reason is empty");
-    const reasoned = await runCli(
+    const reasoned = await runCliInProcess(
       ["release", run, "T1", "--session", "ada", "--reason", "pause"],
       dir,
     );

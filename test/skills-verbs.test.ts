@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { versionMeets } from "../src/core/preflight.js";
-import { runCli } from "./helper.js";
+import { runCliInProcess } from "./helper.js";
 import { skillMinimumVersion, skillNames, skillText } from "./skill-text.js";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
@@ -30,7 +30,7 @@ export function atryCommands(text: string): string[][] {
 export async function unknownCommands(text: string): Promise<string[]> {
   const unknown: string[] = [];
   for (const path of atryCommands(text)) {
-    const help = await runCli([...path, "--help"], repoRoot);
+    const help = await runCliInProcess([...path, "--help"], repoRoot);
     const output = `${help.stdout}${help.stderr}`;
     if (help.code !== 0 || !output.includes(`Usage: atry ${path.join(" ")}`)) {
       unknown.push(path.join(" "));

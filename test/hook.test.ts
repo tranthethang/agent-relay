@@ -8,7 +8,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { runHookCheck } from "../src/cli/hook.js";
 import { findRelayDir } from "../src/core/discover.js";
 import { hookCheck, hookCommand, hookMatcher, installHook } from "../src/core/hook.js";
-import { cliPath, gitCommit, runCli, withTempDir, withTempGitRepo } from "./helper.js";
+import { cliPath, gitCommit, runCliInProcess, withTempDir, withTempGitRepo } from "./helper.js";
 import { createRun, startImplement, writeTasks } from "./plan-helper.js";
 
 const execFileAsync = promisify(execFile);
@@ -59,9 +59,9 @@ async function implementingRun(dir: string, slug: string, policy?: object): Prom
     { title: "Own", files: ["src/own.ts"] },
     { title: "Later", files: ["src/later.ts"] },
   ]);
-  expect((await runCli(["plan", "done", run], dir)).code).toBe(0);
+  expect((await runCliInProcess(["plan", "done", run], dir)).code).toBe(0);
   await startImplement(dir, run);
-  expect((await runCli(["task", "start", run, "T1"], dir)).code).toBe(0);
+  expect((await runCliInProcess(["task", "start", run, "T1"], dir)).code).toBe(0);
   return run;
 }
 
@@ -75,10 +75,13 @@ test("hook install adds one PreToolUse entry and keeps other settings", async ()
         hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "x" }] }] },
       }),
     );
-    const first = await runCli(["hook", "install", "--tool", "claude-code", "--json"], dir);
+    const first = await runCliInProcess(
+      ["hook", "install", "--tool", "claude-code", "--json"],
+      dir,
+    );
     expect(first.code).toBe(0);
     expect(JSON.parse(first.stdout)).toMatchObject({ schema: 1, status: "added" });
-    const second = await runCli(["hook", "install", "--tool", "claude-code"], dir);
+    const second = await runCliInProcess(["hook", "install", "--tool", "claude-code"], dir);
     expect(second.code).toBe(0);
     expect(second.stdout).toContain("hook: present");
     const settings = JSON.parse(await readFile(join(dir, ".claude", "settings.json"), "utf8")) as {
@@ -109,7 +112,7 @@ test("hook install creates the settings file when it is missing", async () => {
 
 test("hook install refuses an unknown tool and bad settings", async () => {
   await withTempGitRepo(async (dir) => {
-    const tool = await runCli(["hook", "install", "--tool", "cursor"], dir);
+    const tool = await runCliInProcess(["hook", "install", "--tool", "cursor"], dir);
     expect(tool.code).toBe(1);
     expect(tool.stderr).toContain("hook install supports only claude-code");
 
@@ -126,7 +129,7 @@ test("hook install refuses an unknown tool and bad settings", async () => {
     ];
     for (const [text, message] of cases) {
       await writeFile(path, text);
-      const result = await runCli(["hook", "install", "--tool", "claude-code"], dir);
+      const result = await runCliInProcess(["hook", "install", "--tool", "claude-code"], dir);
       expect(result.code).toBe(2);
       expect(result.stderr).toContain(message);
       expect(await readFile(path, "utf8")).toBe(text);
@@ -323,7 +326,7 @@ test("hook check skips non-implementing runs without reading events.jsonl", asyn
     const planned = await createRun(dir, "hook-skip-planned");
     await writeFile(join(planned, "events.jsonl"), "{\n");
     const closed = await createRun(dir, "hook-skip-closed");
-    expect((await runCli(["close", closed, "--abandon", "done"], dir)).code).toBe(0);
+    expect((await runCliInProcess(["close", closed, "--abandon", "done"], dir)).code).toBe(0);
     await writeFile(join(closed, "events.jsonl"), "{\n");
     await implementingRun(dir, "hook-active");
     vi.mocked(readFile).mockClear();

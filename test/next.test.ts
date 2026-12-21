@@ -5,7 +5,7 @@ import { type EventLine } from "../src/core/event.js";
 import { explainNextWithChoices, formatAge, nextActions, nextStep } from "../src/core/next.js";
 import { reduceEvents } from "../src/core/reduce.js";
 import { type PlanIndex } from "../src/core/tasks.js";
-import { gitCommit, reachReview, runCli, withTempDir, withTempGitRepo } from "./helper.js";
+import { gitCommit, reachReview, runCliInProcess, withTempDir, withTempGitRepo } from "./helper.js";
 import { plannedState, runCache, seedRelay, seedRun } from "./seed.js";
 
 const start = Date.parse("2026-10-17T00:00:00.000Z");
@@ -260,7 +260,7 @@ test("nextActions lists eligible tasks and review or close choices", () => {
 test("next walks the plan states before approve", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli([
+    const created = await runCliInProcess([
       "run",
       "new",
       "--slug",
@@ -272,10 +272,10 @@ test("next walks the plan states before approve", async () => {
     expect(created.code, created.stderr).toBe(0);
     const run = JSON.parse(created.stdout) as { path: string; id: string };
 
-    const empty = await runCli(["next", run.id, "--json"], dir);
+    const empty = await runCliInProcess(["next", run.id, "--json"], dir);
     expect(JSON.parse(empty.stdout)).toMatchObject({ command: `atry plan new ${run.id}` });
 
-    await runCli(["plan", "new", run.path], dir);
+    await runCliInProcess(["plan", "new", run.path], dir);
     await writeFile(
       join(run.path, "10-plan", "overview.md"),
       "# Overview\n\n## Goal\n\nShip the plan.\n",
@@ -284,11 +284,11 @@ test("next walks the plan states before approve", async () => {
       join(run.path, "10-plan", "tasks.input.json"),
       `${JSON.stringify({ schema: 1, tasks: [{ title: "One", deps: [], files: [] }] })}\n`,
     );
-    const noIndex = await runCli(["next", run.id, "--json"], dir);
+    const noIndex = await runCliInProcess(["next", run.id, "--json"], dir);
     expect(JSON.parse(noIndex.stdout)).toMatchObject({ command: `atry plan done ${run.id}` });
 
-    await runCli(["plan", "done", run.path], dir);
-    const thin = await runCli(["next", run.id, "--json"], dir);
+    await runCliInProcess(["plan", "done", run.path], dir);
+    const thin = await runCliInProcess(["next", run.id, "--json"], dir);
     expect(JSON.parse(thin.stdout)).toMatchObject({
       command: `atry approve ${run.id} --preview`,
       reason: "The plan is incomplete.",
@@ -298,7 +298,7 @@ test("next walks the plan states before approve", async () => {
       join(run.path, "10-plan", "T1.md"),
       "# T1: One\n\n## Detail\n\nDo it.\n\n## Acceptance\n\n- It works.\n",
     );
-    const ready = await runCli(["next", run.id, "--json"], dir);
+    const ready = await runCliInProcess(["next", run.id, "--json"], dir);
     expect(JSON.parse(ready.stdout)).toMatchObject({
       command: `atry approve ${run.id} --preview`,
       reason: "The plan is waiting for approval.",
@@ -380,7 +380,7 @@ test("atry next covers each lifecycle", async () => {
       };
       await seedRun(relay, name, cache, item.events);
       const command = item.command.replaceAll("1792208725", id);
-      const result = await runCli(["next", "--json", name], root);
+      const result = await runCliInProcess(["next", "--json", name], root);
       expect(result.code, `${item.lifecycle} ${result.stderr}`).toBe(0);
       const body = JSON.parse(result.stdout) as {
         actions: { kind: string; read: string[] }[];
@@ -396,7 +396,7 @@ test("atry next covers each lifecycle", async () => {
         else expect(action.read.length).toBeGreaterThan(0);
       }
       if (command === "none") expect(body.actions).toEqual([]);
-      const text = await runCli(["next", name], root);
+      const text = await runCliInProcess(["next", name], root);
       expect(text.stdout).toContain(`recommendation: ${command}`);
       expect(text.stdout).toContain("state:");
       expect(text.stdout).toContain("actions:");
@@ -407,20 +407,20 @@ test("atry next covers each lifecycle", async () => {
 test("next commands run after only <tool> and <model> are replaced", async () => {
   await withTempGitRepo(async (dir) => {
     await gitCommit(dir);
-    const created = await runCli(
+    const created = await runCliInProcess(
       ["run", "new", "--slug", "placeholders", "--title", "Placeholders", "--json"],
       dir,
     );
     const run = JSON.parse(created.stdout) as { path: string; id: string };
     await reachReview(run.path, dir);
-    const next = JSON.parse((await runCli(["next", run.id, "--json"], dir)).stdout) as {
+    const next = JSON.parse((await runCliInProcess(["next", run.id, "--json"], dir)).stdout) as {
       actions: { kind: string; command: string; requiresModel?: true }[];
     };
     const action = next.actions[0];
     expect(action?.kind).toBe("review-new");
     expect(action?.command).toBe(`atry review new ${run.id} self --tool <tool>`);
     const filled = (action?.command ?? "").replace("<tool>", "cursor").replace("<model>", "m");
-    const result = await runCli(filled.split(" ").slice(1), dir);
+    const result = await runCliInProcess(filled.split(" ").slice(1), dir);
     expect(result.code, result.stderr).toBe(0);
 
     const cross = explainNextWithChoices(`atry review new ${run.id} cross`).actions[0];

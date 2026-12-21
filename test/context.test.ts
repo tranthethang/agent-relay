@@ -2,7 +2,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { contextFor } from "../src/core/context.js";
-import { runCli, withTempDir } from "./helper.js";
+import { runCliInProcess, withTempDir } from "./helper.js";
 import { createdEvent, plannedState, runCache, runName, seedRelay, seedRun } from "./seed.js";
 
 const selfReview = {
@@ -184,7 +184,7 @@ test("contextFor returns run fields, tasks, the latest review, and stage paths",
 test("atry context --json returns the same fields", async () => {
   await withTempDir(async (root) => {
     await seedContext(root);
-    const result = await runCli(["context", runName, "--json", "--task", "T1"], root);
+    const result = await runCliInProcess(["context", runName, "--json", "--task", "T1"], root);
     expect(result.code).toBe(0);
     const body = JSON.parse(result.stdout) as {
       task: { plan: string };
@@ -193,12 +193,12 @@ test("atry context --json returns the same fields", async () => {
     expect(body.task.plan).toBe("10-plan/T1.md");
     expect(body.reviews.self.claimed.open).toBe(1);
     expect(body.reviews.cross.claimed.tool).toBe("antigravity");
-    const missing = await runCli(["context", "--json"], root);
+    const missing = await runCliInProcess(["context", "--json"], root);
     expect(missing.code).toBe(1);
     expect(JSON.parse(missing.stderr)).toMatchObject({ error: { code: "usage", path: "run" } });
-    const bad = await runCli(["context", runName, "--task", "nope"], root);
+    const bad = await runCliInProcess(["context", runName, "--task", "nope"], root);
     expect(bad.code).toBe(2);
-    const unknown = await runCli(["context", runName, "--task", "T9"], root);
+    const unknown = await runCliInProcess(["context", runName, "--task", "T9"], root);
     expect(unknown.code).toBe(3);
   });
 });
@@ -206,7 +206,7 @@ test("atry context --json returns the same fields", async () => {
 test("atry context outputs readable text and handles edge cases", async () => {
   await withTempDir(async (root) => {
     const runDir = await seedContext(root);
-    const textCli = await runCli(["context", runName, "--task", "T1"], root);
+    const textCli = await runCliInProcess(["context", runName, "--task", "T1"], root);
     expect(textCli.code).toBe(0);
     expect(textCli.stdout).toContain(`run: ${runName}`);
     expect(textCli.stdout).toContain("stage: cross-review");
@@ -264,7 +264,7 @@ test("atry context reads a review JSON that keeps the removed tests key", async 
       join(runDir, "30-self-review", "02.json"),
       `${JSON.stringify({ ...selfReview, tests: "pass" })}\n`,
     );
-    const cli = await runCli(["context", runName, "--json"], root);
+    const cli = await runCliInProcess(["context", runName, "--json"], root);
     expect(cli.code).toBe(0);
     const body = JSON.parse(cli.stdout) as {
       schema: number;
@@ -283,7 +283,7 @@ test("atry context still refuses an unknown review key", async () => {
       join(runDir, "30-self-review", "02.json"),
       `${JSON.stringify({ ...selfReview, nope: true })}\n`,
     );
-    const cli = await runCli(["context", runName], root);
+    const cli = await runCliInProcess(["context", runName], root);
     expect(cli.code).toBe(2);
     expect(cli.stderr).toContain("30-self-review/02.json");
   });
