@@ -1,6 +1,6 @@
 ---
 name: atry-cross-review
-description: "Perform an independent cross-review of an agent-relay (atry) run, record cross-review decisions, or close a cross-reviewed run. Use this when self-review is done, or atry next recommends review cross, cross-review decide, or close after cross-review. Do not use it before self-review, to implement planned tasks, or to close a self-reviewed-only run (use atry-self-review)."
+description: "Give an independent second review of an atry run after self-review is done, record cross-review decisions, or close a cross-reviewed run. Use this when the user asks for a cross-review or second reviewer on an atry run, or atry next recommends review cross. Do not use it before self-review, to implement tasks, or to close a run reviewed only by self-review (use atry-self-review)."
 metadata:
   requires-atry: ">=0.12.3"
 ---

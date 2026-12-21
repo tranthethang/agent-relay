@@ -118,13 +118,13 @@ after you edit a skill, and replace the rows with its output.
 | brainstorm   | references/writing.md, references/file-conventions.md, references/lenses.md                                                                               |  11394 |   2849 |
 | plan         | references/writing.md, references/file-conventions.md, references/example-overview.md                                                                     |  14012 |   3503 |
 | implement    | references/writing.md, references/file-conventions.md, references/example-implement.md                                                                    |  13928 |   3482 |
-| self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       |  18876 |   4719 |
-| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md |  19042 |   4761 |
+| self-review  | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-review.md       |  18875 |   4719 |
+| cross-review | references/writing.md, references/reviewer-conduct.md, references/review-checklist.md, references/file-conventions.md, references/example-cross-review.md |  19051 |   4763 |
 | distill      | references/writing.md, references/templates.md, references/file-conventions.md                                                                            |  13422 |   3356 |
-| drift        | references/writing.md, references/file-conventions.md                                                                                                     |  10958 |   2740 |
-| lite         | references/writing.md, references/file-conventions.md, references/review-checklist.md, references/reviewer-conduct.md                                     |  16908 |   4227 |
+| drift        | references/writing.md, references/file-conventions.md                                                                                                     |  10902 |   2726 |
+| lite         | references/writing.md, references/file-conventions.md, references/review-checklist.md, references/reviewer-conduct.md                                     |  16959 |   4240 |
 | start        | (none)                                                                                                                                                    |   3600 |    900 |
-| total        |                                                                                                                                                           | 122140 |  30537 |
+| total        |                                                                                                                                                           | 122143 |  30538 |
 
 `test/skill-tokens.test.ts` reads `maxTokens` from `evals/scenarios.json`. It
 fails when a stage reaches `maxTokens` minus 50. It also fails when the total
