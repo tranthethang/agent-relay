@@ -36,6 +36,17 @@ test("cross-review asks before close and gates the yes token", () => {
   expect(assertNoShellSnippet(crossReview)).toBeUndefined();
 });
 
+test("review skills ask open questions before the next loop step and before close", () => {
+  for (const text of [selfReview, crossReview]) {
+    expect(text).toContain(
+      "After `review done`, show the user each card in `open` and wait for the answers.",
+    );
+    expect(text).toContain(
+      "Ask the user each `open` question in it that has no `decided` event.",
+    );
+  }
+});
+
 function conductText(skill: string): string {
   return readFileSync(
     new URL(`../skills/${skill}/references/reviewer-conduct.md`, import.meta.url),

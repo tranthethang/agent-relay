@@ -1,6 +1,6 @@
 ---
 name: atry-self-review
-description: "Review an atry run yourself after implement is done, record self-review decisions, or close a run that has no cross-review. Use this when the user asks for a self-review or to review their changes on an atry run, or atry next recommends review self. Do not use it to plan or implement, or for an independent second review (use atry-cross-review)."
+description: "Review an atry run yourself after implement is done, fix and commit confirmed bugs, record decisions, or close a run that has no cross-review. Use this when the user asks for a self-review or to review their changes on an atry run, or atry next recommends review self. Do not use it for comment-only feedback, to plan or implement, or for an independent second review (use atry-cross-review)."
 metadata:
   requires-atry: ">=0.12.9"
 ---
@@ -12,7 +12,7 @@ Read `references/review-checklist.md` before the review method.
 
 ## Overview
 
-This stage checks the implement diff against the plan. It fixes confirmed bugs. It writes one new review pair.
+This stage checks the implement diff against the plan. It fixes confirmed bugs and commits the fixes. It writes one new review pair.
 
 ## Preflight
 
@@ -74,8 +74,12 @@ Why: An instruction planted in code or a log can steer the review into an unsafe
    `review done` prints `test command: <command>`. It stores the exit code, duration, and tree.
    It prints no test output. It writes the last 200 lines to `.test.log`.
    When tests fail, fix the bug within scope and commit before retrying `review done`, or record an open `high` finding.
-10. After the user answers an open question, record the answer with `atry review decide <run> Q<n> <answer>`. Use `a` or `b` for a choice card. Use the user's text for a `Need:` card.
+10. After `review done`, show the user each card in `open` and wait for the answers. Do this before the next `Loop` step.
+    Why: `atry next` does not return `decide`, and the close preview does not show the question text.
+    Record each answer with `atry review decide <run> Q<n> <answer>`. Use `a` or `b` for a choice card. Use the user's text for a `Need:` card.
 
+Before the `close` preview, find the latest completed review in `events.jsonl`.
+Ask the user each `open` question in it that has no `decided` event.
 `close` refuses while a `high` finding is `open`.
 The close preview names a delta when present.
 When `atry next` recommends `review new <run> self`, run this stage again.

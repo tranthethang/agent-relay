@@ -67,3 +67,11 @@ test("plan includes affected-docs confirmation inside Create before plan done", 
     create.indexOf("Run `atry plan done <run>`"),
   );
 });
+
+test("plan resumes a named run without creating a second run", () => {
+  const create = /^## Create[\s\S]*?(?=^## )/m.exec(text)?.[0] ?? "";
+  expect(create).toContain("When the user names any other run, do not create a run.");
+  expect(create).toContain("- `plan new`: continue at step 3.");
+  expect(create).toContain("- `plan done`: continue at step 5.");
+  expect(create).toContain("Fill each item in `missing`");
+});

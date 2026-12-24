@@ -69,3 +69,9 @@ test("drift clarifies write exceptions and verifies cross-review completion", ()
   expect(sync.indexOf("events.jsonl")).toBeLessThan(sync.indexOf("Inspect the git diff"));
   expect(text).toContain("exclude them from the docs-only `atry-lite` run");
 });
+
+test("drift ends the diff at the source run and stops on a failed command", () => {
+  expect(text).toContain("Inspect the git diff from `run.base` to the source run's end commit");
+  expect(text).toContain("the latest `completed` event in `events.jsonl` that has a `head`");
+  expect(text).toContain("Stop when a command fails.");
+});

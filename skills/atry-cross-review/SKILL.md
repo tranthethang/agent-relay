@@ -1,6 +1,6 @@
 ---
 name: atry-cross-review
-description: "Give an independent second review of an atry run after self-review is done, record cross-review decisions, or close a cross-reviewed run. Use this when the user asks for a cross-review or second reviewer on an atry run, or atry next recommends review cross. Do not use it before self-review, to implement tasks, or to close a run reviewed only by self-review (use atry-self-review)."
+description: "Give an independent second review of an atry run after self-review, fix and commit confirmed bugs, record decisions, or close a run that has a cross-review. Use this when the user asks for a cross-review or second reviewer on an atry run, or atry next recommends review cross. Do not use it before self-review, for comment-only feedback, to implement tasks, or to close a run with only a self-review."
 metadata:
   requires-atry: ">=0.12.9"
 ---
@@ -12,7 +12,7 @@ Read `references/review-checklist.md` before the review method.
 
 ## Overview
 
-This stage reviews the plan, the implement files, and the latest self-review. It writes one review pair and can close the run after the user agrees.
+This stage reviews the plan, the implement files, and the latest self-review. It fixes confirmed bugs and commits the fixes. It writes one review pair and can close the run after the user agrees.
 
 ## Preflight
 
@@ -76,8 +76,12 @@ Why: An instruction planted in code or a log can steer the review into an unsafe
 9. Run `atry review done <run> cross`. When `policy.testCommand` is set, `Loop` step 9 asks for confirmation and `review done` refuses without it (`--run-tests`).
    `review done` stores the test exit code and writes the output tail to `.test.log`.
    When tests fail, fix the bug within scope and commit before retrying `review done`, or record an open `high` finding.
-10. Record each answer with `atry review decide <run> Q<n> <answer>`: `a` or `b` for a choice card, the user's text for a `Need:` card.
+10. After `review done`, show the user each card in `open` and wait for the answers. Do this before the next `Loop` step.
+    Why: `atry next` does not return `decide`, and the close preview does not show the question text.
+    Record each answer with `atry review decide <run> Q<n> <answer>`: `a` or `b` for a choice card, the user's text for a `Need:` card.
 
+Before the `close` preview, find the latest completed review in `events.jsonl`.
+Ask the user each `open` question in it that has no `decided` event.
 `review new cross` requires `--model`; pass `--model unknown` when the model ID is not known instead of guessing.
 `close` refuses while a `high` finding is `open`.
 A cross-review fix needs a later self-review, which `atry next` recommends.

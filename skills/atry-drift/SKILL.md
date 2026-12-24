@@ -1,6 +1,6 @@
 ---
 name: atry-drift
-description: "Find docs made stale by one closed or cross-reviewed atry run, citing doc:line and file:line, then prepare a docs-only follow-up run. Use this when the user asks to sync or check docs after a completed atry run. Do not use it before cross-review, for code changes, or for a whole-repo audit. Run the follow-up with atry-lite."
+description: "Find docs made stale by one atry run that is closed or cross-reviewed, citing doc:line and file:line, then prepare a docs-only follow-up run. Use this when the user asks to sync or check docs after an atry run, including one closed with only a self-review. Do not use it on an open run without a completed cross-review, for code changes, or for a whole-repo audit. Run the follow-up with atry-lite."
 metadata:
   requires-atry: ">=0.12.9"
 ---
@@ -11,7 +11,7 @@ Before you write a report, read `references/writing.md`.
 
 ## Overview
 
-This skill runs after `atry-cross-review` on one source run.
+This skill runs on one source run that is closed or has a completed cross-review.
 It inspects the run diff and events, reports stale docs, and updates them in a new `atry-lite` run.
 
 ## Preflight
@@ -41,6 +41,8 @@ One exception applies: `atry docs init` writes `.agent-relay.json` after the dev
 Do not edit docs inside the source run; apply all docs edits inside the new `atry-lite` run.
 Why: Editing the source run after review breaks its `strict.scope` and `treeMatch` checks.
 
+Stop when a command fails. Show the error to the user.
+
 Never edit `.agent-relay.json` by hand; always use `atry docs init`.
 Why: `atry docs init` validates paths through the policy schema and preserves existing keys.
 
@@ -48,7 +50,9 @@ Why: `atry docs init` validates paths through the policy schema and preserves ex
 
 1. Run `atry context <run> --json` to read `run.base`, `paths.plan`, `reviews`, and `paths.run`.
    Check `events.jsonl` for a `closed` lifecycle or a `cross-review` `completed` event. When neither exists, stop and tell the developer to finish `atry-cross-review` first.
-2. Inspect the git diff from `run.base` and the run `events`.
+2. Inspect the git diff from `run.base` to the source run's end commit, and the run `events`.
+   The end commit is `head` in the latest `completed` event in `events.jsonl` that has a `head`.
+   Why: A diff to the current HEAD can include commits from later runs.
 3. Run `atry docs detect --json` to read `configured`, `paths`, and `candidates`.
 4. When `configured` is `false`, show `candidates`, ask the developer for paths, and run `atry docs init --paths <paths>`.
 5. When `paths` is empty (`[]`), emit `No docs configured.` and stop.
