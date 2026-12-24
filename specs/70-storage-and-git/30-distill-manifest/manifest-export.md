@@ -162,7 +162,7 @@ Each `--evidence` entry is validated before writing the scaffold or `index.json`
 
 ### Knowledge Index Schema
 
-`90-distill/knowledge/index.json` keeps strict validation (`schema: 1`, `runId`, and `items[]`) with optional top-level project identity fields populated on creation and preserved (filling only missing fields) on append. Legacy `index.json` files that omit the optional top-level fields remain valid. `90-distill/manifest.json` is unchanged, and lifecycle `status` is deferred to the MCP indexer.
+`90-distill/knowledge/index.json` keeps strict validation (`schema: 1`, `runId`, and `items[]`) with optional top-level project identity fields populated on creation and preserved (filling only missing fields) on append. Legacy `index.json` files that omit the optional top-level fields remain valid. `90-distill/manifest.json` is unchanged. The index does not record a lifecycle `status`.
 
 Top-level fields:
 
@@ -190,3 +190,68 @@ Item fields:
 | `tags`       | `string[]` (`^[a-z0-9]+(-[a-z0-9]+)*$`), optional        | Lowercase kebab-case domain tags; omitted when empty.           |
 | `supersedes` | `string[]` (`<runId>/<type>_<id>_<slug>`), optional      | Directional refs to superseded items; omitted when empty.       |
 | `sha256`     | 64-hex string or `null`                                  | `null` on scaffold; populated by `atry distill knowledge done`. |
+
+## Push to agentmemory
+
+```bash
+atry distill push <run> --item <id>...
+```
+
+`src/core/distill-push.ts` sends the selected items to an [agentmemory](https://github.com/rohitg00/agentmemory) server. The push is optional. No other `atry` command needs the server. `specs/90-maintainer/40-security/security.md` describes the URL and secret rules.
+
+### Checks before the first request
+
+- `--item` is required and repeatable. A repeated id counts once.
+- An item needs a recorded `sha256`, a file that matches it, and content that is not a placeholder. Run `atry distill knowledge done` after an edit.
+- One bad item stops the whole push, and no request is sent.
+
+### Field mapping
+
+| agentmemory field | Source                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------- |
+| `content`         | The item text without the first `# `, then one line with run id, item, `origin`, and `baseCommit` |
+| `type`            | `decision` to `architecture`, `gotcha` to `bug`, `lesson` to `workflow`                           |
+| `files`           | `scope`                                                                                           |
+| `concepts`        | `tags`, or an empty list                                                                          |
+| `project`         | `AGENTMEMORY_PROJECT_NAME`, or the directory name of the main repository                          |
+
+- From a linked worktree, `project` is still the main repository name. A submodule or a separate git directory uses its own top level. `project` does not use `repo` from `index.json`.
+- `supersedes` is not sent. The older memory stays in the store.
+- An update sends `content` only. The server keeps the old `files` and `concepts`.
+
+### Push state
+
+`90-distill/knowledge/pushed.json` has a strict schema:
+
+```json
+{
+  "schema": 1,
+  "entries": [
+    {
+      "server": "http://localhost:3111",
+      "item": "01",
+      "memoryId": "mem_example",
+      "sha256": "<64 hex chars>",
+      "pushedAt": "2026-12-24T07:00:00.000Z"
+    }
+  ]
+}
+```
+
+One entry exists for each `server` origin and `item` pair. The file does not hold the secret. An invalid file is refused and stays unchanged.
+
+| Entry for this server | Request                      | Status      |
+| --------------------- | ---------------------------- | ----------- |
+| None                  | `POST /agentmemory/remember` | `created`   |
+| Same `sha256`         | None                         | `unchanged` |
+| Different `sha256`    | `POST /agentmemory/evolve`   | `updated`   |
+
+When the server answers `/evolve` with the code `unchanged`, the entry gets the new `sha256` and the status is `unchanged`.
+
+### Failures
+
+- The command stops at the first failed item. It writes `pushed.json` after each item, so earlier results stay recorded.
+- The command does not retry. After a timeout, a lost connection, or an unreadable response, the error says that the write may have succeeded.
+- When `/evolve` returns 404 (`not_found`) or 409 (`not_latest`), the push stops and names `pushed.json`. It does not create a replacement memory. Check the memory on the server, then correct or remove that entry.
+- When the server stored a memory but `pushed.json` was not written, the error has the memory id.
+- Do not push the same run from two sessions at the same time. The command takes no lock.

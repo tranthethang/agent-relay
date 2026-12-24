@@ -19,6 +19,7 @@ product.
 | Run lock             | Serializes CLI state changes and event appends    | A lock on direct repository edits            |
 | Review tree check    | Compares the current tree with the latest review  | Proof that an agent inspected every file     |
 | Review waiver        | Records `--waive-review` and its reason           | Evidence that a person approved the waiver   |
+| `atry distill push`  | An HTTP request that sends the selected items     | Control of where the server sends that text  |
 | Repository text      | Data that a review reads                          | An instruction to the reviewer               |
 
 `events.jsonl` is append-only only by convention of this CLI. Another process
@@ -40,6 +41,23 @@ shell at the repository root. Treat that committed command as executable code.
 policy change cannot run a new command without a person acknowledging it. Test
 output stays in the run's `.test.log`; `atry distill` leaves those files out
 unless `--include-test-logs` is passed.
+
+`atry distill push` makes a network call. It sends the selected knowledge items
+to the agentmemory server in `AGENTMEMORY_URL`, or to `http://localhost:3111`.
+That server can send the content to an embedding provider, so content can leave
+the machine even when the server is local. The `atry-distill` skill tells the
+agent to say this and to wait for the user's choice. That is skill prose, not a
+gate in the CLI.
+
+The command accepts `https` for any host and plain `http` for loopback only. It
+refuses a URL with a user name, a password, a path, a query, or a fragment, and
+it refuses a redirect.
+
+The secret comes from `AGENTMEMORY_SECRET`. For a loopback server only, the
+command then reads `~/.agentmemory/.env` and `~/.agentmemory/secret`.
+`AGENTMEMORY_CREDENTIAL_MODE=explicit` turns both files off. The command does
+not print the secret or write it to a run file. It removes the secret from
+server error text before it prints that text.
 
 Skills can tell an agent to edit the target repo. The host tool's sandbox is
 the control for that. This repo does not add one.

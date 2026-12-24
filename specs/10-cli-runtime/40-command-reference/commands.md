@@ -54,6 +54,7 @@ atry distill verify <run>
 atry distill source <run>
 atry distill knowledge new <run> --type <decision|lesson|gotcha> --slug <slug> --title <title> --evidence <ref...> [--scope <path...>] [--tag <tag...>] [--supersedes <ref...>]
 atry distill knowledge done <run>
+atry distill push <run> --item <id>...
 ```
 
 ## Behavior notes
@@ -177,4 +178,11 @@ The `--json` result adds `stale` and `newEvents` and keeps `schema` 1.
 `atry distill source <run>` collects plan, implement, review findings, candidate `scope` paths, detected repo root `ruleFiles` paths, and derived `origin` metadata without mutating `events.jsonl`.
 `atry distill knowledge new <run>` scaffolds a knowledge item in `90-distill/knowledge/index.json` and creates `{type}_{id}_{slug}.md`, deriving `origin` from `--evidence` and recording optional `--tag` and `--supersedes` metadata.
 `atry distill knowledge done <run>` validates `90-distill/knowledge/index.json`, rejects missing, placeholder, or orphan `.md` files, and records each file's `sha256`.
+`atry distill push <run> --item <id>` sends the selected knowledge items to an agentmemory server over HTTP. `--item` is required and repeatable, and items go in the given order. The command checks every item, the URL, and the secret before the first request. It prints the server origin, the project, and one line for each item:
+
+- `created`: the server stored a new memory.
+- `updated`: the item changed after the last push, and the server stored a new version.
+- `unchanged`: the server already has this content.
+
+The command does not retry. It records each memory id in `90-distill/knowledge/pushed.json`. It does not append to `events.jsonl`.
 See `specs/70-storage-and-git/30-distill-manifest/manifest-export.md`.

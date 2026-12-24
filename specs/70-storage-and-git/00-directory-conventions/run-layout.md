@@ -31,8 +31,11 @@ A run directory encapsulates all metadata, scaffolds, task reports, and reviews 
     ├── manifest.json            # SHA-256 integrity manifest
     └── knowledge/               # Extracted run knowledge
         ├── index.json           # Knowledge item metadata and SHA-256 hashes
+        ├── pushed.json          # agentmemory ids, written by atry distill push
         └── {type}_{id}_{slug}.md # Individual knowledge Markdown notes
 ```
+
+`atry distill push` writes `pushed.json` only. It does not append to `events.jsonl`.
 
 ## Git Root
 

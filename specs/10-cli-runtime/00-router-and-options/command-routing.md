@@ -13,21 +13,21 @@ The CLI registers global flags accessible to all subcommands:
 
 Command registration is modularized under `src/cli/`:
 
-| Module         | Command Scope               | Primary Commands                                                                                 |
-| -------------- | --------------------------- | ------------------------------------------------------------------------------------------------ |
-| `main.ts`      | Version & CLI runner        | `version`                                                                                        |
-| `commands.ts`  | Top-level queries           | `status`, `next`, `context`, `resolve`, `preflight`                                              |
-| `lifecycle.ts` | Run state transitions       | `run new`, `brainstorm new`, `brainstorm done`, `stage start`, `stage done`, `approve`, `close`  |
-| `plan.ts`      | Task planning               | `plan new`, `plan done`, `plan amend`, `task start`, `task done`, `task skip`                    |
-| `claim.ts`     | Concurrency & locks         | `claim`, `release`, `steal`, `guard`, `list`                                                     |
-| `review.ts`    | Verification & review       | `review new`, `review done`, `review decide`                                                     |
-| `distill.ts`   | Artifact & knowledge export | `distill`, `distill verify`, `distill source`, `distill knowledge new`, `distill knowledge done` |
-| `policy.ts`    | Repository policy           | `policy init`, `policy check`                                                                    |
-| `docs.ts`      | Docs configuration          | `docs detect`, `docs init`                                                                       |
-| `skills.ts`    | Bundled skills              | `skills install`, `skills status`                                                                |
-| `hook.ts`      | Claude Code edit hook       | `hook install`, `hook check`                                                                     |
-| `stats.ts`     | Run reporting               | `stats`                                                                                          |
-| `doctor.ts`    | Install diagnostics         | `doctor`                                                                                         |
+| Module         | Command Scope               | Primary Commands                                                                                                 |
+| -------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `main.ts`      | Version & CLI runner        | `version`                                                                                                        |
+| `commands.ts`  | Top-level queries           | `status`, `next`, `context`, `resolve`, `preflight`                                                              |
+| `lifecycle.ts` | Run state transitions       | `run new`, `brainstorm new`, `brainstorm done`, `stage start`, `stage done`, `approve`, `close`                  |
+| `plan.ts`      | Task planning               | `plan new`, `plan done`, `plan amend`, `task start`, `task done`, `task skip`                                    |
+| `claim.ts`     | Concurrency & locks         | `claim`, `release`, `steal`, `guard`, `list`                                                                     |
+| `review.ts`    | Verification & review       | `review new`, `review done`, `review decide`                                                                     |
+| `distill.ts`   | Artifact & knowledge export | `distill`, `distill verify`, `distill source`, `distill knowledge new`, `distill knowledge done`, `distill push` |
+| `policy.ts`    | Repository policy           | `policy init`, `policy check`                                                                                    |
+| `docs.ts`      | Docs configuration          | `docs detect`, `docs init`                                                                                       |
+| `skills.ts`    | Bundled skills              | `skills install`, `skills status`                                                                                |
+| `hook.ts`      | Claude Code edit hook       | `hook install`, `hook check`                                                                                     |
+| `stats.ts`     | Run reporting               | `stats`                                                                                                          |
+| `doctor.ts`    | Install diagnostics         | `doctor`                                                                                                         |
 
 ## Skills Tools
 
@@ -59,4 +59,4 @@ exits 2. The JSON keeps `schema` 1 and adds no filter field.
 
 All commands accepting a `<run>` or `[run]` parameter resolve positional arguments first. If omitted, they fall back to the `--run` global flag. If both are absent, they select the single active run in `.agent-relay/` or report an error.
 
-Under `distill`, registered subcommands (`verify`, `source`, `knowledge`) take precedence over the positional `<run>` argument. If a run slug matches a subcommand name, pass the run via `--run <slug>` or its full run name/id.
+Under `distill`, registered subcommands (`verify`, `source`, `knowledge`, `push`) take precedence over the positional `<run>` argument. If a run slug matches a subcommand name, pass the run via `--run <slug>` or its full run name/id.

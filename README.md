@@ -142,17 +142,21 @@ Not sure which skill comes next? Ask the agent to use `atry-start`. It reads
 
 ### Skills
 
-| Skill               | What it asks the agent to do                                                 |
-| ------------------- | ---------------------------------------------------------------------------- |
-| `atry-start`        | Route to the right `atry-*` skill from `atry status`/`atry next` (read-only) |
-| `atry-brainstorm`   | Discuss only, until you name the next skill                                  |
-| `atry-plan`         | Create a run and fill `10-plan/`                                             |
-| `atry-implement`    | Implement the plan task by task                                              |
-| `atry-self-review`  | Review the diff against the plan                                             |
-| `atry-cross-review` | Second review, ideally in a different tool                                   |
-| `atry-lite`         | Fast-track a small, single-task change; use `atry-plan` for larger changes   |
-| `atry-drift`        | Sync stale docs after `atry-cross-review` into a new `atry-lite` run         |
-| `atry-distill`      | Write `90-distill/manifest.json` at any run state                            |
+| Skill               | What it asks the agent to do                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------ |
+| `atry-start`        | Route to the right `atry-*` skill from `atry status`/`atry next` (read-only)               |
+| `atry-brainstorm`   | Discuss only, until you name the next skill                                                |
+| `atry-plan`         | Create a run and fill `10-plan/`                                                           |
+| `atry-implement`    | Implement the plan task by task                                                            |
+| `atry-self-review`  | Review the diff against the plan                                                           |
+| `atry-cross-review` | Second review, ideally in a different tool                                                 |
+| `atry-lite`         | Fast-track a small, single-task change; use `atry-plan` for larger changes                 |
+| `atry-drift`        | Sync stale docs after `atry-cross-review` into a new `atry-lite` run                       |
+| `atry-distill`      | Write the run manifest and confirmed knowledge items; optionally push items to agentmemory |
+
+The push in `atry-distill` is optional and needs a running
+[agentmemory](https://github.com/rohitg00/agentmemory) server. The skill asks
+which items to push. The server can send that content to an embedding provider.
 
 A run lives at `.agent-relay/{YMD}-{id}-{slug}/`. Commit that directory or
 ignore it; agent-relay does not choose for you. The layout is in

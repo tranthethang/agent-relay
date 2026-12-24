@@ -22,8 +22,10 @@ Re-running overwrites the manifest. Legacy manifests that already list a
 
 `90-distill/knowledge/` stores extracted run knowledge in `index.json` plus
 individual `{type}_{id}_{slug}.md` files. `atry distill source`,
-`atry distill knowledge new`, and `atry distill knowledge done` do not append to
-`events.jsonl`.
+`atry distill knowledge new`, `atry distill knowledge done`, and
+`atry distill push` do not append to `events.jsonl`. `atry distill push` records
+each agentmemory id in `pushed.json`. Do not edit that file by hand, unless a
+failed push names it.
 
 ```json
 {
