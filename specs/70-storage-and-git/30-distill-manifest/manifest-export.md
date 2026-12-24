@@ -217,6 +217,7 @@ atry distill push <run> --item <id>...
 
 - From a linked worktree, `project` is still the main repository name. A submodule or a separate git directory uses its own top level. `project` does not use `repo` from `index.json`.
 - `supersedes` is not sent. The older memory stays in the store.
+- The server can replace an existing memory on `POST /agentmemory/remember`. In agentmemory 0.9.39, a new memory supersedes a memory in the same scope when their word similarity is above 0.7. The status is still `created`. When the replaced memory is also in `pushed.json`, a later update of that item stops with 409 (`not_latest`).
 - An update sends `content` only. The server keeps the old `files` and `concepts`.
 
 ### Push state
@@ -254,4 +255,4 @@ When the server answers `/evolve` with the code `unchanged`, the entry gets the 
 - The command does not retry. After a timeout, a lost connection, or an unreadable response, the error says that the write may have succeeded.
 - When `/evolve` returns 404 (`not_found`) or 409 (`not_latest`), the push stops and names `pushed.json`. It does not create a replacement memory. Check the memory on the server, then correct or remove that entry.
 - When the server stored a memory but `pushed.json` was not written, the error has the memory id.
-- Do not push the same run from two sessions at the same time. The command takes no lock.
+- Two pushes of different items can run at the same time. Each write to `pushed.json` takes the run lock and keeps the other entries. Do not push the same item twice at the same time. The lock does not cover the request, so the server can store two memories.

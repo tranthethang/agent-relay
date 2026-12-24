@@ -23,6 +23,7 @@ import {
 import { fromZod, RelayError } from "./error.js";
 import { atomicWrite, isEnoent, joinUnder, readJson } from "./files.js";
 import { mainRepoName } from "./git.js";
+import { acquireRunLock, releaseRunLock } from "./runlock.js";
 import { schemaVersion } from "./vocab.js";
 
 export const pushedRel = `${knowledgeRelDir}/pushed.json`;
@@ -186,10 +187,8 @@ async function pushItem(
       ? known.pushedAt
       : new Date().toISOString(),
   };
-  if (known === undefined) state.entries.push(next);
-  else state.entries[state.entries.indexOf(known)] = next;
   try {
-    await atomicWrite(join(runDir, pushedRel), `${JSON.stringify(state, null, 2)}\n`);
+    await recordPush(runDir, next);
   } catch {
     // Without this id, the next push would create a second version.
     throw new RelayError(
@@ -199,6 +198,26 @@ async function pushItem(
     );
   }
   return { status, memoryId };
+}
+
+// Another push can finish during the request, so merge into the current file under the run lock.
+// The lock does not cover the request, which can outlast the stale lock limit.
+async function recordPush(runDir: string, next: PushedEntry): Promise<void> {
+  const lock = await acquireRunLock(runDir);
+  try {
+    const { schema, entries } = await readPushed(runDir);
+    const at = entries.findIndex((entry) =>
+      entry.server === next.server && entry.item === next.item
+    );
+    if (at === -1) entries.push(next);
+    else entries[at] = next;
+    await atomicWrite(
+      join(runDir, pushedRel),
+      `${JSON.stringify({ schema, entries }, null, 2)}\n`,
+    );
+  } finally {
+    await releaseRunLock(lock);
+  }
 }
 
 async function updateMemory(

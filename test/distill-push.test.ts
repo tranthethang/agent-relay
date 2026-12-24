@@ -368,6 +368,29 @@ test("a failed state write reports the memory id", async () => {
   });
 });
 
+test("two pushes at the same time keep both entries", async () => {
+  await withFixture(async (fixture) => {
+    let release = () => {};
+    const both = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Hold each reply until both requests arrive, so both pushes read the state before a write.
+    fixture.server.reply = async (request, count) => {
+      if (count === 2) release();
+      await both;
+      return stored(request, count);
+    };
+    const results = await Promise.all([fixture.push(["01"]), fixture.push(["02"])]);
+    const entries = await pushedEntries(fixture.dir);
+    expect(entries.map((entry) => entry.item).sort()).toEqual(["01", "02"]);
+    for (const { items: [item] } of results) {
+      expect(entries).toContainEqual(
+        expect.objectContaining({ item: item!.id, memoryId: item!.memoryId }),
+      );
+    }
+  });
+});
+
 test("distill verify and distill knowledge done accept pushed.json", async () => {
   await withFixture(async ({ push, runDir }) => {
     await distillRun(runDir);
