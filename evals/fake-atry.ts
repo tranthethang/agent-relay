@@ -67,6 +67,11 @@ function checkCommand(argv: string[]): void {
     }
     return;
   }
+  if (verb === "distill" && argv[1] === "push") {
+    const item = argv[argv.indexOf("--item") + 1];
+    if (!argv.includes("--item") || item === undefined) fail(`"distill push" needs --item <id>`);
+    return;
+  }
   if (subcommands.length === 0) return;
   const sub = argv[1] ?? "";
   if (!subcommands.includes(sub)) fail(`"${verb} ${sub}" is not an atry command`);

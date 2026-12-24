@@ -176,3 +176,30 @@ test("a bad three-word distill knowledge subcommand fails fake-atry", async () =
     expect(result.stderr).toContain("\"distill knowledge bogus\" is not an atry command");
   });
 });
+
+test("the fake layer checks the distill push command surface", async () => {
+  await withTempDir(async (dir) => {
+    copyBundles(dir);
+    const skill = join(dir, "skills", "atry-distill", "SKILL.md");
+    writeFileSync(skill, `${readFileSync(skill, "utf8")}\nRun \`atry distill push <run>\`.\n`);
+    const path = join(dir, "scenarios.json");
+    const runPush = (args: string[], stdout: Record<string, unknown>) => {
+      const steps = [{ argv: ["distill", "push", "1792660551", ...args], exit: 0, stdout }];
+      const scenario = { name: "push", skill: "atry-distill", summary: "Push.", steps };
+      writeFileSync(path, JSON.stringify({ ...readCollection(), scenarios: [scenario] }));
+      return runEvals(["--root", dir, "--scenario", "push", "--scenarios", path]);
+    };
+    const reply = { schema: 1, server: "http://localhost:3111", project: "demo", items: [] };
+
+    const passed = runPush(["--item", "01", "--item", "02"], reply);
+    expect(passed.status, passed.stderr).toBe(0);
+    for (const args of [[], ["--item"]]) {
+      const missing = runPush(args, reply);
+      expect(missing.status).toBe(1);
+      expect(missing.stderr).toContain("\"distill push\" needs --item <id>");
+    }
+    const incomplete = runPush(["--item", "01"], { schema: 1 });
+    expect(incomplete.status).toBe(1);
+    expect(incomplete.stderr).toContain("distill push JSON is missing \"server\"");
+  });
+});
