@@ -25,7 +25,7 @@ individual `{type}_{id}_{slug}.md` files. `atry distill source`,
 `atry distill knowledge new`, `atry distill knowledge done`, and
 `atry distill push` do not append to `events.jsonl`. `atry distill push` records
 each agentmemory id in `pushed.json`. Do not edit that file by hand, unless a
-failed push names it.
+failed push names it or the server no longer has a recorded memory.
 
 ```json
 {

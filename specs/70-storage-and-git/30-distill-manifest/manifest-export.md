@@ -249,6 +249,8 @@ One entry exists for each `server` origin and `item` pair. The file does not hol
 
 When the server answers `/evolve` with the code `unchanged`, the entry gets the new `sha256` and the status is `unchanged`.
 
+For the same `sha256`, the command trusts the entry and does not ask the server. An origin such as `http://localhost:3111` does not identify one machine. When you commit `.agent-relay/`, a clone on another machine reports `unchanged` for an item that its own server never received. The same happens after the memory is deleted or the store is reset. Remove the entry from `pushed.json` to push that item again.
+
 ### Failures
 
 - The command stops at the first failed item. It writes `pushed.json` after each item, so earlier results stay recorded.

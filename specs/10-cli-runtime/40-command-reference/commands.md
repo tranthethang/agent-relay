@@ -182,7 +182,7 @@ The `--json` result adds `stale` and `newEvents` and keeps `schema` 1.
 
 - `created`: the server stored a new memory.
 - `updated`: the item changed after the last push, and the server stored a new version.
-- `unchanged`: the server already has this content.
+- `unchanged`: `pushed.json` records this content for this server, so no request was sent. After a changed item, it means that the server answered `unchanged`.
 
 The command does not retry. It records each memory id in `90-distill/knowledge/pushed.json`. It does not append to `events.jsonl`.
 See `specs/70-storage-and-git/30-distill-manifest/manifest-export.md`.
