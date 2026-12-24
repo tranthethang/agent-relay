@@ -36,14 +36,13 @@ test("cross-review asks before close and gates the yes token", () => {
   expect(assertNoShellSnippet(crossReview)).toBeUndefined();
 });
 
-test("review skills ask open questions before the next loop step and before close", () => {
+test("review skills show each decide question and wait for the answer", () => {
   for (const text of [selfReview, crossReview]) {
+    expect(text).toContain("For `decide`, follow its step 10.");
     expect(text).toContain(
-      "After `review done`, show the user each card in `open` and wait for the answers.",
+      "10. For a `decide` action, show its `question` and wait for the user's answer.",
     );
-    expect(text).toContain(
-      "Ask the user each `open` question in it that has no `decided` event.",
-    );
+    expect(text).toContain("Replace `<answer>` in its `command` with the answer as one shell word");
   }
 });
 

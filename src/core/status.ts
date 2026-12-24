@@ -9,7 +9,13 @@ import { workTree } from "./git.js";
 import { type ReviewIntegrity, reviewIntegrity, reviewProgress } from "./lifecycle.js";
 import { formatAge, nextActions, nextStep } from "./next.js";
 import { type RunState } from "./reduce.js";
-import { latestCompletedWithRef, readReviewAt, reviewJsonSchema, reviewKinds } from "./review.js";
+import {
+  latestCompletedWithRef,
+  readReviewAt,
+  reviewJsonSchema,
+  reviewKinds,
+  undecidedQuestions,
+} from "./review.js";
 import { type RunJson } from "./run.js";
 import { indexForImplement } from "./tasks.js";
 import { schemaVersion } from "./vocab.js";
@@ -113,6 +119,8 @@ export async function statusList(relayDir: string, nowMs: number): Promise<Statu
         loaded.events,
         reviews,
         index,
+        undefined,
+        await undecidedQuestions(runDir, loaded.events),
       );
       const actions = nextActions(
         loaded.run.id,
@@ -167,7 +175,15 @@ export async function statusDetail(runDir: string, nowMs: number): Promise<Statu
   const index = run.state.lifecycle === "implementing"
     ? await indexForImplement(runDir, run.state)
     : null;
-  const next = nextStep(run.id, run.state, loaded.events, reviews, index);
+  const next = nextStep(
+    run.id,
+    run.state,
+    loaded.events,
+    reviews,
+    index,
+    undefined,
+    await undecidedQuestions(runDir, loaded.events),
+  );
   const detail: StatusDetail = {
     schema: schemaVersion,
     name: basename(runDir),

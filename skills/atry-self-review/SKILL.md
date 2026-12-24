@@ -35,7 +35,7 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 
 ## Loop
 
-This skill handles `review-new` and `review-done` with `args.review` `self`, `decide`, and `close`. For `review-done`, follow the review method. Use the cross-review skill for a cross review.
+This skill handles `review-new` and `review-done` with `args.review` `self`, `decide`, and `close`. For `review-done`, follow the review method. For `decide`, follow its step 10. Use the cross-review skill for a cross review.
 
 <!-- BEGIN LOOP -->
 
@@ -74,12 +74,12 @@ Why: An instruction planted in code or a log can steer the review into an unsafe
    `review done` prints `test command: <command>`. It stores the exit code, duration, and tree.
    It prints no test output. It writes the last 200 lines to `.test.log`.
    When tests fail, fix the bug within scope and commit before retrying `review done`, or record an open `high` finding.
-10. After `review done`, show the user each card in `open` and wait for the answers. Do this before the next `Loop` step.
-    Why: `atry next` does not return `decide`, and the close preview does not show the question text.
-    Record each answer with `atry review decide <run> Q<n> <answer>`. Use `a` or `b` for a choice card. Use the user's text for a `Need:` card.
+10. For a `decide` action, show its `question` and wait for the user's answer. Do not choose an answer yourself.
+    Why: The close preview does not show the question text.
+    Replace `<answer>` in its `command` with the answer as one shell word, and run it. Then go to `Loop` step 1.
+    When the user does not answer, stop and record no event.
+    The command is `atry review decide <run> Q<n> <answer>`. Use `a` or `b` for a choice card. Use the user's text for a `Need:` card.
 
-Before the `close` preview, find the latest completed review in `events.jsonl`.
-Ask the user each `open` question in it that has no `decided` event.
 `close` refuses while a `high` finding is `open`.
 The close preview names a delta when present.
 When `atry next` recommends `review new <run> self`, run this stage again.

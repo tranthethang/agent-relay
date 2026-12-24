@@ -1,6 +1,6 @@
 import { type EventLine } from "./event.js";
 import { type RunState } from "./reduce.js";
-import { crossDeltaNeedsSelfReview } from "./review.js";
+import { crossDeltaNeedsSelfReview, type UndecidedQuestion } from "./review.js";
 import { openPlanTasks, type PlanIndex } from "./tasks.js";
 import { schemaVersion } from "./vocab.js";
 
@@ -25,6 +25,7 @@ export type NextActionArgs = {
   stage?: "implement";
   task?: string;
   review?: "self" | "cross";
+  question?: string;
 };
 
 export type NextAction = {
@@ -75,11 +76,16 @@ export function nextStep(
   reviews?: { required: readonly string[]; done: readonly string[] },
   index?: PlanIndex | null,
   plan?: PlanState,
+  undecided: readonly UndecidedQuestion[] = [],
 ): string {
   const early = nextBeforeReview(id, state, index, plan);
   if (early !== undefined) return early;
   if (lastStageAction(events, "self-review") === "started") return `atry review done ${id} self`;
   if (lastStageAction(events, "cross-review") === "started") return `atry review done ${id} cross`;
+  // A new review becomes the one that `review decide` writes to, so the answers come first.
+  if (undecided.length > 0) {
+    return `atry review decide ${id} ${undecided[0].id} ${answerPlaceholder}`;
+  }
   if (crossDeltaNeedsSelfReview(events)) return `atry review new ${id} self`;
   if (reviews !== undefined) return nextFromReviews(id, events, reviews);
   return nextWithoutReviews(id, events);
@@ -217,8 +223,9 @@ export function explainNextWithChoices(
   state?: RunState,
   choices: readonly string[] = [command],
   testCommand?: string,
+  undecided: readonly UndecidedQuestion[] = [],
 ): NextResult {
-  const actions = choices.map((item) => actionFor(item, testCommand));
+  const actions = choices.map((item) => actionFor(item, testCommand, undecided));
   const recommendation = actions[0]?.command ?? command;
   const result: NextResult = {
     schema: schemaVersion,
@@ -321,10 +328,23 @@ function actionNeedsHuman(kind: ActionKind): boolean {
 // The skill replaces only these two tokens before it runs a command.
 const toolPlaceholder = "<tool>";
 const modelPlaceholder = "<model>";
+// The developer's answer to a review question. Only a `decide` command holds it.
+const answerPlaceholder = "<answer>";
 
-function actionFor(plain: string, testCommand?: string): NextAction {
+function actionFor(
+  plain: string,
+  testCommand?: string,
+  undecided: readonly UndecidedQuestion[] = [],
+): NextAction {
   const kind = actionKind(plain);
   const args = actionArgs(kind, plain);
+  const asked = kind === "decide"
+    ? undecided.find((item) => plain.includes(` ${item.id} `))
+    : undefined;
+  if (asked !== undefined) {
+    args.review = asked.review;
+    args.question = asked.id;
+  }
   const runTests = kind === "review-done" && testCommand !== undefined;
   const action: NextAction = {
     kind,
@@ -336,7 +356,7 @@ function actionFor(plain: string, testCommand?: string): NextAction {
   };
   if (kind === "review-new" && args.review === "cross") action.requiresModel = true;
   action.command = decorate(plain, kind, action.requiresModel === true, runTests);
-  const question = questionFor(kind, testCommand);
+  const question = asked?.text ?? questionFor(kind, testCommand);
   if (action.needsHuman && question !== undefined) action.question = question;
   return action;
 }

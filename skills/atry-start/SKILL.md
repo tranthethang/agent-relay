@@ -51,7 +51,7 @@ Do not execute the recommended skill in the same turn.
 | Export a run manifest, or `distill` / closed run                                | `atry-distill`      |
 | Sync stale docs after `atry-cross-review`                                       | `atry-drift`        |
 
-5. When `atry next` recommends `close`, recommend the skill of the latest completed review.
+5. When `atry next` recommends `close` or `review decide`, recommend the skill of the latest completed review.
    Recommend `atry-cross-review` when that review is `cross`. Otherwise, recommend `atry-self-review`.
-   Read the review kind from `reviews` in `atry context <run> --json`. Both skills handle the `close` kind.
+   Read the review kind from `reviews` in `atry context <run> --json`. Both skills handle both kinds.
 6. Output the recommended skill name, a one-line reason, and the exact next prompt or `<run>` ID, then stop.

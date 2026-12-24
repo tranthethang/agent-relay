@@ -76,10 +76,7 @@ test("lite restricts yes token to approve and includes Step 4 review criteria", 
 test("lite resumes a given run and asks open questions before close", () => {
   expect(text).toContain("### Resume a given run");
   expect(text).toContain("Stop when a command fails, unless a step says how to continue.");
-  expect(text).not.toContain("When `next` recommends `decide`");
-  const ask = text.indexOf(
-    "7. Show the user each card in the latest completed review JSON `open` array",
-  );
+  const ask = text.indexOf("8. When `next` recommends `atry review decide <run> Q<n> <answer>`");
   expect(ask).toBeGreaterThan(-1);
   expect(ask).toBeLessThan(text.indexOf("run `atry close <run> --preview --json`"));
 });

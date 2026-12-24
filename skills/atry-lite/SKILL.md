@@ -73,7 +73,7 @@ Otherwise, run `atry next <run> --json` and continue from its `recommendation`:
 | `stage done`                           | Step 3, item 8                                 |
 | `review new` or `review done`, `self`  | Step 4, item 1 for `new`, or item 2 for `done` |
 | `review new` or `review done`, `cross` | Hand off to `atry-cross-review`                |
-| `close`                                | Step 4, item 7                                 |
+| `review decide` or `close`             | Step 4, item 7                                 |
 | `none`                                 | Stop. The run is closed or abandoned.          |
 
 Why: `atry` refuses a plan command on a run that already passed that step.
@@ -108,10 +108,11 @@ Before you start the review, read `references/review-checklist.md` and `referenc
    On `y`, run that `command`. On `n`, stop and record no event.
    When the `command` has no `--run-tests`, run `atry review done <run> self` with no question.
    Why: `--run-tests` runs the configured `policy.testCommand`, and `review done` refuses without it.
-7. Show the user each card in the latest completed review JSON `open` array that has no `decided` event, and wait for the answers.
-   Record each answer with `atry review decide <run> Q<n> <answer>`.
-   Why: `atry next` does not return `decide`, and the close preview does not show the question text.
-8. Run `atry next <run> --json`.
+7. Run `atry next <run> --json`.
+8. When `next` recommends `atry review decide <run> Q<n> <answer>`, show the action `question` and wait for the user's answer.
+   Replace `<answer>` with the answer as one shell word, and run the command. Then go back to item 7.
+   When the user does not answer, stop and record no event.
+   Why: The close preview does not show the question text.
 9. When `next` recommends `review new <run> cross`, hand off to `atry-cross-review`.
    Why: A diff above the `smallChange` policy limit requires an independent cross-review.
 10. When `next` recommends `close`, run `atry close <run> --preview --json` and show `decision.question`. `close` refuses while a `high` finding is `open`.

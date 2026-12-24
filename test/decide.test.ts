@@ -135,3 +135,75 @@ test("atry review decide rejects choice answers other than a or b", async () => 
     expect(badChoice.stderr).toContain("choice answer must be a or b");
   });
 });
+
+type NextJson = {
+  recommendation: string;
+  actions: {
+    kind: string;
+    command: string;
+    args: { review?: string; question?: string };
+    needsHuman: boolean;
+    question?: string;
+  }[];
+};
+
+async function nextJson(run: string, dir: string): Promise<NextJson> {
+  const result = await runCliInProcess(["next", run, "--json"], dir);
+  expect(result.code, result.stderr).toBe(0);
+  return JSON.parse(result.stdout) as NextJson;
+}
+
+test("atry next asks each undecided question before close", async () => {
+  await withTempGitRepo(async (dir) => {
+    const run = await createCompletedReview(dir, "decide-next");
+    const first = await nextJson(run, dir);
+    expect(first.recommendation).toMatch(/^atry review decide \d+ Q1 <answer>$/);
+    expect(first.actions[0]).toMatchObject({
+      kind: "decide",
+      args: { review: "self", question: "Q1" },
+      needsHuman: true,
+      question: "Q1: Choose?\na. Small\nb. Durable",
+    });
+    // Closing with --ack-open stays a developer choice.
+    expect(first.actions.at(-1)?.command).toMatch(/^atry close \d+ --preview$/);
+    const detail = await runCliInProcess(["status", run, "--json"], dir);
+    expect((JSON.parse(detail.stdout) as { next: string }).next, detail.stderr).toBe(
+      first.recommendation,
+    );
+    const list = await runCliInProcess(["status", "--json"], dir);
+    const rows = (JSON.parse(list.stdout) as { runs: { next: string }[] }).runs;
+    expect(rows[0]?.next, list.stderr).toBe(first.recommendation);
+
+    await runCliInProcess(["review", "decide", run, "Q1", "b"], dir);
+    const second = await nextJson(run, dir);
+    expect(second.actions[0]).toMatchObject({
+      args: { question: "Q2" },
+      question: "Q2: Need data?\nNeed: sample",
+    });
+
+    await runCliInProcess(["review", "decide", run, "Q2", "Use the sample"], dir);
+    const done = await nextJson(run, dir);
+    expect(done.actions.map((action) => action.kind)).not.toContain("decide");
+  });
+});
+
+test("atry next finishes a started review before it asks an older question", async () => {
+  await withTempGitRepo(async (dir) => {
+    const run = await createCompletedReview(dir, "decide-started");
+    await runCliInProcess(["review", "new", run, "self", "--tool", "cursor"], dir);
+    const next = await nextJson(run, dir);
+    expect(next.actions.map((action) => action.kind)).toEqual(["review-done"]);
+  });
+});
+
+test("atry next still renders when the completed review is unreadable", async () => {
+  await withTempGitRepo(async (dir) => {
+    const run = await createCompletedReview(dir, "decide-unreadable");
+    await writeFile(join(run, "30-self-review", "01.json"), "{");
+    const next = await nextJson(run, dir);
+    expect(next.actions.map((action) => action.kind)).not.toContain("decide");
+    const close = await runCliInProcess(["close", run], dir);
+    expect(close.code).not.toBe(0);
+    expect(close.stderr).toContain("could not read completed review");
+  });
+});
