@@ -1,6 +1,6 @@
 ---
 name: atry-lite
-description: "Run one small, single-goal change in known files (bug fix, small refactor, doc edit) as a single-task atry run, from plan to close. Use this when the user asks for a quick fix, small change or lite run in atry, or hands off a single-task run ID. Do not use it for more than one goal or architecture changes (use atry-plan), or for stale docs after a finished run (use atry-drift)."
+description: "Run one small change that fits a single task in known files (bug fix, small refactor, doc edit) as an atry run, from plan to close. Use this when the user asks for a quick fix, small change or lite run in atry, or hands off a single-task run ID. Do not use it for two or more tasks or architecture changes (use atry-plan), or for stale docs after a finished run (use atry-drift)."
 metadata:
   requires-atry: ">=0.12.9"
 ---
@@ -36,14 +36,15 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 
 1. Inspect the target files in read-only mode.
 2. List concrete risks, gaps, or missing tests before you edit.
-3. When the change needs more than one goal or an architecture change, stop.
+3. When the change has more than one goal, stop. Ask the user to split it into separate runs.
+   Why: `atry-plan` also stops on a draft with more than one goal.
+4. When the change exceeds one task or changes the architecture, hand off to `atry-plan`.
    Why: A larger change needs a multi-task plan and independent review.
-4. When the change exceeds one task, hand off to `atry-plan`.
 
 ## Step 2: Plan and approve
 
 1. Run `atry run new --slug <slug> --title <title>`. Skip this step when a run ID is already given.
-2. Run `atry context <run> --json`.
+2. Run `atry context <run> --json`. When a run ID was given, follow "Resume a given run" next.
 3. Run `atry stage start <run> plan --tool <tool>`.
    When you know the model, add `--model <model>`.
 4. Run `atry plan new <run>`.
@@ -55,6 +56,27 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 10. Wait for the user to reply `y` or `n`. A `yes` token in the skill call counts as `y`.
 11. On `y`, run `decision.onYes`, or `decision.onYesArg` for a `yes` token. When the field is `null`, stop.
 12. On `n`, stop and record no event.
+
+### Resume a given run
+
+When `tasks` holds more than one task, stop and hand off to `atry-start`.
+Otherwise, run `atry next <run> --json` and continue from its `recommendation`:
+
+| `recommendation`                       | Continue at                                    |
+| -------------------------------------- | ---------------------------------------------- |
+| `plan new`                             | Step 2, item 3                                 |
+| `plan done`                            | Step 2, item 5                                 |
+| `approve`                              | Step 2, item 8; keep sections that hold text   |
+| `stage start`                          | Step 3, item 1                                 |
+| `task start`                           | Step 3, item 2                                 |
+| `list`, when `T1` is in progress       | Step 3, item 3                                 |
+| `stage done`                           | Step 3, item 8                                 |
+| `review new` or `review done`, `self`  | Step 4, item 1 for `new`, or item 2 for `done` |
+| `review new` or `review done`, `cross` | Hand off to `atry-cross-review`                |
+| `review decide` or `close`             | Step 4, item 7                                 |
+| `none`                                 | Stop. The run is closed or abandoned.          |
+
+Why: `atry` refuses a plan command on a run that already passed that step.
 
 ## Step 3: Implement
 
@@ -87,7 +109,10 @@ Before you start the review, read `references/review-checklist.md` and `referenc
    When the `command` has no `--run-tests`, run `atry review done <run> self` with no question.
    Why: `--run-tests` runs the configured `policy.testCommand`, and `review done` refuses without it.
 7. Run `atry next <run> --json`.
-8. When `next` recommends `decide`, ask the user and record the answer with `atry review decide <run> Q<n> <answer>`.
+8. When `next` recommends `atry review decide <run> Q<n> <answer>`, show the action `question` and wait for the user's answer.
+   Replace `<answer>` with the answer as one shell word, and run the command. Then go back to item 7.
+   When the user does not answer, stop and record no event.
+   Why: The close preview does not show the question text.
 9. When `next` recommends `review new <run> cross`, hand off to `atry-cross-review`.
    Why: A diff above the `smallChange` policy limit requires an independent cross-review.
 10. When `next` recommends `close`, run `atry close <run> --preview --json` and show `decision.question`. `close` refuses while a `high` finding is `open`.
@@ -97,6 +122,7 @@ Before you start the review, read `references/review-checklist.md` and `referenc
 
 ## Rules
 
+Stop when a command fails, unless a step says how to continue. Show the error to the user.
 Do not edit product files before `atry approve`.
 Do not bypass `atry approve`, `atry review done`, or `atry close`.
 A `yes` token in the skill call applies only to `approve`, never to `close`.

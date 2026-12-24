@@ -675,6 +675,40 @@ export function latestCompletedReview(events: readonly EventLine[]): EventLine |
   return undefined;
 }
 
+export type UndecidedQuestion = {
+  id: string;
+  review: ReviewKind;
+  text: string;
+};
+
+// The open questions of the latest completed review that have no `decided` event. The ids match
+// what `atry review decide` accepts. `next` and `status` must still render when that review is
+// unreadable, so that case returns none; the close gate reads the same file and refuses.
+export async function undecidedQuestions(
+  runDir: string,
+  events: readonly EventLine[],
+): Promise<UndecidedQuestion[]> {
+  const latest = latestCompletedReview(events);
+  if (latest?.ref === undefined) return [];
+  let review: ReviewJson;
+  try {
+    review = await readReviewAt(runDir, latest.stage, latest.ref);
+  } catch (error) {
+    if (error instanceof RelayError) return [];
+    throw error;
+  }
+  const decided = new Set(
+    events.filter((event) => event.action === "decided" && event.ref === latest.ref)
+      .map((event) => event.question),
+  );
+  return review.open.flatMap((item, index) => {
+    if (decided.has(item.q)) return [];
+    const id = `Q${index + 1}`;
+    const choices = "a" in item ? `a. ${item.a}\nb. ${item.b}` : `Need: ${item.need}`;
+    return [{ id, review: review.kind, text: `${id}: ${item.q}\n${choices}` }];
+  });
+}
+
 // The close gate and `atry status` both read the review this event names. An unfinished
 // scaffold has no `completed` event, so it never counts.
 export function latestCompletedWithRef(

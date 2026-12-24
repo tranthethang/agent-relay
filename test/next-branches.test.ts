@@ -105,6 +105,18 @@ test("nextActions keeps the recommendation while a review runs", () => {
   ).toEqual([command]);
 });
 
+test("nextStep asks an undecided question before a self-review of cross-review changes", () => {
+  const events: EventLine[] = [
+    { ...ev("cross-review", "completed"), delta: { files: 1, added: 1, deleted: 0 } },
+  ];
+  const undecided = [{ id: "Q2", review: "cross" as const, text: "Q2: Which?" }];
+  const reviews = { required: ["cross"], done: ["cross"] };
+  expect(nextStep(id, reviewing, events, reviews)).toBe(`atry review new ${id} self`);
+  expect(nextStep(id, reviewing, events, reviews, null, undefined, undecided)).toBe(
+    `atry review decide ${id} Q2 <answer>`,
+  );
+});
+
 test("nextActions offers close preview when every review is done", () => {
   expect(
     nextActions(id, reviewing, [], `atry close ${id}`, { required: ["self"], done: ["self"] }),

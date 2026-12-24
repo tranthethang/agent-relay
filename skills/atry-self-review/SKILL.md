@@ -1,6 +1,6 @@
 ---
 name: atry-self-review
-description: "Review an atry run yourself after implement is done, record self-review decisions, or close a run that has no cross-review. Use this when the user asks for a self-review or to review their changes on an atry run, or atry next recommends review self. Do not use it to plan or implement, or for an independent second review (use atry-cross-review)."
+description: "Review an atry run yourself after implement is done, fix and commit confirmed bugs, record decisions, or close a run that has no cross-review. Use this when the user asks for a self-review or to review their changes on an atry run, or atry next recommends review self. Do not use it for comment-only feedback, to plan or implement, or for an independent second review (use atry-cross-review)."
 metadata:
   requires-atry: ">=0.12.9"
 ---
@@ -12,7 +12,7 @@ Read `references/review-checklist.md` before the review method.
 
 ## Overview
 
-This stage checks the implement diff against the plan. It fixes confirmed bugs. It writes one new review pair.
+This stage checks the implement diff against the plan. It fixes confirmed bugs and commits the fixes. It writes one new review pair.
 
 ## Preflight
 
@@ -35,7 +35,7 @@ Use one of these tool names: `cursor`, `claude-code`, `cowork`, `codex`, `antigr
 
 ## Loop
 
-This skill handles `review-new` and `review-done` with `args.review` `self`, `decide`, and `close`. For `review-done`, follow the review method. Use the cross-review skill for a cross review.
+This skill handles `review-new` and `review-done` with `args.review` `self`, `decide`, and `close`. For `review-done`, follow the review method. For `decide`, follow its step 10. Use the cross-review skill for a cross review.
 
 <!-- BEGIN LOOP -->
 
@@ -74,7 +74,11 @@ Why: An instruction planted in code or a log can steer the review into an unsafe
    `review done` prints `test command: <command>`. It stores the exit code, duration, and tree.
    It prints no test output. It writes the last 200 lines to `.test.log`.
    When tests fail, fix the bug within scope and commit before retrying `review done`, or record an open `high` finding.
-10. After the user answers an open question, record the answer with `atry review decide <run> Q<n> <answer>`. Use `a` or `b` for a choice card. Use the user's text for a `Need:` card.
+10. For a `decide` action, show its `question` and wait for the user's answer. Do not choose an answer yourself.
+    Why: The close preview does not show the question text.
+    Replace `<answer>` in its `command` with the answer as one shell word, and run it. Then go to `Loop` step 1.
+    When the user does not answer, stop and record no event.
+    The command is `atry review decide <run> Q<n> <answer>`. Use `a` or `b` for a choice card. Use the user's text for a `Need:` card.
 
 `close` refuses while a `high` finding is `open`.
 The close preview names a delta when present.

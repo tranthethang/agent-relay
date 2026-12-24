@@ -55,7 +55,7 @@ The `atry next <run> --json` command serves as an executable prompt contract bet
 | --------------- | ---------------- | ----------------------------------------------------------------- |
 | `kind`          | string           | The action kind. See the table below.                             |
 | `command`       | string           | The command to run after the caller replaces the placeholders.    |
-| `args`          | object           | The run id, task, review kind, or stage.                          |
+| `args`          | object           | The run id, task, review kind, stage, or question id.             |
 | `requiresModel` | `true`, optional | Set on a cross-review start.                                      |
 | `reason`        | string           | Why the CLI chose this action.                                    |
 | `needsHuman`    | boolean          | True when a developer decides.                                    |
@@ -70,6 +70,9 @@ A command that needs the agent identity carries the literal tokens `<tool>`
 and `<model>`. `stage start`, `stage done`, and `review new` carry
 `--tool <tool>`. A cross-review start also carries `--model <model>`. The
 caller replaces only those two tokens and runs the command as given.
+
+A `decide` command carries `<answer>`. The caller shows `question`, waits for
+the developer, and replaces that token with the answer as one shell word.
 
 ## Preview Commands and `decision`
 
@@ -102,26 +105,34 @@ A `review-done` action sets `needsHuman`, adds `--run-tests`, and asks
 Each action holds a `kind`. A skill stops on a `kind` it does not handle and
 runs the `command` of one it does, after it replaces the placeholders.
 
-| `kind`        | Command shape                                               | `args`           | `reason`                                         | `needsHuman` | Flags           |
-| ------------- | ----------------------------------------------------------- | ---------------- | ------------------------------------------------ | ------------ | --------------- |
-| `plan-new`    | `atry plan new <run>`                                       | `run`            | The plan has no overview or task input.          | `false`      |                 |
-| `plan-done`   | `atry plan done <run>`                                      | `run`            | The plan has no task index.                      | `false`      |                 |
-| `approve`     | `atry approve <run> --preview`                              | `run`            | The plan is incomplete.                          | `true`       |                 |
-| `approve`     | `atry approve <run> --preview`                              | `run`            | The plan is waiting for approval.                | `true`       |                 |
-| `stage-start` | `atry stage start <run> implement --tool <tool>`            | `run`, `stage`   | Implement has not started.                       | `false`      |                 |
-| `task-start`  | `atry task start <run> <task>`                              | `run`, `task`    | An implement task is still open.                 | `false`      |                 |
-| `stage-done`  | `atry stage done <run> implement --tool <tool>`             | `run`, `stage`   | Every implement task is done or skipped.         | `false`      |                 |
-| `review-new`  | `atry review new <run> self --tool <tool>`                  | `run`, `review`  | No self-review covers the current tree.          | `false`      |                 |
-| `review-done` | `atry review done <run> self`                               | `run`, `review`  | Self-review has started.                         | `false`      |                 |
-| `review-new`  | `atry review new <run> cross --tool <tool> --model <model>` | `run`, `review`  | Cross-review has not started.                    | `false`      | `requiresModel` |
-| `review-done` | `atry review done <run> cross`                              | `run`, `review`  | Cross-review has started.                        | `false`      |                 |
-| `close`       | `atry close <run> --preview`                                | `run`            | The run is ready for a developer close decision. | `true`       |                 |
-| `decide`      | `atry review decide <run> Q<n> <answer>`                    | `run`            | A review question is still open.                 | `true`       |                 |
-| `none`        | `none`                                                      |                  | The run is closed or abandoned.                  | `false`      |                 |
-| `none`        | `atry list <run>`                                           | `run` for a list | No pending task is ready to start.               | `false`      |                 |
+| `kind`        | Command shape                                               | `args`                      | `reason`                                         | `needsHuman` | Flags           |
+| ------------- | ----------------------------------------------------------- | --------------------------- | ------------------------------------------------ | ------------ | --------------- |
+| `plan-new`    | `atry plan new <run>`                                       | `run`                       | The plan has no overview or task input.          | `false`      |                 |
+| `plan-done`   | `atry plan done <run>`                                      | `run`                       | The plan has no task index.                      | `false`      |                 |
+| `approve`     | `atry approve <run> --preview`                              | `run`                       | The plan is incomplete.                          | `true`       |                 |
+| `approve`     | `atry approve <run> --preview`                              | `run`                       | The plan is waiting for approval.                | `true`       |                 |
+| `stage-start` | `atry stage start <run> implement --tool <tool>`            | `run`, `stage`              | Implement has not started.                       | `false`      |                 |
+| `task-start`  | `atry task start <run> <task>`                              | `run`, `task`               | An implement task is still open.                 | `false`      |                 |
+| `stage-done`  | `atry stage done <run> implement --tool <tool>`             | `run`, `stage`              | Every implement task is done or skipped.         | `false`      |                 |
+| `review-new`  | `atry review new <run> self --tool <tool>`                  | `run`, `review`             | No self-review covers the current tree.          | `false`      |                 |
+| `review-done` | `atry review done <run> self`                               | `run`, `review`             | Self-review has started.                         | `false`      |                 |
+| `review-new`  | `atry review new <run> cross --tool <tool> --model <model>` | `run`, `review`             | Cross-review has not started.                    | `false`      | `requiresModel` |
+| `review-done` | `atry review done <run> cross`                              | `run`, `review`             | Cross-review has started.                        | `false`      |                 |
+| `close`       | `atry close <run> --preview`                                | `run`                       | The run is ready for a developer close decision. | `true`       |                 |
+| `decide`      | `atry review decide <run> Q<n> <answer>`                    | `run`, `review`, `question` | A review question is still open.                 | `true`       |                 |
+| `none`        | `none`                                                      |                             | The run is closed or abandoned.                  | `false`      |                 |
+| `none`        | `atry list <run>`                                           | `run` for a list            | No pending task is ready to start.               | `false`      |                 |
 
 `args.run` is the run id. `args.task` is a task id such as `T1`. `args.review`
-is `self` or `cross`. `args.stage` is `implement`.
+is `self` or `cross`. `args.stage` is `implement`. `args.question` is a question
+id such as `Q1`.
+
+`next` recommends `decide` while the latest completed review has an `open` item
+with no `decided` event. It names one question at a time, and `question` holds
+that card. A started review comes first. `decide` comes before a new review and
+before `close`. `close` stays in `actions`, so a developer can still close with
+`--ack-open`. When the review file cannot be read, `next` skips `decide`, and
+the close gate reports the error.
 
 The two `approve` rows share the `approve` kind and the `--preview` command.
 They differ in `reason`. `needsHuman` is true for `approve`, `close`, and

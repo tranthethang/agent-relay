@@ -1,6 +1,6 @@
 ---
 name: atry-plan
-description: "Create or amend an agent-relay (atry) run plan in 10-plan/: overview, task list, and per-task Detail and Acceptance. Use this when planning a multi-task atry run, resuming an incomplete plan, amending tasks, or starting from --from notes. Do not use it for host plan mode, non-atry plans, or one goal in known files (use atry-lite). Do not use it to brainstorm, implement, or review."
+description: "Create or amend an agent-relay (atry) run plan in 10-plan/: overview, task list, and per-task Detail and Acceptance. Use this when one goal needs two or more tasks or an architecture change, to finish a named run's incomplete plan, amend tasks, or start from --from notes. Do not use it for host plan mode, non-atry plans, a one-task change (use atry-lite), or to brainstorm, implement, or review."
 metadata:
   requires-atry: ">=0.12.9"
 ---
@@ -51,6 +51,15 @@ Continue only after the user chooses.
 
 When the user names a run with empty `tasks` in `atry context` and `10-plan/tasks.input.json` exists, skip steps 1 to 4.
 Why: A new run there leaves the first run open, so `atry-start` sees two open runs.
+When the user names any other run, do not create a run. To add tasks, follow Amend.
+Otherwise, run `atry next <run> --json` and continue from its `recommendation`:
+
+- `plan new`: continue at step 3.
+- `plan done`: continue at step 5.
+- `approve`: run `atry approve <run> --preview --json`. Fill each item in `missing`, as in step 9. When `missing` is empty, hand off to `atry-implement`.
+- Any other value: stop and hand off to `atry-start`.
+
+When `brainstorm` in `atry context` starts with `brainstorms/`, also do step 2 for a named run.
 
 1. Run `atry run new --slug <slug> --title <title>` (add `--from <brainstorm>` when brainstorm notes already exist).
 2. When `--from` is set, read `notes.md` in that brainstorm directory and read `open.json` in that brainstorm directory.

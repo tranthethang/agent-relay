@@ -12,6 +12,7 @@ import { planFilesState } from "../core/plan.js";
 import { readPolicy } from "../core/policy.js";
 import { preflightResult, preflightText } from "../core/preflight.js";
 import { type RunState } from "../core/reduce.js";
+import { undecidedQuestions } from "../core/review.js";
 import { oneToken, selectRun } from "../core/select.js";
 import { statusDetail, statusDetailText, statusList, statusListText } from "../core/status.js";
 import { indexForImplement } from "../core/tasks.js";
@@ -91,6 +92,7 @@ export function registerCommands(program: Command): void {
       const plan = loaded.run.state.lifecycle === "planned"
         ? await planFilesState(runDir)
         : undefined;
+      const undecided = await undecidedQuestions(runDir, loaded.events);
       const step = nextStep(
         loaded.run.id,
         loaded.run.state,
@@ -98,6 +100,7 @@ export function registerCommands(program: Command): void {
         reviews,
         index,
         plan,
+        undecided,
       );
       const choices = nextActions(
         loaded.run.id,
@@ -111,7 +114,7 @@ export function registerCommands(program: Command): void {
         ? await baseTestCommand(runDir, loaded.run.base)
         : undefined;
       writeResult(
-        explainNextWithChoices(step, loaded.run.state, choices, testCommand),
+        explainNextWithChoices(step, loaded.run.state, choices, testCommand, undecided),
         commandJson(command),
         nextText,
       );

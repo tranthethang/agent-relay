@@ -36,6 +36,16 @@ test("cross-review asks before close and gates the yes token", () => {
   expect(assertNoShellSnippet(crossReview)).toBeUndefined();
 });
 
+test("review skills show each decide question and wait for the answer", () => {
+  for (const text of [selfReview, crossReview]) {
+    expect(text).toContain("For `decide`, follow its step 10.");
+    expect(text).toContain(
+      "10. For a `decide` action, show its `question` and wait for the user's answer.",
+    );
+    expect(text).toContain("Replace `<answer>` in its `command` with the answer as one shell word");
+  }
+});
+
 function conductText(skill: string): string {
   return readFileSync(
     new URL(`../skills/${skill}/references/reviewer-conduct.md`, import.meta.url),
