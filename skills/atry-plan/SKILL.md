@@ -2,7 +2,7 @@
 name: atry-plan
 description: "Create or amend an agent-relay (atry) run plan in 10-plan/: overview, task list, and per-task Detail and Acceptance. Use this when planning a multi-task atry run, resuming an incomplete plan, amending tasks, or starting from --from notes. Do not use it for host plan mode, non-atry plans, or one goal in known files (use atry-lite). Do not use it to brainstorm, implement, or review."
 metadata:
-  requires-atry: ">=0.12.3"
+  requires-atry: ">=0.12.9"
 ---
 
 # Plan
@@ -19,7 +19,7 @@ Show that list, ask the developer to confirm, and add confirmed paths to task `f
 
 <!-- BEGIN PREFLIGHT -->
 
-Run `atry preflight --requires ">=0.12.3"` before any other command in this skill.
+Run `atry preflight --requires ">=0.12.9"` before any other command in this skill.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.

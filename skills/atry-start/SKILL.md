@@ -2,7 +2,7 @@
 name: atry-start
 description: "Route an agent-relay (atry) request or active run to the right atry-* stage skill and stop. Use this when the user starts or resumes atry work without naming a skill, asks what to run next, or checks run status. Do not use it to execute a stage, edit files, or change run state."
 metadata:
-  requires-atry: ">=0.12.3"
+  requires-atry: ">=0.12.9"
 ---
 
 # Start
@@ -15,7 +15,7 @@ This skill inspects active runs or classifies user intent, recommends one `atry-
 
 <!-- BEGIN PREFLIGHT -->
 
-Run `atry preflight --requires ">=0.12.3"` before any other command in this skill.
+Run `atry preflight --requires ">=0.12.9"` before any other command in this skill.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.

@@ -2,7 +2,7 @@
 name: atry-cross-review
 description: "Give an independent second review of an atry run after self-review is done, record cross-review decisions, or close a cross-reviewed run. Use this when the user asks for a cross-review or second reviewer on an atry run, or atry next recommends review cross. Do not use it before self-review, to implement tasks, or to close a run reviewed only by self-review (use atry-self-review)."
 metadata:
-  requires-atry: ">=0.12.3"
+  requires-atry: ">=0.12.9"
 ---
 
 # Cross-Review
@@ -18,7 +18,7 @@ This stage reviews the plan, the implement files, and the latest self-review. It
 
 <!-- BEGIN PREFLIGHT -->
 
-Run `atry preflight --requires ">=0.12.3"` before any other command in this skill.
+Run `atry preflight --requires ">=0.12.9"` before any other command in this skill.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.

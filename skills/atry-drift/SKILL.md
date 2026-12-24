@@ -2,7 +2,7 @@
 name: atry-drift
 description: "Find docs made stale by one closed or cross-reviewed atry run, citing doc:line and file:line, then prepare a docs-only follow-up run. Use this when the user asks to sync or check docs after a completed atry run. Do not use it before cross-review, for code changes, or for a whole-repo audit. Run the follow-up with atry-lite."
 metadata:
-  requires-atry: ">=0.12.3"
+  requires-atry: ">=0.12.9"
 ---
 
 # Drift
@@ -18,7 +18,7 @@ It inspects the run diff and events, reports stale docs, and updates them in a n
 
 <!-- BEGIN PREFLIGHT -->
 
-Run `atry preflight --requires ">=0.12.3"` before any other command in this skill.
+Run `atry preflight --requires ">=0.12.9"` before any other command in this skill.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.

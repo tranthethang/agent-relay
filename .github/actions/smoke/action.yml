@@ -20,5 +20,5 @@ runs:
           echo "atry version is ${installed}, expected ${VERSION}" >&2
           exit 1
         fi
-        atry preflight --requires ">=0.12.3"
+        atry preflight --requires ">=0.12.9"
         echo "the CLI version and preflight checks passed"

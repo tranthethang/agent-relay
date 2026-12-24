@@ -2,7 +2,7 @@
 name: atry-implement
 description: "Approve and carry out an agent-relay (atry) plan task by task: approve, claim, task start/done, stage done. Use this when the user asks to approve or implement a run (e.g. 20261030-my-run), or build its planned tasks. Do not use it to write the plan, review, or close the run."
 metadata:
-  requires-atry: ">=0.12.3"
+  requires-atry: ">=0.12.9"
 ---
 
 # Implement
@@ -17,7 +17,7 @@ This stage implements an existing plan, one task at a time. It does not plan aga
 
 <!-- BEGIN PREFLIGHT -->
 
-Run `atry preflight --requires ">=0.12.3"` before any other command in this skill.
+Run `atry preflight --requires ">=0.12.9"` before any other command in this skill.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.
