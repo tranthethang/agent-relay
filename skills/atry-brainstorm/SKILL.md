@@ -2,7 +2,7 @@
 name: atry-brainstorm
 description: "Investigate an agent-relay (atry) question read-only and, on request, save brainstorm notes for a later atry-plan --from. Use this when the user asks to brainstorm or compare options before an atry run. Do not use it for design chat outside atry or to route a request (use atry-start). Do not use it to create a run, write 10-plan files, implement, or review."
 metadata:
-  requires-atry: ">=0.12.3"
+  requires-atry: ">=0.12.9"
 ---
 
 # Brainstorm
@@ -17,7 +17,7 @@ This skill investigates and discusses. It stays read-only until the user allows 
 
 <!-- BEGIN PREFLIGHT -->
 
-Run `atry preflight --requires ">=0.12.3"` before any other command in this skill.
+Run `atry preflight --requires ">=0.12.9"` before any other command in this skill.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.

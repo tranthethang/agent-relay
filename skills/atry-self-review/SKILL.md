@@ -2,7 +2,7 @@
 name: atry-self-review
 description: "Review an atry run yourself after implement is done, record self-review decisions, or close a run that has no cross-review. Use this when the user asks for a self-review or to review their changes on an atry run, or atry next recommends review self. Do not use it to plan or implement, or for an independent second review (use atry-cross-review)."
 metadata:
-  requires-atry: ">=0.12.3"
+  requires-atry: ">=0.12.9"
 ---
 
 # Self-Review
@@ -18,7 +18,7 @@ This stage checks the implement diff against the plan. It fixes confirmed bugs. 
 
 <!-- BEGIN PREFLIGHT -->
 
-Run `atry preflight --requires ">=0.12.3"` before any other command in this skill.
+Run `atry preflight --requires ">=0.12.9"` before any other command in this skill.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.

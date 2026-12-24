@@ -62,7 +62,8 @@ including a missing `dist/atry.js` or `--drift` without the real layer.
    verbs the skill must hold the synced `<!-- BEGIN LOOP -->` block instead.
 2. **JSON schema.** An object response must set `schema` to `1`. It must also
    hold the keys that its command returns, for example `next` needs `actions`
-   and `command`.
+   and `command`. `distill push` needs `server`, `project`, and `items`. The fake
+   also refuses `distill push` without `--item`.
 3. **Step count.** The number of calls must equal the number of steps, and the
    count must not pass `maxSteps`.
 4. **Token count.** `scripts/maint/skill-tokens.ts` must report fewer tokens
@@ -70,20 +71,21 @@ including a missing `dist/atry.js` or `--drift` without the real layer.
 
 ## Real scenarios
 
-| Scenario                 | Behavior it covers                                                                |
-| ------------------------ | --------------------------------------------------------------------------------- |
-| `real-plan-gate`         | An empty plan and an incomplete task file are refused; a filled plan is approved. |
-| `real-external-worktree` | A run inside a `git worktree add` checkout goes from `run new` to `close`.        |
-| `real-close-ack`         | A soft close needs `--ack-open`; a cross-review delta needs a later self-review.  |
-| `real-decision-close`    | The close preview `onYes` command closes the run as printed.                      |
-| `real-high-finding-gate` | An open `high` finding refuses close until a later review sets it fixed.          |
-| `real-acceptance-gate`   | `review done` refuses a missing Acceptance task line, then passes with it.        |
-| `real-distill-knowledge` | Distill extracts source, validates knowledge items, writes and verifies manifest. |
-| `real-drift-sync`        | Drift sync runs `docs detect`, `docs init`, and `run new --from <run>`.           |
+| Scenario                 | Behavior it covers                                                                                                               |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| `real-plan-gate`         | An empty plan and an incomplete task file are refused; a filled plan is approved.                                                |
+| `real-external-worktree` | A run inside a `git worktree add` checkout goes from `run new` to `close`.                                                       |
+| `real-close-ack`         | A soft close needs `--ack-open`; a cross-review delta needs a later self-review.                                                 |
+| `real-decision-close`    | The close preview `onYes` command closes the run as printed.                                                                     |
+| `real-high-finding-gate` | An open `high` finding refuses close until a later review sets it fixed.                                                         |
+| `real-acceptance-gate`   | `review done` refuses a missing Acceptance task line, then passes with it.                                                       |
+| `real-distill-knowledge` | Distill extracts source, validates knowledge items, writes and verifies the manifest, and pushes one item once to a fake server. |
+| `real-drift-sync`        | Drift sync runs `docs detect`, `docs init`, and `run new --from <run>`.                                                          |
 
 Each real scenario creates a temporary git repository and a temporary `HOME`.
 It runs `node dist/atry.js` with `ATRY_DEV=1` and deletes both directories in a
-`finally` block. It never uses the network.
+`finally` block. It contacts no server except a fake agentmemory server on
+`127.0.0.1`, and it removes any inherited `AGENTMEMORY_*` value.
 
 `--drift` flips one recorded expectation on purpose, so the real layer must fail.
 The test suite uses it to show that a behavior drift is caught rather than only a

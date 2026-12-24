@@ -156,8 +156,8 @@ export type KnowledgeDoneResult = {
 };
 
 const execFileAsync = promisify(execFile);
-const knowledgeRelDir = "90-distill/knowledge";
-const knowledgeIndexRel = `${knowledgeRelDir}/index.json`;
+export const knowledgeRelDir = "90-distill/knowledge";
+export const knowledgeIndexRel = `${knowledgeRelDir}/index.json`;
 const placeholderMarker = "<!-- TODO:";
 const repoRuleFilenames = ["AGENTS.md", "CLAUDE.md", "GEMINI.md", "CONTRIBUTING.md"] as const;
 
@@ -717,7 +717,7 @@ function collectOriginRefs(
   };
 }
 
-function isPlaceholderContent(text: string): boolean {
+export function isPlaceholderContent(text: string): boolean {
   const trimmed = text.trim();
   if (trimmed.length === 0) return true;
   if (trimmed.includes(placeholderMarker)) return true;
@@ -742,7 +742,7 @@ async function rejectOrphanMarkdown(knowledgeDir: string, listedFiles: Set<strin
   }
 }
 
-async function readKnowledgeIndex(runDir: string): Promise<KnowledgeIndex | null> {
+export async function readKnowledgeIndex(runDir: string): Promise<KnowledgeIndex | null> {
   const path = join(runDir, knowledgeIndexRel);
   let value: unknown;
   try {

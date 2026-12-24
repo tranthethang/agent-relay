@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
-import { copyFile, mkdir, mkdtemp, rm, stat } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, realpath, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { basename, delimiter, dirname, join, resolve } from "node:path";
 import { RelayError } from "./error.js";
 
 export function gitProgramFor(platform: NodeJS.Platform = process.platform): string {
@@ -21,6 +21,25 @@ export async function gitRoot(cwd: string): Promise<string> {
     return (await git(cwd, ["rev-parse", "--show-toplevel"])).trim();
   } catch {
     throw new RelayError("not_found", "git root not found", "base");
+  }
+}
+
+/**
+ * Name of the main repository directory, also from a linked worktree. A submodule or a separate git
+ * directory uses its own top level. Outside git, use the name of `cwd`.
+ */
+export async function mainRepoName(cwd: string): Promise<string> {
+  try {
+    const top = (await git(cwd, ["rev-parse", "--show-toplevel"])).trim();
+    const gitDir = (await git(cwd, ["rev-parse", "--git-dir"])).trim();
+    const commonDir = (await git(cwd, ["rev-parse", "--git-common-dir"])).trim();
+    // Git can print both directories relative to the real path of `cwd`.
+    const base = await realpath(cwd);
+    const common = resolve(base, commonDir);
+    const linked = resolve(base, gitDir) !== common && basename(common) === ".git";
+    return basename(linked ? dirname(common) : top);
+  } catch {
+    return basename(resolve(cwd));
   }
 }
 

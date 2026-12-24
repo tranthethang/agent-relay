@@ -203,6 +203,7 @@ It reports stage time, review rounds, waivers, failed tests, and drift.
 `--since` and `--failed` filter runs.
 `atry doctor` checks Node, git, the CLI version, skills, policy, and PATH.
 `atry distill verify` reports a missing, different, or extra file.
+`atry distill push` sends selected knowledge items to an agentmemory server.
 `atry skills install` and `atry skills status` copy and compare the bundles,
 including `cowork` in `.agents/skills`.
 `atry plan amend` keeps existing task ids and appends new ones.
@@ -213,17 +214,23 @@ Skip rate, reviewer delta, and per-tool counts stay later.
 
 These depend on the work above. Do not start them yet.
 
-- Memory: a separate package with an MCP server to query and propose
-  knowledge. Reference: [agentmemory](https://github.com/rohitg00/agentmemory).
-  Intent notes:
+- Memory: agent-relay does not build a knowledge store, an MCP server, or a
+  recall hook. `atry distill push` sends selected knowledge items to
+  [agentmemory](https://github.com/rohitg00/agentmemory), which owns storage and
+  recall. Intent notes that still apply:
   - agent-relay exports curated knowledge with evidence. It does not capture
     raw tool activity.
   - `atry` derives `origin` (`human-decided`, `review-confirmed`,
     `agent-claimed`) from events. The agent does not set it.
-  - Agents propose. Promotion needs a person or recurrence across runs.
+  - Agents propose. A person chooses what to push.
   - Staleness follows code drift (blob hash of scoped paths), not time.
-  - Keep the MCP surface near six tools.
-  - Start with SQLite FTS5 and scope filters. Add vectors only with evidence.
+- Memory, still open:
+  - The pilot recall check. No pilot push has run, so it is not known whether a
+    pushed item comes back in Claude Code or Antigravity.
+  - Lessons for Antigravity. Its bridge injects only session-start context,
+    which has agentmemory lessons but not pushed items. An agent there must
+    search through MCP.
+  - `supersedes` mapping. A push leaves the older memory in the store.
 - Tool integration beyond Claude Code: ship rules and hooks per tool
   (approval for approve and close, `atry guard` on edits).
 - Event `seq` and `atry verify` to report hand edits. The hash chain (`prev`,

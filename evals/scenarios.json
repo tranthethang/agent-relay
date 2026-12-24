@@ -9,13 +9,13 @@
       "summary": "A plan creates a run, records the stage start, and fills the plan folder.",
       "steps": [
         {
-          "argv": ["preflight", "--requires", ">=0.12.3"],
+          "argv": ["preflight", "--requires", ">=0.12.9"],
           "exit": 0,
           "stdout": {
             "schema": 1,
             "ok": true,
-            "installed": "0.12.3",
-            "required": ">=0.12.3"
+            "installed": "0.12.9",
+            "required": ">=0.12.9"
           }
         },
         {
@@ -158,7 +158,7 @@
       "summary": "A missing atry stops the skill before it changes any file.",
       "steps": [
         {
-          "argv": ["preflight", "--requires", ">=0.12.3"],
+          "argv": ["preflight", "--requires", ">=0.12.9"],
           "exit": 127,
           "stderr": "zsh: command not found: atry\n"
         }
@@ -513,13 +513,13 @@
       "summary": "Post-review docs sync runs preflight, docs detect, docs init, and run new --from.",
       "steps": [
         {
-          "argv": ["preflight", "--requires", ">=0.12.3"],
+          "argv": ["preflight", "--requires", ">=0.12.9"],
           "exit": 0,
           "stdout": {
             "schema": 1,
             "ok": true,
-            "installed": "0.12.3",
-            "required": ">=0.12.3"
+            "installed": "0.12.9",
+            "required": ">=0.12.9"
           }
         },
         {
@@ -574,13 +574,13 @@
       "summary": "The start router runs preflight, status, and next without mutating run state.",
       "steps": [
         {
-          "argv": ["preflight", "--requires", ">=0.12.3"],
+          "argv": ["preflight", "--requires", ">=0.12.9"],
           "exit": 0,
           "stdout": {
             "schema": 1,
             "ok": true,
-            "installed": "0.12.3",
-            "required": ">=0.12.3"
+            "installed": "0.12.9",
+            "required": ">=0.12.9"
           }
         },
         {
@@ -650,13 +650,13 @@
       "summary": "The start router inspects a ready plan waiting for approval and routes to atry-implement.",
       "steps": [
         {
-          "argv": ["preflight", "--requires", ">=0.12.3"],
+          "argv": ["preflight", "--requires", ">=0.12.9"],
           "exit": 0,
           "stdout": {
             "schema": 1,
             "ok": true,
-            "installed": "0.12.3",
-            "required": ">=0.12.3"
+            "installed": "0.12.9",
+            "required": ">=0.12.9"
           }
         },
         {
@@ -812,6 +812,50 @@
           "argv": ["distill", "verify", "1792660551"],
           "exit": 0,
           "stdout": "ok: 9 files\n"
+        }
+      ]
+    },
+    {
+      "name": "distill-push",
+      "skill": "atry-distill",
+      "summary": "Distill validates knowledge, writes the manifest, and pushes the items that the user chose.",
+      "steps": [
+        {
+          "argv": ["distill", "knowledge", "done", "1792660551"],
+          "exit": 0,
+          "stdout": "knowledge: ok\nitems: 2\n"
+        },
+        {
+          "argv": ["distill", "1792660551"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "path": ".agent-relay/20261022-1792660551-skill-verification/90-distill/manifest.json",
+            "files": 9
+          }
+        },
+        {
+          "argv": ["distill", "push", "1792660551", "--item", "01", "--item", "02", "--json"],
+          "exit": 0,
+          "stdout": {
+            "schema": 1,
+            "server": "http://localhost:3111",
+            "project": "agent-relay",
+            "items": [
+              {
+                "id": "01",
+                "file": "decision_01_use-sqlite.md",
+                "status": "created",
+                "memoryId": "mem_1"
+              },
+              {
+                "id": "02",
+                "file": "gotcha_02_lock-file.md",
+                "status": "unchanged",
+                "memoryId": "mem_2"
+              }
+            ]
+          }
         }
       ]
     }

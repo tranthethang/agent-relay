@@ -1,4 +1,5 @@
 import { type Command } from "commander";
+import { homedir } from "node:os";
 import {
   distillKnowledgeDone,
   distillKnowledgeDoneText,
@@ -7,13 +8,14 @@ import {
   distillSource,
   distillSourceText,
 } from "../core/distill-knowledge.js";
+import { distillPush, distillPushText } from "../core/distill-push.js";
 import { distillRun, distillText, distillVerifyText, verifyDistill } from "../core/distill.js";
 import { RelayError } from "../core/error.js";
 import { oneToken, selectRun } from "../core/select.js";
 import { writeResult } from "./output.js";
 
-function collectOption(value: string, previous: string[]): string[] {
-  return [...previous, value];
+function collectOption(value: string, previous: string[] | undefined): string[] {
+  return [...(previous ?? []), value];
 }
 
 export function registerDistill(program: Command): void {
@@ -36,6 +38,17 @@ export function registerDistill(program: Command): void {
     .action(async (run: string | undefined, _opts: unknown, command: Command) => {
       const result = await distillSource(await takeRun(command, run));
       writeResult(result, commandJson(command), distillSourceText);
+    });
+  distill
+    .command("push")
+    .description("Push selected knowledge items to an agentmemory server over HTTP")
+    .argument("[run]", "run id, slug, name, or path")
+    // No default value: commander then refuses a call without --item.
+    .requiredOption("--item <id>", "knowledge item id, such as 01 (repeatable)", collectOption)
+    .action(async (run: string | undefined, opts: { item: string[] }, command: Command) => {
+      const runDir = await takeRun(command, run);
+      const result = await distillPush(runDir, opts.item, process.env, homedir());
+      writeResult(result, commandJson(command), distillPushText);
     });
   const knowledge = distill
     .command("knowledge")

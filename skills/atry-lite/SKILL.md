@@ -2,7 +2,7 @@
 name: atry-lite
 description: "Run one small, single-goal change in known files (bug fix, small refactor, doc edit) as a single-task atry run, from plan to close. Use this when the user asks for a quick fix, small change or lite run in atry, or hands off a single-task run ID. Do not use it for more than one goal or architecture changes (use atry-plan), or for stale docs after a finished run (use atry-drift)."
 metadata:
-  requires-atry: ">=0.12.3"
+  requires-atry: ">=0.12.9"
 ---
 
 # Lite
@@ -17,7 +17,7 @@ This skill fast-tracks one small, single-goal change through a single-task `T1` 
 
 <!-- BEGIN PREFLIGHT -->
 
-Run `atry preflight --requires ">=0.12.3"` before any other command in this skill.
+Run `atry preflight --requires ">=0.12.9"` before any other command in this skill.
 Pass a `>=X.Y.Z` range only. Do not pass a skill name or subcommand such as `brainstorm`.
 Treat the preflight exit code as the only version check. Do not compare version strings in prose.
 Do not run `atry --version`. Run subcommand `atry version` only when the user needs the printed version.

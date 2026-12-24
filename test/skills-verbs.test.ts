@@ -68,6 +68,12 @@ test("a skill command with a bad verb under a real group is unknown", async () =
   ]);
 });
 
+test("distill push is a known command", async () => {
+  const snippet = "Run `atry distill push <run> --item <id>`.";
+  expect(atryCommands(snippet)).toEqual([["distill", "push"]]);
+  expect(await unknownCommands(snippet)).toEqual([]);
+});
+
 test("three-word distill knowledge commands are extracted and verified", async () => {
   const snippet = "Run `atry distill knowledge new <run>` and `atry distill knowledge done <run>`.";
   expect(atryCommands(snippet)).toEqual([

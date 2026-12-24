@@ -5,14 +5,16 @@
 //
 // Each scenario creates a temporary git repository and a temporary HOME. It
 // runs `node dist/atry.js` with `ATRY_DEV=1`. It asserts exit codes, JSON
-// fields, file contents, and git state. It never calls a model and never uses
-// the network.
+// fields, file contents, and git state. It never calls a model. The only server
+// it contacts is a fake agentmemory server on 127.0.0.1 inside this process.
 //
 // `--drift` flips one recorded expectation on purpose. The harness must then
 // fail, which shows that a behavior drift is caught.
 
 import { execFile } from "node:child_process";
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -771,7 +773,47 @@ async function distillKnowledge(check: Check, ctx: Context): Promise<void> {
     check.failures.push("distill knowledge new: supersedes should be omitted when unused");
   }
   expectExit(check, await cli(check, ctx, ["distill", run]), 0, "distill manifest");
+  await pushKnowledge(check, ctx, run);
   expectExit(check, await cli(check, ctx, ["distill", "verify", run]), 0, "distill verify");
+}
+
+// The first push sends one request. The second push of the same item sends none.
+async function pushKnowledge(check: Check, ctx: Context, run: string): Promise<void> {
+  const paths: string[] = [];
+  const server = createServer((request, response) => {
+    paths.push(request.url ?? "");
+    request.resume();
+    response.writeHead(201, { "content-type": "application/json" });
+    response.end(JSON.stringify({ success: true, memory: { id: "mem_eval" } }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const env = { ...ctx.env, AGENTMEMORY_URL: origin, AGENTMEMORY_SECRET: "eval-secret" };
+  try {
+    for (const status of ["created", "unchanged"]) {
+      const label = `distill push ${status}`;
+      const pushed = await cli(check, { ...ctx, env }, [
+        "distill",
+        "push",
+        run,
+        "--item",
+        "01",
+        "--json",
+      ]);
+      expectExit(check, pushed, 0, label);
+      const json = parseJson(check, pushed, label);
+      expectField(check, json, "server", origin, label);
+      const item = Array.isArray(json.items) ? json.items[0] as Record<string, unknown> : {};
+      expectField(check, item, "status", status, label);
+      expectField(check, item, "memoryId", "mem_eval", label);
+    }
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+  if (JSON.stringify(paths) !== JSON.stringify(["/agentmemory/remember"])) {
+    check.failures.push(`distill push: expected one remember request, got ${paths.join(", ")}`);
+  }
 }
 
 async function driftSync(check: Check, ctx: Context): Promise<void> {
@@ -865,7 +907,7 @@ const scenarios: Scenario[] = [
   {
     name: "real-distill-knowledge",
     summary:
-      "Distill extracts source, validates knowledge items, writes manifest, and verifies it.",
+      "Distill extracts source, validates knowledge, writes a manifest, pushes an item, and verifies.",
     run: distillKnowledge,
   },
   {
@@ -893,6 +935,10 @@ function evalEnv(home: string): NodeJS.ProcessEnv {
   delete env.CODEX_THREAD_ID;
   delete env.CLAUDE_CODE_ENTRYPOINT;
   delete env.CURSOR_TRACE_ID;
+  // An inherited value could point a scenario at a real agentmemory server.
+  for (const key of Object.keys(env)) {
+    if (key.startsWith("AGENTMEMORY_")) delete env[key];
+  }
   return env;
 }
 

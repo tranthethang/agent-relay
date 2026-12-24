@@ -68,6 +68,27 @@ test("distill rules that are not obvious carry a Why line", () => {
   expect(text).toMatch(/90-distill\/knowledge\/` file\.\n {3}Why: /);
 });
 
+test("distill pushes only the items that the user chose", () => {
+  const push = /\n9\. [\s\S]*?(?=\n\n)/.exec(text)?.[0] ?? "";
+  expect(push).toContain("Skip this step for a manifest-only export");
+  expect(push).toContain("Do not skip it after knowledge-only extraction.");
+  expect(push).toContain("List the confirmed items by id, type, and title.");
+  expect(push).toContain("sends the content to the configured agentmemory server");
+  expect(push).toContain("may send it to an embedding provider");
+  expect(push).toMatch(
+    /then wait for the answer\. No answer or "none" means no push\.\n {3}Why: /,
+  );
+  expect(push).toContain(
+    "Do not read the agentmemory secret, and do not call the server directly.",
+  );
+  expect(push).toMatch(/Do not retry a failed push without asking the user\.\n {3}Why: /);
+  // The notice and the question come before the command.
+  const run = push.indexOf("`atry distill push <run> --item <id>`");
+  expect(run).toBeGreaterThan(push.indexOf("wait for the answer"));
+  expect(push.indexOf("embedding provider")).toBeLessThan(push.indexOf("wait for the answer"));
+  expect(text).toContain("run `atry distill verify <run>` and skip steps 2 to 9.");
+});
+
 test("distill skips knowledge steps in manifest-only mode and treats text as data", () => {
   expect(text).toContain(
     "When the user asked for manifest-only export, skip steps 3 to 7 and go to step 8.",
